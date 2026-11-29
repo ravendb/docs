@@ -1,5 +1,5 @@
 ---
-title: "Embeddings generation configuration"
+title: "Embeddings Generation: Configuration"
 description: "Configure the batch size, maximum concurrent batches, and maximum fallback delay for RavenDB embeddings generation tasks."
 sidebar_label: "Configuration"
 sidebar_position: 5
@@ -30,12 +30,10 @@ import ContentFrame from '@site/src/components/ContentFrame';
 * For an overview of configuration keys and the different ways to set them,
   see the [Configuration overview](../../server/configuration/configuration-options.mdx) article.
 
-* The following configuration keys are available for **embeddings generation**:
-
-    * Server-wide or per database scope:  
-      [Ai.Embeddings.MaxBatchSize](#aiembeddingsmaxbatchsize)  
-      [Ai.Embeddings.MaxConcurrentBatches](#aiembeddingsmaxconcurrentbatches)  
-      [Ai.Embeddings.MaxFallbackTimeInSec](#aiembeddingsmaxfallbacktimeinsec)  
+* The following configuration keys are available for **embeddings generation**:  
+  * [Ai.Embeddings.MaxBatchSize](#aiembeddingsmaxbatchsize)  
+  * [Ai.Embeddings.MaxConcurrentBatches](#aiembeddingsmaxconcurrentbatches)  
+  * [Ai.Embeddings.MaxFallbackTimeInSec](#aiembeddingsmaxfallbacktimeinsec)  
 
 * If your embeddings generation task uses the **bge-micro-v2 (Embedded)** connection string,   
   see also [Indexing.Corax.VectorSearch.MaxNumberOfThreadsForLocalEmbeddingsGeneration](../../ai-integration/vector-search/configuration.mdx#indexingcoraxvectorsearchmaxnumberofthreadsforlocalembeddingsgeneration),  
@@ -44,8 +42,6 @@ import ContentFrame from '@site/src/components/ContentFrame';
 </Admonition>
 
 ---
-
-## Server-wide or per database scope
 
 <ContentFrame>
 
