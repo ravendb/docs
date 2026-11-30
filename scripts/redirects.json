@@ -1225,7 +1225,7 @@
     {
         "key": "/studio/database/documents/compare-exchange-view",
         "value": {
-            "targetUrl": "/compare-exchange/api-studio-quick-links/studio-references",
+            "targetUrl": "/compare-exchange/overview",
             "minimumVersion": "7.2"
         }
     },
