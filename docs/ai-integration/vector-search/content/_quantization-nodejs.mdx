@@ -64,7 +64,9 @@ The available quantization options are:
       
      <Admonition type="note" title="">
      If your documents contain data that is already quantized,  
-     it cannot be re-quantized to a lower precision format (e.g., Int8 cannot be converted to Binary).
+     it cannot be re-quantized to a lower precision format (e.g., Int8 cannot be converted to Binary).  
+     The Node.js client checks this before sending the query: for Int8 or Binary source data, any different target format  
+     throws an `InvalidOperationException`, e.g. `withEmbedding(field, "Int8").targetQuantization("Binary")`.
      </Admonition>
 
 </Panel>

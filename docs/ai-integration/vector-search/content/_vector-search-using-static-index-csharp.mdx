@@ -2115,7 +2115,7 @@ var similarProducts = session.Advanced
         from index 'Products/ByVector/Text'
         // Pass a document ID to the 'forDoc' method to find similar documents
         where vector.search(VectorFromText, embedding.forDoc($documentID), 0.82)")
-    .AddParameter("$documentID", "Products/7-A")
+    .AddParameter("documentID", "Products/7-A")
     .WaitForNonStaleResults()
     .ToList();
 ```
@@ -2127,7 +2127,7 @@ var similarProducts = await asyncSession.Advanced
         from index 'Products/ByVector/Text'
         // Pass a document ID to the 'forDoc' method to find similar documents
         where vector.search(VectorFromText, embedding.forDoc($documentID), 0.82)")
-    .AddParameter("$documentID", "Products/7-A")
+    .AddParameter("documentID", "Products/7-A")
     .WaitForNonStaleResults()
     .ToListAsync();
 ```

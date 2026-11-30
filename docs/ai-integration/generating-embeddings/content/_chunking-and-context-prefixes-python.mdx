@@ -30,7 +30,7 @@ import Panel from '@site/src/components/Panel';
   RavenDB splits the input text according to the selected method and budget.
 
 * Token counting depends on the method:
-  * `PlainText: Split` and `HTML: Strip` use the `cl100k_base` tokenizer.
+  * `Plain Text: Split` and `HTML: Strip` use the `cl100k_base` tokenizer.
   * The line and paragraph methods use Semantic Kernel's default estimate of approximately one token per four characters.
 
 * These counts can differ from those of the AI provider's model, so leave room below the model's input token limit
@@ -53,9 +53,12 @@ These methods determine how input text is split before being sent to the provide
 
 All methods accept a string or a string array. Each array element is chunked separately.
 
+When configuring the task through the Python Client API -  
+pass the `ChunkingMethod` enum member shown in parentheses as `chunking_method` to `ChunkingOptions`.
+
 <Admonition type="note" title="">
 
-* `PlainText: Split`  
+* `Plain Text: Split` (`ChunkingMethod.PLAIN_TEXT_SPLIT`)  
   Splits plain text at token boundaries using the `cl100k_base` tokenizer and the specified token budget.  
   A chunk boundary can fall within a word.
 
@@ -64,7 +67,7 @@ All methods accept a string or a string array. Each array element is chunked sep
      **Return Value**:   
      A list of text chunks split at token boundaries.
 
-* `PlainText: Split Lines`  
+* `Plain Text: Split Lines` (`ChunkingMethod.PLAIN_TEXT_SPLIT_LINES`)  
   Uses the Semantic Kernel _SplitPlainTextLines_ method.  
   Splits plain text into segments using line breaks and other separators as needed to meet the estimated token budget.
 
@@ -73,7 +76,7 @@ All methods accept a string or a string array. Each array element is chunked sep
      **Return value**:  
      A list of plain text segments.
 
-* `PlainText: Split Paragraphs`  
+* `Plain Text: Split Paragraphs` (`ChunkingMethod.PLAIN_TEXT_SPLIT_PARAGRAPHS`)  
   Uses the Semantic Kernel _SplitPlainTextParagraphs_ method.  
   Splits long text and groups the resulting segments into chunks using the specified estimated token budget.
   Optionally, set the _overlapTokens_ parameter to add overlapping text between consecutive chunks.  
@@ -84,7 +87,7 @@ All methods accept a string or a string array. Each array element is chunked sep
      **Return value**:   
      A list of text chunks, optionally with overlapping text.
 
-* `Markdown: Split Lines`   
+* `Markdown: Split Lines` (`ChunkingMethod.MARK_DOWN_SPLIT_LINES`)   
   Uses the Semantic Kernel _SplitMarkDownLines_ method.  
   Splits Markdown content into segments using separator rules intended for Markdown and an estimated token budget.
   Does not guarantee that each chunk contains complete Markdown constructs, such as an entire fenced code block.
@@ -94,7 +97,7 @@ All methods accept a string or a string array. Each array element is chunked sep
      **Return value**:   
      A list of Markdown text segments.
 
-* `Markdown: Split Paragraphs`  
+* `Markdown: Split Paragraphs` (`ChunkingMethod.MARK_DOWN_SPLIT_PARAGRAPHS`)  
   Uses the Semantic Kernel _SplitMarkdownParagraphs_ method.  
   Splits long Markdown text and groups the resulting segments into chunks using an estimated token budget.
   Optionally, set the _overlapTokens_ parameter to add overlapping text between consecutive chunks.
@@ -106,8 +109,8 @@ All methods accept a string or a string array. Each array element is chunked sep
      **Return value**:  
      A list of Markdown text chunks, optionally with overlapping text.
 
-* `HTML: Strip`  
-  Removes HTML tags and splits the resulting plain text using the same method as `PlainText: Split`.
+* `HTML: Strip` (`ChunkingMethod.HTML_STRIP`)  
+  Removes HTML tags and splits the resulting plain text using the same method as `Plain Text: Split`.
 
      **Applies to**:  
      Fields containing an HTML string or an array of HTML strings.  
@@ -159,6 +162,10 @@ the task uses its [default script chunking options](../../../ai-integration/gene
 </Panel>
 
 <Panel heading="Adding a context prefix to chunks">
+
+<Admonition type="note" title="">
+Context prefixes are available from RavenDB 7.2.3.
+</Admonition>
 
 **Why add a context prefix?**  
 Use `withContextPrefix(contextPrefix)` in a [SCRIPT-based](../../../ai-integration/generating-embeddings/embeddings-generation-task.mdx#configure-an-embeddings-generation-task---define-source-using-script)
@@ -224,7 +231,7 @@ It cannot use values from the document being processed, such as the document's o
 For dynamic, per-document prefixes, use the SCRIPT option.
 
 This property is currently not exposed in Studio for path configurations.  
-You can set it through the Client API. For example:  
+You can set it through the Client API, using Python client version 7.2.3 or later. For example:  
 
 ```python
 EmbeddingPathConfiguration(

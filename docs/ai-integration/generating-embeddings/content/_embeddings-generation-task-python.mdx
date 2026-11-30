@@ -175,7 +175,7 @@ import Panel from '@site/src/components/Panel';
 <Admonition type="note" title="">
 
 The `store_chunk_text` option, which stores the text of each chunk, cannot currently be set in Studio.  
-Set it through the Client API, as described in [Store chunk text](#store-chunk-text).
+Set it through the Client API (Python client version 7.2.6 or later), as described in [Store chunk text](#store-chunk-text).
 
 </Admonition>
 
@@ -362,6 +362,10 @@ add_ai_integration_task_result = store.maintenance.send(
 
 #### Store chunk text:
 
+<Admonition type="note" title="">
+Storing chunk text is available from RavenDB 7.2.6.
+</Admonition>
+
 * By default, the task stores only the embeddings generated for the text chunks, as attachments of the source document's [embeddings document](../../../ai-integration/generating-embeddings/embedding-collections.mdx#the-embeddings-collections).
   The text of the chunks is not stored.
 
@@ -379,7 +383,8 @@ add_ai_integration_task_result = store.maintenance.send(
   such as new or modified documents.
   To store the chunk text of documents the task has already processed, [reprocess the existing documents](#reprocess-existing-documents).
 
-* `store_chunk_text` cannot currently be set in Studio. Set it through the Client API.
+* `store_chunk_text` cannot currently be set in Studio.  
+  Set it through the Client API, using Python client version 7.2.6 or later.
 
 * For example, the following task generates embeddings from the `Notes` field of _Employee_ documents  
   and stores the text of each chunk:

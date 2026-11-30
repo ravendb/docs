@@ -702,7 +702,7 @@ List<Product> similarProducts = session.advanced()
         // Pass a document ID to the 'forDoc' method to find similar documents
         "where vector.search(" +
             "embedding.text(Name), embedding.forDoc($documentID), 0.82)")
-    .addParameter("$documentID", "Products/7-A")
+    .addParameter("documentID", "Products/7-A")
     .waitForNonStaleResults()
     .toList();
 ```

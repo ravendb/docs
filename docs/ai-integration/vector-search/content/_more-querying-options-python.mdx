@@ -471,6 +471,10 @@ or vector.search(vector_from_text, $searchTerm2, 0.80)
 
 <Panel heading="Retrieving matching chunk text">
 
+<Admonition type="note" title="">
+Retrieving matching chunk text is available from RavenDB 7.2.6.
+</Admonition>
+
 * When an [embeddings generation task](../../../ai-integration/generating-embeddings/embeddings-generation-task.mdx) splits a long text field into chunks,
   a vector search returns the documents that match the search term. By default, the matching chunk text is not included.
 

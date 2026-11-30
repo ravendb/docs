@@ -246,6 +246,8 @@ public class Products_ByVector_Text extends AbstractIndexCreationTask {
         vectorOptionsStrings.put("VectorFromText", vectorOptions);
 
         // The index MUST use the Corax search engine
+        // (the client sets Corax automatically when the index has vector options;
+        // the assignment is shown here for clarity)
         searchEngineType = SearchEngineType.CORAX;
     }
 }
@@ -273,6 +275,9 @@ public class Products_ByVector_Text_JS extends AbstractJavaScriptIndexCreationTa
         fieldOptions.setVector(vectorOptions);
         getFields().put("VectorFromText", fieldOptions);
 
+        // The index MUST use the Corax search engine
+        // (the client sets Corax automatically when the index has vector options;
+        // the assignment is shown here for clarity)
         searchEngineType = SearchEngineType.CORAX;
     }
 }
@@ -395,6 +400,8 @@ public class Categories_ByPreMadeTextEmbeddings extends AbstractIndexCreationTas
         vectorOptionsStrings.put("VectorFromTextEmbeddings", vectorOptions);
 
         // The index MUST use the Corax search engine
+        // (the client sets Corax automatically when the index has vector options;
+        // the assignment is shown here for clarity)
         searchEngineType = SearchEngineType.CORAX;
     }
 }
@@ -424,6 +431,9 @@ public class Categories_ByPreMadeTextEmbeddings_JS
         fieldOptions.setVector(vectorOptions);
         getFields().put("VectorFromTextEmbeddings", fieldOptions);
 
+        // The index MUST use the Corax search engine
+        // (the client sets Corax automatically when the index has vector options;
+        // the assignment is shown here for clarity)
         searchEngineType = SearchEngineType.CORAX;
     }
 }
@@ -583,6 +593,8 @@ public class Products_ByCategoryVector extends AbstractIndexCreationTask {
         vectorOptionsStrings.put("CategoryVectorFromTextEmbeddings", vectorOptions);
 
         // The index MUST use the Corax search engine
+        // (the client sets Corax automatically when the index has vector options;
+        // the assignment is shown here for clarity)
         searchEngineType = SearchEngineType.CORAX;
     }
 }
@@ -619,6 +631,9 @@ public class Products_ByCategoryVector_JS extends AbstractJavaScriptIndexCreatio
         fieldOptions.setVector(vectorOptions);
         getFields().put("CategoryVectorFromTextEmbeddings", fieldOptions);
 
+        // The index MUST use the Corax search engine
+        // (the client sets Corax automatically when the index has vector options;
+        // the assignment is shown here for clarity)
         searchEngineType = SearchEngineType.CORAX;
     }
 }
@@ -821,6 +836,8 @@ public class Movies_ByVector_Single extends AbstractIndexCreationTask {
         vectorOptionsStrings.put("VectorFromSingle", vectorOptions);
 
         // The index MUST use the Corax search engine
+        // (the client sets Corax automatically when the index has vector options;
+        // the assignment is shown here for clarity)
         searchEngineType = SearchEngineType.CORAX;
     }
 }
@@ -849,6 +866,9 @@ public class Movies_ByVector_Single_JS extends AbstractJavaScriptIndexCreationTa
         fieldOptions.setVector(vectorOptions);
         getFields().put("VectorFromSingle", fieldOptions);
 
+        // The index MUST use the Corax search engine
+        // (the client sets Corax automatically when the index has vector options;
+        // the assignment is shown here for clarity)
         searchEngineType = SearchEngineType.CORAX;
     }
 }
@@ -969,6 +989,8 @@ public class Movies_ByVector_Int8 extends AbstractIndexCreationTask {
         vectorOptionsStrings.put("VectorFromInt8Arrays", vectorOptions);
 
         // The index MUST use the Corax search engine
+        // (the client sets Corax automatically when the index has vector options;
+        // the assignment is shown here for clarity)
         searchEngineType = SearchEngineType.CORAX;
     }
 }
@@ -997,6 +1019,9 @@ public class Movies_ByVector_Int8_JS extends AbstractJavaScriptIndexCreationTask
         fieldOptions.setVector(vectorOptions);
         getFields().put("VectorFromInt8Arrays", fieldOptions);
 
+        // The index MUST use the Corax search engine
+        // (the client sets Corax automatically when the index has vector options;
+        // the assignment is shown here for clarity)
         searchEngineType = SearchEngineType.CORAX;
     }
 }
@@ -1116,6 +1141,8 @@ public class Movies_ByVectorFromPhoto extends AbstractIndexCreationTask {
         vectorOptionsStrings.put("VectorFromPhoto", vectorOptions);
 
         // The index MUST use the Corax search engine
+        // (the client sets Corax automatically when the index has vector options;
+        // the assignment is shown here for clarity)
         searchEngineType = SearchEngineType.CORAX;
     }
 }
@@ -1142,6 +1169,9 @@ public class Movies_ByVectorFromPhoto_JS extends AbstractJavaScriptIndexCreation
         fieldOptions.setVector(vectorOptions);
         getFields().put("VectorFromPhoto", fieldOptions);
 
+        // The index MUST use the Corax search engine
+        // (the client sets Corax automatically when the index has vector options;
+        // the assignment is shown here for clarity)
         searchEngineType = SearchEngineType.CORAX;
     }
 }
@@ -1277,6 +1307,8 @@ public class Products_ByMultipleFields extends AbstractIndexCreationTask {
         // Default values will be used for the VECTOR FIELD if not customized here.
 
         // The index MUST use the Corax search engine
+        // (the client sets Corax automatically when the index has vector options;
+        // the assignment is shown here for clarity)
         searchEngineType = SearchEngineType.CORAX;
     }
 }
@@ -1300,6 +1332,9 @@ public class Products_ByMultipleFields_JS extends AbstractJavaScriptIndexCreatio
         nameFieldOptions.setIndexing(FieldIndexing.SEARCH);
         getFields().put("Name", nameFieldOptions);
 
+        // The index MUST use the Corax search engine
+        // (the client sets Corax automatically when the index has vector options;
+        // the assignment is shown here for clarity)
         searchEngineType = SearchEngineType.CORAX;
     }
 }
@@ -1443,7 +1478,7 @@ List<Product> similarProducts = session.advanced()
         "from index 'Products/ByVector/Text' " +
         // Pass a document ID to the 'forDoc' method to find similar documents
         "where vector.search(VectorFromText, embedding.forDoc($documentID), 0.82)")
-    .addParameter("$documentID", "Products/7-A")
+    .addParameter("documentID", "Products/7-A")
     .waitForNonStaleResults()
     .toList();
 ```

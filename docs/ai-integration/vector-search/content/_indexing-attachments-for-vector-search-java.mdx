@@ -106,6 +106,9 @@ public class Companies_ByVector_FromTextAttachment extends AbstractIndexCreation
 
         vectorOptionsStrings.put("VectorFromAttachment", vectorOptions);
 
+        // The index MUST use the Corax search engine
+        // (the client sets Corax automatically when the index has vector options;
+        // the assignment is shown here for clarity)
         searchEngineType = SearchEngineType.CORAX;
     }
 }
@@ -137,6 +140,9 @@ public class Companies_ByVector_FromTextAttachment_JS
         fieldOptions.setVector(vectorOptions);
         getFields().put("VectorFromAttachment", fieldOptions);
 
+        // The index MUST use the Corax search engine
+        // (the client sets Corax automatically when the index has vector options;
+        // the assignment is shown here for clarity)
         searchEngineType = SearchEngineType.CORAX;
     }
 }
@@ -323,6 +329,9 @@ public class Companies_ByVector_FromNumericalAttachment
 
         vectorOptionsStrings.put("VectorFromAttachment", vectorOptions);
 
+        // The index MUST use the Corax search engine
+        // (the client sets Corax automatically when the index has vector options;
+        // the assignment is shown here for clarity)
         searchEngineType = SearchEngineType.CORAX;
     }
 }
@@ -475,6 +484,9 @@ public class Companies_ByVector_FromNumericalAttachment_JS
         fieldOptions.setVector(vectorOptions);
         getFields().put("VectorFromAttachment", fieldOptions);
 
+        // The index MUST use the Corax search engine
+        // (the client sets Corax automatically when the index has vector options;
+        // the assignment is shown here for clarity)
         searchEngineType = SearchEngineType.CORAX;
     }
 }
@@ -597,6 +609,9 @@ public class Companies_ByVector_AllAttachments extends AbstractIndexCreationTask
 
         vectorOptionsStrings.put("VectorFromAttachment", vectorOptions);
 
+        // The index MUST use the Corax search engine
+        // (the client sets Corax automatically when the index has vector options;
+        // the assignment is shown here for clarity)
         searchEngineType = SearchEngineType.CORAX;
     }
 }

@@ -64,7 +64,9 @@ The available quantization options are:
       
      <Admonition type="note" title="">
      If your documents contain data that is already quantized,  
-     it cannot be re-quantized to a lower precision format (e.g., Int8 cannot be converted to Binary).
+     it cannot be re-quantized to a lower precision format (e.g., Int8 cannot be converted to Binary).  
+     The Java client checks this before sending the query: for Int8 or Binary source data, any different target format  
+     throws an `IllegalArgumentException`, e.g. `withEmbedding(field, VectorEmbeddingType.INT8).targetQuantization(VectorEmbeddingType.BINARY)`.
      </Admonition>
 
 </Panel>
@@ -219,6 +221,8 @@ public class Products_ByVector_Int8 extends AbstractIndexCreationTask {
         vectorOptionsStrings.put("VectorFromText", vectorOptions);
 
         // The index MUST use the Corax search engine
+        // (the client sets Corax automatically when the index has vector options;
+        // the assignment is shown here for clarity)
         searchEngineType = SearchEngineType.CORAX;
     }
 }
@@ -244,6 +248,9 @@ public class Products_ByVector_Int8_JS extends AbstractJavaScriptIndexCreationTa
         fieldOptions.setVector(vectorOptions);
         getFields().put("VectorFromText", fieldOptions);
 
+        // The index MUST use the Corax search engine
+        // (the client sets Corax automatically when the index has vector options;
+        // the assignment is shown here for clarity)
         searchEngineType = SearchEngineType.CORAX;
     }
 }
@@ -418,6 +425,8 @@ public class Categories_ByPreMadeTextEmbeddings_Int8
         vectorOptionsStrings.put("VectorFromTextEmbeddings", vectorOptions);
 
         // The index MUST use the Corax search engine
+        // (the client sets Corax automatically when the index has vector options;
+        // the assignment is shown here for clarity)
         searchEngineType = SearchEngineType.CORAX;
     }
 }
@@ -445,6 +454,9 @@ public class Categories_ByPreMadeTextEmbeddings_Int8_JS
         fieldOptions.setVector(vectorOptions);
         getFields().put("VectorFromTextEmbeddings", fieldOptions);
 
+        // The index MUST use the Corax search engine
+        // (the client sets Corax automatically when the index has vector options;
+        // the assignment is shown here for clarity)
         searchEngineType = SearchEngineType.CORAX;
     }
 }
