@@ -1,0 +1,245 @@
+import Admonition from '@theme/Admonition';
+import Tabs from '@theme/Tabs';
+import TabItem from '@theme/TabItem';
+import CodeBlock from '@theme/CodeBlock';
+import ContentFrame from '@site/src/components/ContentFrame';
+import Panel from '@site/src/components/Panel';
+
+<Admonition type="note" title="">
+    
+* This article explains how to define a connection string to [Ollama](https://ollama.com/blog/embedding-models),      
+  enabling RavenDB to use Ollama models for [Embeddings generation tasks](../../../ai-integration/generating-embeddings/overview.mdx),
+  [Gen AI tasks](../../../ai-integration/gen-ai-integration/overview.mdx), and [AI agents](../../../ai-integration/ai-agents/overview.mdx).    
+    
+* The Studio and Client API examples below define a **per-database** AI connection string.  
+  To define the same provider configuration at the **cluster level**, see [Add a server-wide connection string](../../../integrations/connection-strings/server-wide/add-or-update-connection-string.mdx).    
+
+* In this article:
+  * [Define the connection string - from Studio](../../../ai-integration/connection-strings/ollama.mdx#define-the-connection-string-from-studio)
+    * [Configuring a text embedding model](../../../ai-integration/connection-strings/ollama.mdx#configuring-a-text-embedding-model)
+    * [Configuring a chat model](../../../ai-integration/connection-strings/ollama.mdx#configuring-a-chat-model)
+  * [Define the connection string - from the Client API](../../../ai-integration/connection-strings/ollama.mdx#define-the-connection-string-from-the-client-api)
+  * [Syntax](../../../ai-integration/connection-strings/ollama.mdx#syntax) 
+    
+</Admonition>
+
+<Panel heading="Define the connection string - from Studio">
+
+### Configuring a text embedding model
+
+![connection string to ollama](../assets/ollama-1.png)
+
+1. **Name**  
+   Enter a name for this connection string.
+
+2. **Identifier** (optional)  
+   Learn more about the identifier in the [connection string identifier](../../../ai-integration/connection-strings/overview.mdx#identifier) section.
+
+3. **Model type**  
+   Select "Text embeddings".
+
+4. **Connector**  
+   Select **Ollama** from the dropdown menu.
+
+5. **URI**  
+   Enter the Ollama API URI.
+
+6. **Model**  
+   Specify the Ollama text embedding model to use.
+
+7. **Max concurrent embedding batches** (optional)
+   * Sets the maximum number of embedding batches RavenDB can process concurrently for each embeddings generation task that uses this connection string.  
+   * The limit applies separately to batches of **source-document content** and to batches of **search terms** at query time.
+   * If not specified, RavenDB uses the value of the [Ai.Embeddings.MaxConcurrentBatches](../../../server/configuration/ai-integration-configuration.mdx#aiembeddingsmaxconcurrentbatches) configuration key (default: `4`).
+
+8. Click **Test connection** to confirm the connection string is set up correctly.
+
+9. Click **Save connection string** to store the connection string or **Cancel** to discard changes.
+
+---
+    
+### Configuring a chat model
+
+* When configuring a chat model, the UI displays the same base fields as those used for [text embedding models](../../../ai-integration/connection-strings/ollama.mdx#configuring-a-text-embedding-model),  
+  including the connection string _Name_, optional _Identifier_, _URI_, and _Model_ name.
+
+* In addition, two fields are specific to chat models: _Temperature_ and _Thinking mode_. 
+
+![connection string to ollama](../assets/ollama-2.png)
+
+1. **Model type**  
+   Select "Chat".
+
+2. **Model**  
+   Enter the name of the Ollama model to use for chat completions.
+
+3. **Thinking mode** (optional)  
+   The thinking mode setting controls whether the model outputs its internal reasoning steps before returning the final answer.
+   * When setting to `Enabled`:  
+     the model outputs a series of intermediate reasoning steps (chain of thought) before the final answer.  
+     This may improve output quality for complex tasks, but increases response time and token usage.
+   * When setting to `Disabled`:  
+     the model returns only the final answer, without exposing intermediate steps.  
+     This is typically faster and more cost-effective (uses fewer tokens),  
+     but may reduce quality on complex reasoning tasks.
+   * When setting to `Default`:  
+     The model’s built-in default will be used.
+     This value may vary depending on the selected model.  
+     Set this parameter based on the trade-off between task complexity and speed/cost requirements.
+
+4. **Temperature** (optional)  
+   The temperature setting controls the randomness and creativity of the model’s output.  
+   Valid values typically range from `0.0` to `2.0`:  
+     * Higher values (e.g., `1.0` or above) produce more diverse and creative responses.
+     * Lower values (e.g., `0.2`) result in more focused, consistent, and deterministic output.
+     * If not explicitly set, Ollama defaults to a temperature of `0.8`.  
+       See [Ollama's parameters reference](https://ollama.readthedocs.io/en/modelfile/?utm_source=chatgpt.com#valid-parameters-and-values).
+
+---
+
+</Panel>
+
+<Panel heading="Define the connection string - from the Client API">
+
+<Tabs groupId='languageSyntax'>
+<TabItem value="Connection_string_for_text_embedding_model" label="Connection_string_for_text_embedding_model">
+```java
+try (IDocumentStore store = new DocumentStore(
+        // Replace the server URL and database name with your own values.
+        new String[] { "https://your-ravendb-server" }, "YourDatabase")) {
+    store.initialize();
+
+    // Define the connection string to Ollama
+    AiConnectionString connectionString = new AiConnectionString();
+
+    // Connection string Name & Identifier
+    connectionString.setName("ConnectionStringToOllama");
+    connectionString.setIdentifier("identifier-to-the-connection-string"); // optional
+
+    // Model type
+    connectionString.setModelType(AiModelType.TextEmbeddings);
+
+    // Ollama connection settings
+    OllamaSettings ollamaSettings = new OllamaSettings();
+    ollamaSettings.setUri("http://localhost:11434");
+
+    // Name of text embedding model to use
+    ollamaSettings.setModel("mxbai-embed-large");
+
+    // Optionally, override the default maximum number of embedding batches
+    // that can be processed concurrently
+    ollamaSettings.setEmbeddingsMaxConcurrentBatches(10);
+
+    connectionString.setOllamaSettings(ollamaSettings);
+
+    // Deploy the connection string to the server
+    PutConnectionStringOperation<AiConnectionString> putConnectionStringOp =
+        new PutConnectionStringOperation<>(connectionString);
+    PutConnectionStringResult putConnectionStringResult =
+        store.maintenance().send(putConnectionStringOp);
+}
+```
+</TabItem>
+<TabItem value="Connection_string_for_chat_model" label="Connection_string_for_chat_model">
+```java
+try (IDocumentStore store = new DocumentStore(
+        // Replace the server URL and database name with your own values.
+        new String[] { "https://your-ravendb-server" }, "YourDatabase")) {
+    store.initialize();
+
+    // Define the connection string to Ollama
+    AiConnectionString connectionString = new AiConnectionString();
+
+    // Connection string Name & Identifier
+    connectionString.setName("ConnectionStringToOllama");
+    connectionString.setIdentifier("identifier-to-the-connection-string"); // optional
+
+    // Model type
+    connectionString.setModelType(AiModelType.Chat);
+
+    // Ollama connection settings
+    OllamaSettings ollamaSettings = new OllamaSettings();
+    ollamaSettings.setUri("http://localhost:11434");
+
+    // Name of chat model to use
+    ollamaSettings.setModel("llama3:8b-instruct");
+
+    // Optionally, set the model's temperature
+    ollamaSettings.setTemperature(0.4);
+
+    // Optionally, set the model's thinking behavior
+    ollamaSettings.setThink(true);
+
+    connectionString.setOllamaSettings(ollamaSettings);
+
+    // Deploy the connection string to the server
+    PutConnectionStringOperation<AiConnectionString> putConnectionStringOp =
+        new PutConnectionStringOperation<>(connectionString);
+    PutConnectionStringResult putConnectionStringResult =
+        store.maintenance().send(putConnectionStringOp);
+}
+```
+</TabItem>
+</Tabs>
+
+</Panel>
+
+<Panel heading="Syntax">
+
+<TabItem value="ollama_settings" label="ollama_settings">
+```java
+public final class AiConnectionString extends ConnectionString {
+    private String identifier;
+    private AiModelType modelType;
+    private OllamaSettings ollamaSettings;
+    // getters and setters, e.g.:
+    // setName(), setIdentifier(), setModelType(), setOllamaSettings()
+}
+
+public enum AiModelType {
+    TextEmbeddings,
+    Chat
+}
+
+public final class OllamaSettings extends AbstractAiSettings {
+
+    // Constructors:
+    // OllamaSettings()
+    // OllamaSettings(String uri, String model)
+
+    // The base URI of your Ollama server
+    // For a local setup, use: "http://localhost:11434"
+    private String uri;
+
+    // The name of the model to use
+    private String model;
+
+    // Relevant only for CHAT models:
+    // Controls whether the model outputs internal reasoning steps before returning the final answer.
+    // * true  - the model outputs intermediate reasoning steps (chain of thought)
+    //           before the final answer.
+    // * false - the model returns only the final answer,
+    //           without exposing intermediate steps.
+    // * null  - the model's default behavior is used.
+    private Boolean think; // optional
+
+    // Relevant only for CHAT models:
+    // Controls the randomness and creativity of the model's output.
+    // Higher values (e.g., 1.0 or above) produce more diverse and creative responses.
+    // Lower values (e.g., 0.2) result in more focused and deterministic output.
+    // If null, the temperature is not sent and the model's default will be used.
+    private Double temperature; // optional
+
+    // getters and setters
+}
+
+public abstract class AbstractAiSettings {
+    // Maximum number of embedding batches that can be processed concurrently
+    private Integer embeddingsMaxConcurrentBatches; // optional
+
+    // getters and setters
+}
+```
+</TabItem>
+
+</Panel>

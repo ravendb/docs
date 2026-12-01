@@ -36,8 +36,8 @@ import Panel from '@site/src/components/Panel';
    Enter an identifier for this connection string.  
    Learn more about the identifier in the [connection string identifier](../../../ai-integration/connection-strings/overview.mdx#identifier) section.
 
-3. **Model Type**  
-   Select "Text Embeddings".
+3. **Model type**  
+   Select "Text embeddings".
 
 4. **Connector**  
    Select **Azure OpenAI** from the dropdown menu.
@@ -59,28 +59,27 @@ import Panel from '@site/src/components/Panel';
      Supported only by _text-embedding-3_ and later models.  
    * If not specified, the model's default dimensionality is used.
 
-10. **Max concurrent query batches**: (optional)  
-    * When making vector search queries, the content of the search terms must also be converted to embeddings to compare them against the stored vectors.  
-      Requests to generate such query embeddings via the AI provider are sent in batches.
-    * This parameter defines the maximum number of these batches that can be processed concurrently.  
-      You can set a default value using the [Ai.Embeddings.MaxConcurrentBatches](../../../server/configuration/ai-integration-configuration.mdx#aiembeddingsmaxconcurrentbatches) configuration key.
+10. **Max concurrent embedding batches** (optional)
+    * Sets the maximum number of embedding batches RavenDB can process concurrently for each embeddings generation task that uses this connection string.  
+    * The limit applies separately to batches of **source-document content** and to batches of **search terms** at query time.
+    * If not specified, RavenDB uses the value of the [Ai.Embeddings.MaxConcurrentBatches](../../../server/configuration/ai-integration-configuration.mdx#aiembeddingsmaxconcurrentbatches) configuration key (default: `4`).
 
-11. Click **Test Connection** to confirm the connection string is set up correctly.
+11. Click **Test connection** to confirm the connection string is set up correctly.
 
-12. Click **Save** to store the connection string or **Cancel** to discard changes.
+12. Click **Save connection string** to store the connection string or **Cancel** to discard changes.
 
 --- 
     
 ### Configuring a chat model
 
 * When configuring a chat model, the UI displays the same base fields as those used for [text embedding models](../../../ai-integration/connection-strings/azure-open-ai.mdx#configuring-a-text-embedding-model),  
-  including the connection string _Name_, optional _Identifier_, _API Key_, _Endpoint_, _Deployment Name_, and _Model_ name.
+  including the connection string _Name_, optional _Identifier_, _API key_, _Endpoint_, _Deployment name_, and _Model_ name.
     
 * Additional settings specific to chat models are: _Prompt Cache Key_ & _Temperature_.
     
 ![connection string to azure open ai](../assets/azure-open-ai-2.png)
 
-1. **Model Type**  
+1. **Model type**  
    Select "Chat".
 
 2. **Model**  
@@ -154,7 +153,7 @@ using (var store = new DocumentStore
     
             DeploymentName = "your-deployment-name",
     
-            // Optionally, override the default maximum number of query embedding batches
+            // Optionally, override the default maximum number of embedding batches
             // that can be processed concurrently 
             EmbeddingsMaxConcurrentBatches = 10
         }
@@ -198,7 +197,7 @@ using (var store = new DocumentStore
             DeploymentName = "your-deployment-name",
             
             // Optionally, set the model's temperature
-            Temperature = 0.4
+            Temperature = 0.4,
     
             // Optionally, enable or disable prompt prefix caching
             EnablePromptCache = true

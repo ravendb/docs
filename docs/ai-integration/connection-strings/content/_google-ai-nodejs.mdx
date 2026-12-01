@@ -38,54 +38,69 @@ import Panel from '@site/src/components/Panel';
    Enter an identifier for this connection string.  
    Learn more about the identifier in the [connection string identifier](../../../ai-integration/connection-strings/overview.mdx#the-connection-string-identifier) section.
 
-3. **Model Type**  
-   Select "Text Embeddings".
+3. **Model type**  
+   Select "Text embeddings".
 
 4. **Connector**  
    Select **Google AI** from the dropdown menu.
 
-5. **AI Version** (optional)  
+5. **AI version** (optional)  
    * Select the Google AI API version to use.
    * If not specified, `V1_Beta` is used. Learn more in [API versions explained](https://ai.google.dev/gemini-api/docs/api-versions).
 
 6. **API key**  
    Enter the API key used to authenticate requests to Google's AI services.
 
-7. **Model**  
+7. **Endpoint** (optional)  
+   * Select or enter the Google AI API endpoint.  
+   * If not specified, `https://generativelanguage.googleapis.com` is used.
+   * The Node.js Client API's `GoogleSettings` does not expose this setting.
+     Configure it from Studio or the C# Client API.
+
+8. **Model**  
    Select or enter the Google AI text embedding model to use.
 
-8. **Dimensions** (optional)  
+9. **Dimensions** (optional)  
    * Specify the number of dimensions for the output embeddings.  
    * If not specified, the model's default dimensionality is used.
 
-9. **Max concurrent query batches**: (optional)
-   * When making vector search queries, the content of the search terms must also be converted to embeddings to compare them against the stored vectors.  
-     Requests to generate such query embeddings via the AI provider are sent in batches.
-   * This parameter defines the maximum number of these batches that can be processed concurrently.  
-     You can set a default value using the [Ai.Embeddings.MaxConcurrentBatches](../../../server/configuration/ai-integration-configuration.mdx#aiembeddingsmaxconcurrentbatches) configuration key.
+10. **Max concurrent embedding batches** (optional)
+    * Sets the maximum number of embedding batches RavenDB can process concurrently for each embeddings generation task that uses this connection string.  
+    * The limit applies separately to batches of **source-document content** and to batches of **search terms** at query time.
+    * If not specified, RavenDB uses the value of the [Ai.Embeddings.MaxConcurrentBatches](../../../server/configuration/ai-integration-configuration.mdx#aiembeddingsmaxconcurrentbatches) configuration key (default: `4`).
 
-10. Click **Test Connection** to confirm the connection string is set up correctly.
+11. Click **Test connection** to confirm the connection string is set up correctly.
 
-11. Click **Save** to store the connection string or **Cancel** to discard changes.
+12. Click **Save connection string** to store the connection string or **Cancel** to discard changes.
     
 --- 
     
 ### Configuring a chat model
     
 * When configuring a chat model, the UI displays the same base fields as those used for [text embedding models](../../../ai-integration/connection-strings/google-ai.mdx#configuring-a-text-embedding-model),  
-  including the connection string _Name_, optional _Identifier_, _AI Version_, _API Key_, _Endpoint_, and _Model_ name.
+  including the connection string _Name_, optional _Identifier_, _AI version_, _API key_, _Endpoint_, and _Model_ name.
 
 * One additional setting is specific to chat models: _Prompt Cache Key_.
 
 ![connection string to google ai](../assets/google-ai-2.png)
 
-1. **Model Type**  
+1. **Model type**  
    Select "Chat".
 
-2. **Model**  
+2. **Endpoint** (optional)  
+   * Select or enter the base URL of the Google AI API.  
+     If not specified, `https://generativelanguage.googleapis.com` is used.
+   * RavenDB appends the API version and Google's OpenAI-compatible path to this URL:  
+     `<Endpoint>/<version>/openai/chat/completions`, where `<version>` is `v1` or `v1beta`,  
+     according to the _AI version_ (default: `v1beta`).
+   * Enter only the base URL, without a version or path.
+   * The Node.js Client API's `GoogleSettings` does not expose this setting.
+     Configure it from Studio or the C# Client API.
+
+3. **Model**  
    Enter the name of the Google AI model to use for chat completions.
 
-3. **Prompt Cache Key** (optional)
+4. **Prompt Cache Key** (optional)
     
    * Controls whether RavenDB includes the `prompt_cache_key` field in chat completion 
      requests sent to the AI provider by [AI agents](../../../ai-integration/ai-agents/overview.mdx) and [GenAI tasks](../../../ai-integration/gen-ai-integration/overview.mdx).
@@ -108,6 +123,9 @@ import Panel from '@site/src/components/Panel';
      * `True` - Always send the cache key.  
      * `False` - Never send the cache key.  
         Set to _False_ if your provider does not support the field and returns errors instead of ignoring it.    
+   
+   * The Node.js Client API's `GoogleSettings` does not expose this setting.
+     Configure it from Studio or the C# Client API.
 
 </Panel>
 
@@ -135,10 +153,10 @@ connectionString.modelType = "TextEmbeddings";
 // Google AI connection settings
 connectionString.googleSettings = new GoogleSettings(
     "text-embedding-004", // Name of text embedding model to use
-    "https://language.googleapis.com/v1/documents:analyzeEntities?key=your-api-key",
+    "your-api-key", // API key
     "V1"); // Google's AI API version
 
-// Optionally, override the default maximum number of query embedding batches
+// Optionally, override the default maximum number of embedding batches
 // that can be processed concurrently
 connectionString.googleSettings.embeddingsMaxConcurrentBatches = 10;
 
@@ -168,7 +186,7 @@ class GoogleSettings
     apiKey;     // string
     aiVersion;  // "V1" | "V1_Beta"
     
-    // Maximum number of query embedding batches that can be processed concurrently.
+    // Maximum number of embedding batches that can be processed concurrently.
     embeddingsMaxConcurrentBatches; // number
     
     // Relevant only for TEXT EMBEDDING models:
