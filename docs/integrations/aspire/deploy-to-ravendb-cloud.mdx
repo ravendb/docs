@@ -1,0 +1,396 @@
+---
+title: "Aspire: Deploy to RavenDB Cloud"
+sidebar_label: "Deploy to RavenDB Cloud"
+description: "Deploy the RavenDB server of an Aspire application to RavenDB Cloud: aspire deploy creates or finds the product, creates the databases, and gives every application its own client certificate."
+sidebar_position: 1
+see_also:
+     - title: "Aspire: Overview"
+       link: "integrations/aspire/overview"
+       source: "docs"
+       path: "Integrations > Aspire"
+     - title: "Cloud: API"
+       link: "/cloud/cloud-api"
+       source: "cloud"
+       path: "Cloud"
+     - title: "Cloud: Security"
+       link: "/cloud/cloud-security"
+       source: "cloud"
+       path: "Cloud"
+     - title: "Deploy RavenDB to RavenDB Cloud (aspire.dev)"
+       link: "https://aspire.dev/integrations/databases/ravendb/ravendb-cloud/"
+       source: "external"
+---
+
+import Admonition from '@theme/Admonition';
+import Tabs from '@theme/Tabs';
+import TabItem from '@theme/TabItem';
+import Panel from "@site/src/components/Panel";
+import ContentFrame from "@site/src/components/ContentFrame";
+
+# Aspire: Deploy to RavenDB Cloud
+<Admonition type="note" title="">
+
+* The **CommunityToolkit.Aspire.Hosting.RavenDB.Cloud** package deploys the RavenDB server of an
+  [Aspire](../aspire/overview.mdx) application to [RavenDB Cloud](https://cloud.ravendb.net).
+   * `aspire run` keeps running RavenDB in a local container.
+   * `aspire deploy` creates or finds a RavenDB Cloud product, creates the databases the AppHost declares,
+     and gives every application that uses the server the product's node URLs and a client certificate of its own.
+
+* Every deployment starts with a **plan** that shows what the deployment will do, before anything is built or changed.  
+  A change to a product's size, which costs money, is applied only when it is explicitly approved.
+
+* The package is a preview, so its API may still change.  
+  The applications that use the server are deployed with Docker Compose.
+
+* In this article:
+   * [Prerequisites](#prerequisites)
+   * [Publishing the server to RavenDB Cloud](#publishing-the-server-to-ravendb-cloud)
+   * [The product](#the-product)
+   * [The deployment plan](#the-deployment-plan)
+   * [Databases and client certificates](#databases-and-client-certificates)
+   * [Allowed IPs](#allowed-ips)
+   * [Destroying the deployment](#destroying-the-deployment)
+
+</Admonition>
+
+<Panel heading="Prerequisites">
+
+* **A RavenDB Cloud API key**  
+  Create a key in the [API tab](/cloud/portal/cloud-portal-api-tab) of the RavenDB Cloud portal.  
+  The key acts as the account owner on every product of the account: keep it in a secret parameter of the AppHost,
+  and never in source control.  
+  A key expires after at most 12 months.
+
+* **Docker Compose**  
+  The applications that use the server must be deployed with Docker Compose,
+  and `aspire deploy` must run where Docker can start them.
+
+* **Allowed IP ranges**  
+  The machine or CI runner that runs `aspire deploy`, and the host that runs the applications,
+  must be in the product's allowed IP ranges.  
+  See [Allowed IPs](#allowed-ips).
+
+</Panel>
+
+<Panel heading="Publishing the server to RavenDB Cloud">
+
+<ContentFrame>
+
+### Install the package
+
+Add the package to the AppHost:
+
+```shell
+aspire add CommunityToolkit.Aspire.Hosting.RavenDB.Cloud
+```
+
+</ContentFrame>
+<ContentFrame>
+
+### Declare the product
+
+Publish the RavenDB server to RavenDB Cloud with the API key, a product name, and a spec:
+
+<Tabs groupId='apphostLanguage'>
+<TabItem value="csharp" label="C#">
+
+```csharp
+using CommunityToolkit.Aspire.Hosting.RavenDB.Cloud;
+
+var builder = DistributedApplication.CreateBuilder(args);
+
+builder.AddDockerComposeEnvironment("compose");
+
+var apiKey = builder.AddParameter("ravendb-cloud-api-key", secret: true);
+
+var orders = builder.AddRavenDB("ravendb")
+    .PublishAsRavenDBCloud(
+        apiKey,
+        productName: "shop-production",
+        RavenDBCloudSpec.Production(
+            RavenDBCloudProvider.Azure,
+            region: "westeurope",
+            instanceType: "P20",
+            diskSizeInGb: 128,
+            RavenDBCloudStorageType.SsdStandard,
+            RavenDBCloudDiskLayout.SingleDataDisk,
+            releaseChannel: "Stable72"),
+        cloud => cloud.WithAllowedIps("203.0.113.0/24"))
+    .AddDatabase("orders", ensureCreated: true);
+
+builder.AddProject<Projects.Api>("api")
+    .WithReference(orders);
+
+builder.Build().Run();
+```
+
+</TabItem>
+<TabItem value="typescript" label="TypeScript">
+
+```typescript
+import { createBuilder, RavenDBCloudDiskLayout, RavenDBCloudProvider, RavenDBCloudStorageType } from "./.aspire/modules/aspire.mjs";
+
+const builder = await createBuilder();
+
+await builder.addDockerComposeEnvironment("compose");
+
+const apiKey = await builder.addParameter("ravendb-cloud-api-key", { secret: true });
+
+const ravendb = await builder.addRavenDB("ravendb")
+    .publishAsRavenDBCloud(
+        apiKey,
+        "shop-production",
+        async spec => {
+            await spec.production(
+                RavenDBCloudProvider.Azure,
+                "westeurope", // region
+                "P20", // instance type
+                128, // disk size in GB
+                RavenDBCloudStorageType.SsdStandard,
+                RavenDBCloudDiskLayout.SingleDataDisk,
+                "Stable72"); // release channel
+        },
+        { configure: async cloud => { await cloud.withAllowedIps(["203.0.113.0/24"]); } });
+
+const orders = await ravendb.addDatabase("orders", { ensureCreated: true });
+
+const api = await builder.addDotnetProject("api", "../Api/Api.csproj");
+await api.withReference(orders);
+
+await builder.build().run();
+```
+
+</TabItem>
+</Tabs>
+<br/>
+
+The application uses the RavenDB client as it does locally:  
+`builder.AddRavenDBClient("orders")` reads the node URLs and the client certificate that the deployment delivers.
+
+</ContentFrame>
+<ContentFrame>
+
+### Choose a spec
+
+The spec describes everything that decides the product's cost and where its data lives.  
+None of its values has a default.
+
+| Value                      | Description                                                                                                 |
+|----------------------------|-------------------------------------------------------------------------------------------------------------|
+| Tier                       | `Development` (one node) or `Production` (three nodes and automatic backups), chosen by the factory method. |
+| Provider and region        | The cloud provider and its own region code, such as `eu-central-1` on AWS or `westeurope` on Azure.         |
+| Instance type              | A RavenDB Cloud [instance type](/cloud/cloud-instances), such as `Dev10` or `P20`.                          |
+| Disk size and storage type | The data disk's size in GB and its type, `SsdStandard` or `SsdPremium`.                                     |
+| Disk layout                | Where the data lives: `SingleDataDisk` on a data disk of its own, or `RootOnly` on the system disk.         |
+| Release channel            | The RavenDB version line, such as `Stable72`.                                                               |
+| IOPS and throughput        | Optional, for premium disks.                                                                                |
+
+To see the values the account can choose, run the plan:
+
+```shell
+aspire do ravendb-cloud-plan-ravendb
+```
+<br/>
+
+For every value RavenDB Cloud does not offer, the plan lists the values it does offer.
+
+</ContentFrame>
+
+</Panel>
+
+<Panel heading="The product">
+
+<ContentFrame>
+
+### The name is the product's identity
+
+Every deployment, from any machine, finds the product by its display name.  
+RavenDB Cloud keeps no other record of the product, so:
+
+* Give every environment a product name of its own, so that deploying a staging environment never changes
+  the production product.
+* Two live products with the same name stop the deployment.
+* Renaming the product in the AppHost creates a new product.  
+  The old product keeps running until you terminate it in the portal.
+
+</ContentFrame>
+<ContentFrame>
+
+### Managed or attached
+
+* **Managed**  
+  With `PublishAsRavenDBCloud`, the AppHost owns the product.  
+  A deployment creates the product from the spec when it is missing, and keeps it to the spec.
+
+* **Attached**  
+  With `PublishAsExistingRavenDBCloud`, the AppHost uses a product that already exists, possibly shared with
+  other AppHosts.  
+  The deployment never creates, changes, or terminates an attached product.  
+  The client name keeps this AppHost's certificates apart from the certificates of other clients:
+
+  ```csharp
+  builder.AddRavenDB("ravendb")
+      .PublishAsExistingRavenDBCloud(apiKey, productName: "shared-production", clientName: "shop");
+  ```
+
+</ContentFrame>
+<ContentFrame>
+
+### What RavenDB Cloud cannot change
+
+A product's tier, provider, region, release channel, and disk layout are fixed for the product's life,
+and its disk never shrinks.  
+To move to another tier, provider, or region, create a product under a new name and
+[migrate the data](/cloud/cloud-migration).
+
+</ContentFrame>
+
+</Panel>
+
+<Panel heading="The deployment plan">
+
+The plan is the first step of every deployment.  
+It compares the product with the AppHost and shows one line per decision:
+
+| Line                        | Meaning                                                                                                                   | Stops the deployment |
+|-----------------------------|---------------------------------------------------------------------------------------------------------------------------|----------------------|
+| `create`                    | There is no product with the name; the deployment creates it from the spec.                                               | No                   |
+| `no changes`                | The product matches the spec.                                                                                             | No                   |
+| `change`                    | The product differs in something RavenDB Cloud can change: instance type, disk size, storage type, IOPS, or throughput.   | Until approved       |
+| `impossible`                | The tier, provider, region, release channel, or disk layout differ, or the disk size is one RavenDB Cloud cannot move to. | Yes                  |
+| `name`                      | A terminated product, or one still being terminated, holds the name.                                                      | Yes                  |
+| `allowed IPs`               | A declared IP range is not allowed on the product.                                                                        | Yes                  |
+| `wide allowed IPs`          | A declared IP range is wider than `/16` (IPv4) or `/48` (IPv6).                                                           | No                   |
+| `unreachable`               | The product does not answer the machine that deploys.                                                                     | Yes                  |
+| `other certificates`        | The product has certificates this AppHost does not issue; the deployment leaves them alone.                               | No                   |
+| `missing`                   | The attached product does not exist.                                                                                      | Yes                  |
+| `error`, `awaiting payment` | RavenDB Cloud could not set the product up, or waits for a payment. See the portal.                                       | Yes                  |
+| `no target`                 | An application is not deployed with Docker Compose, or has more than one compute environment.                             | Yes                  |
+
+<ContentFrame>
+
+### Approving changes
+
+To apply a `change`, run the deployment with the `RavenDB__Cloud__ApproveChanges` environment variable:
+
+```shell
+RavenDB__Cloud__ApproveChanges=true aspire deploy
+```
+<br/>
+
+The deployment reads the approval only from the environment of the process that runs it,
+never from configuration files, so a committed file cannot approve future changes.  
+In CI, set the variable only in a job that a person approves.
+
+</ContentFrame>
+
+<Admonition type="note" title="">
+#### A disk that RavenDB Cloud grew:
+RavenDB Cloud grows a product's disk when it fills up, and a disk never shrinks.
+* The plan then stops with `impossible`: set the disk size in the AppHost to the size the plan shows.  
+  That size is accepted even when it is not one of the sizes offered for new products.
+* To make the disk bigger yourself, set one of the sizes RavenDB Cloud lists for that disk.  
+  The plan names these sizes when the AppHost asks for another size.
+</Admonition>
+
+</Panel>
+
+<Panel heading="Databases and client certificates">
+
+<ContentFrame>
+
+### Databases
+
+The deployment creates the databases declared with `ensureCreated`, with as many replicas as the product has nodes.  
+It never deletes a database, also not one that was removed from the AppHost.
+
+</ContentFrame>
+<ContentFrame>
+
+### Client certificates
+
+On every deployment, each application that references the server gets a new client certificate with **ValidUser**
+[security clearance](../../server/security/authorization/security-clearance-and-permissions.mdx) and **Admin** access
+to the databases the application references, and to no other database.
+
+* The certificates are named `aspire.<application>` on a managed product, and `aspire.<client name>.<application>`
+  on an attached product.
+* The previous certificates are revoked once the applications run with the new ones.
+* The deployment revokes only certificates it issued.  
+  A certificate that only shares the name, such as one with `Operator` clearance created in the Studio, is left alone.
+
+<Admonition type="note" title="">
+Admin access to a database includes its ongoing tasks.  
+A task that an application creates, such as an ETL task, keeps running after the application's certificate is revoked.
+</Admonition>
+
+</ContentFrame>
+<ContentFrame>
+
+### The product's certificate
+
+To create databases and application certificates, the deployment uses the product's client certificate,
+which it downloads through the [Cloud API](/cloud/cloud-api).  
+The deployment never gives this certificate to an application, and deletes it when the deployment ends.
+
+</ContentFrame>
+
+</Panel>
+
+<Panel heading="Allowed IPs">
+
+RavenDB Cloud accepts connections only from a product's allowed IP ranges,
+and the Cloud API sets these ranges only when it creates the product.  
+A product the deployment creates gets the ranges declared in the AppHost with `WithAllowedIps`.
+
+* On every deployment, the plan checks that each declared range is allowed on the product,
+  and that the product answers the machine that deploys.  
+  Add a missing range in the RavenDB Cloud portal.
+* Keep the ranges narrow: an address within the allowed ranges is stopped only by the certificates.  
+  The plan warns about an IPv4 range wider than `/16` or an IPv6 range wider than `/48`.
+
+</Panel>
+
+<Panel heading="Destroying the deployment">
+
+`aspire destroy` revokes the AppHost's certificates.  
+It terminates the product only when the AppHost sets `TerminateOnDestroy` in the options of `PublishAsRavenDBCloud`:
+
+<Tabs groupId='apphostLanguage'>
+<TabItem value="csharp" label="C#">
+
+```csharp
+cloud =>
+{
+    cloud.WithAllowedIps("203.0.113.0/24");
+    cloud.TerminateOnDestroy = true;
+}
+```
+
+</TabItem>
+<TabItem value="typescript" label="TypeScript">
+
+```typescript
+{
+    configure: async cloud => {
+        await cloud.withAllowedIps(["203.0.113.0/24"]);
+        await cloud.terminateOnDestroy.set(true);
+    },
+}
+```
+
+</TabItem>
+</Tabs>
+<br/>
+
+* Before terminating the product, `aspire destroy` names it, and refuses to terminate a product whose tier,
+  provider, region, release channel, or instance type differ from the AppHost.
+* A terminated product is also hidden in the portal, which frees its name for a later deployment.
+* A product the AppHost is attached to is never terminated.
+
+</Panel>
+
+<Admonition type="note" title="">
+The full reference, including continuous deployment and troubleshooting, is available in the package's
+[README](https://github.com/CommunityToolkit/Aspire/tree/main/src/CommunityToolkit.Aspire.Hosting.RavenDB.Cloud).
+</Admonition>
