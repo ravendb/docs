@@ -78,10 +78,12 @@ import ContentFrame from "@site/src/components/ContentFrame";
 
 ### Install the package
 
-Add the package to the AppHost:
+Add the package to the AppHost.  
+The package ships only prerelease versions, so name the latest prerelease version listed on
+[NuGet](https://www.nuget.org/packages/CommunityToolkit.Aspire.Hosting.RavenDB.Cloud):
 
 ```shell
-aspire add CommunityToolkit.Aspire.Hosting.RavenDB.Cloud
+aspire add CommunityToolkit.Aspire.Hosting.RavenDB.Cloud --version <prerelease-version>
 ```
 
 </ContentFrame>
@@ -165,7 +167,9 @@ await builder.build().run();
 <br/>
 
 The application uses the RavenDB client as it does locally:  
-`builder.AddRavenDBClient("orders")` reads the node URLs and the client certificate that the deployment delivers.
+`builder.AddRavenDBClient("orders")` reads the node URLs and the client certificate that the deployment delivers.  
+When you add the Cloud package, update `CommunityToolkit.Aspire.RavenDB.Client` in the applications too:
+older versions ignore the certificate.
 
 </ContentFrame>
 <ContentFrame>
