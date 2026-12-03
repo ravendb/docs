@@ -75,23 +75,63 @@ import Panel from '@site/src/components/Panel';
 * When configuring a chat model, the UI displays the same base fields as those used for [text embedding models](../../../ai-integration/connection-strings/azure-open-ai.mdx#configuring-a-text-embedding-model),  
   including the connection string _Name_, optional _Identifier_, _API key_, _Endpoint_, _Deployment name_, and _Model_ name.
     
-* Additional settings specific to chat models are: _Prompt Cache Key_ & _Temperature_.
+* Additional settings specific to chat models are: _Chat API_, _Reasoning effort_, _Prompt cache key_, and _Temperature_.
     
 ![connection string to azure open ai](../assets/azure-open-ai-2.png)
+{/* TODO: retake azure-open-ai-2.png to show the Chat API and Reasoning effort fields, and renumber the callouts to match items 1-6 */}
 
 1. **Model type**  
    Select "Chat".
 
 2. **Model**  
-   Enter the name of the Azure OpenAI model to use for chat completions.
+   Select or enter the Azure OpenAI model to use for chat.
 
-3. **Prompt Cache Key** (optional)
+3. **Chat API** (optional)  
+
+   * Selects the API that RavenDB sends chat requests to.
+
+   * **Options:**
+     * `Default` - Use Responses.
+     * `Responses` - Use the `/openai/v1/responses` API.  
+       RavenDB sends the _Deployment name_ as the request's model.  
+       Supported reasoning models can apply the configured reasoning effort while calling tools.
+     * `Chat Completions` - Use the `/openai/deployments/<deployment-name>/chat/completions` API.
+
+   * Select `Chat Completions` if your Azure OpenAI deployment does not support the Responses API.
+
+   * The Java Client API's `AzureOpenAiSettings` does not expose this setting.
+     Configure it from Studio or the C# or Node.js Client API.
+
+4. **Reasoning effort** (optional)  
+   
+   * Controls the amount of internal reasoning performed by supported chat models.  
+     Lower values can reduce latency, while higher values can improve results for complex requests.
+   
+   * Select one of the listed values or enter a custom value supported by the selected model.  
+     The listed values are `none`, `minimal`, `low`, `medium`, `high`, `xhigh`, and `max`.
+     Supported values vary by model.  
+     For example, OpenAI's `gpt-5.1` supports `none`, `low`, `medium`, and `high`, with `none` as the default.
+   
+   * RavenDB sends the reasoning effort only when using Responses.  
+     When _Chat API_ is set to `Chat Completions`, Studio disables this field and RavenDB does not send a reasoning effort.
+   
+   * How RavenDB sends the value:
+     * If no value is specified, RavenDB omits the reasoning effort and the model applies its default.
+     * RavenDB converts only the exact, case-sensitive legacy values `Minimal`, `Low`, `Medium`, and `High` to lowercase before sending them.
+     * All other non-empty values are trimmed and sent without validation or case conversion.  
+       This allows new provider values to be used without waiting for a RavenDB release.  
+       Providers match the value exactly; use lowercase values.
+   
+   * The Java Client API's `AzureOpenAiSettings` does not expose this setting.
+     Configure it from Studio or the C# or Node.js Client API.
     
-   * Controls whether RavenDB includes the `prompt_cache_key` field in chat completion 
-     requests sent to the AI provider by [AI agents](../../../ai-integration/ai-agents/overview.mdx) and [GenAI tasks](../../../ai-integration/gen-ai-integration/overview.mdx).
+5. **Prompt cache key** (optional)
     
-   * When enabled (set to _True_), RavenDB sends the [Conversation's document ID](../../../ai-integration/ai-agents/overview.mdx#what-is-a-conversation) 
-     in the `prompt_cache_key` field with each request.
+   * Controls whether RavenDB includes the `prompt_cache_key` field in chat requests sent to the AI provider by  
+     [AI agents](../../../ai-integration/ai-agents/overview.mdx) and [GenAI tasks](../../../ai-integration/gen-ai-integration/overview.mdx).
+    
+   * When enabled (set to _True_), RavenDB hashes the [conversation's document ID](../../../ai-integration/ai-agents/overview.mdx#what-is-a-conversation)
+     and sends the hash in the `prompt_cache_key` field with each request.
      This can help the AI provider identify requests that belong to the same conversation and reuse a previously cached prompt prefix (system prompt + prior messages).
    
    * Why this helps:  
@@ -110,13 +150,19 @@ import Panel from '@site/src/components/Panel';
      * `False` - Never send the cache key.  
         Set to _False_ if your provider does not support the field and returns errors instead of ignoring it.  
     
-4. **Temperature** (optional)  
+6. **Temperature** (optional)  
    The temperature setting controls the randomness and creativity of the model’s output.  
-   Valid values typically range from `0.0` to `2.0`:  
+   Enter a value from `0.0` to `2.0`.
      * Higher values (e.g., `1.0` or above) produce more diverse and creative responses.
      * Lower values (e.g., `0.2`) result in more focused, consistent, and deterministic output.
-     * If not explicitly set, Azure OpenAI uses a default temperature of `1.0`.  
-       See [Azure OpenAI chat completions parameters](https://learn.microsoft.com/en-us/azure/ai-foundry/openai/reference#request-body-2).
+     * If not specified, RavenDB omits `temperature` and the model applies its default.
+     * Reasoning models may not accept `temperature`, or may accept it only with a specific reasoning effort.  
+       For example, OpenAI documents that `gpt-5.1`, `gpt-5.2`, and `gpt-5.4` accept it only with reasoning effort `none`.
+       Check the Azure OpenAI documentation for your deployed model.
+     * With Responses, choose a reasoning effort that the deployed model supports with `temperature`.  
+       Leave _Reasoning effort_ blank only if the model's default effort is compatible.  
+       With Chat Completions, RavenDB does not send a reasoning effort.
+     * See [Azure OpenAI reasoning models](https://learn.microsoft.com/en-us/azure/foundry/openai/how-to/reasoning).
 
 </Panel>
 
@@ -187,12 +233,9 @@ try (IDocumentStore store = new DocumentStore(
     azureOpenAiSettings.setEndpoint("https://your-resource-name.openai.azure.com");
 
     // Name of chat model to use
-    azureOpenAiSettings.setModel("gpt-4o-mini");
+    azureOpenAiSettings.setModel("gpt-5.1");
 
     azureOpenAiSettings.setDeploymentName("your-deployment-name");
-
-    // Optionally, set the model's temperature
-    azureOpenAiSettings.setTemperature(0.4);
 
     // Optionally, enable or disable prompt prefix caching
     azureOpenAiSettings.setEnablePromptCache(true);
@@ -257,15 +300,19 @@ public abstract class OpenAiBaseSettings extends AbstractAiSettings {
 
     // Relevant only for CHAT models:
     // Controls the randomness and creativity of the model's output.
-    // Higher values (e.g., 1.0 or above) produce more diverse and creative responses.
-    // Lower values (e.g., 0.2) result in more focused and deterministic output.
-    // If null, the temperature is not sent and the model's default will be used.
+    // If null, RavenDB omits temperature and the model uses its default.
+    // RavenDB rejects negative temperatures.
+    // The provider determines whether the selected model supports temperature.
+    // OpenAI documents that gpt-5.1, gpt-5.2, and gpt-5.4 accept temperature 
+    // only with reasoning effort 'none'.
+    // Check the Azure OpenAI documentation for your deployed model.
     private Double temperature; // optional
 
     // Relevant only for CHAT models:
-    // Controls whether the 'prompt_cache_key' field is included in chat completion requests.
-    // When enabled, the conversation's document ID is sent as the cache key to the AI provider.
-    // Default (not set): sent for AI agents, and for GenAI tasks that send tools to the model
+    // Controls whether the 'prompt_cache_key' field is included in chat requests.
+    // When enabled, RavenDB hashes the conversation's document ID 
+    // and sends the hash as the cache key.
+    // By default, RavenDB sends it for AI agents and for GenAI tasks that send tools to the model.
     private Boolean enablePromptCache; // optional
 
     // getters and setters

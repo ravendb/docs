@@ -36,7 +36,7 @@ import Panel from '@site/src/components/Panel';
 
 2. **Identifier** (optional)  
    Enter an identifier for this connection string.  
-   Learn more about the identifier in the [connection string identifier](../../../ai-integration/connection-strings/overview.mdx#the-connection-string-identifier) section.
+   Learn more about the identifier in the [connection string identifier](../../../ai-integration/connection-strings/overview.mdx#identifier) section.
 
 3. **Model type**  
    Select "Text embeddings".
@@ -52,7 +52,8 @@ import Panel from '@site/src/components/Panel';
    Enter the API key used to authenticate requests to Google's AI services.
 
 7. **Endpoint** (optional)  
-   * Select or enter the Google AI API endpoint.  
+   * RavenDB uses this endpoint for chat requests and to fetch the list of available models in Studio.  
+     Embeddings requests always go to `https://generativelanguage.googleapis.com`.
    * If not specified, `https://generativelanguage.googleapis.com` is used.
 
 8. **Model**  
@@ -78,7 +79,12 @@ import Panel from '@site/src/components/Panel';
 * When configuring a chat model, the UI displays the same base fields as those used for [text embedding models](../../../ai-integration/connection-strings/google-ai.mdx#configuring-a-text-embedding-model),  
   including the connection string _Name_, optional _Identifier_, _AI version_, _API key_, _Endpoint_, and _Model_ name.
 
-* One additional setting is specific to chat models: _Prompt Cache Key_.
+* One additional setting is specific to chat models: _Prompt cache key_.
+
+* Chat requests to Google AI always use Google's OpenAI-compatible Chat Completions API.  
+  There is no _Chat API_ or _Reasoning effort_ setting for Google AI.
+
+* _Temperature_ can be set only through the Client API. See [Syntax](../../../ai-integration/connection-strings/google-ai.mdx#syntax).
 
 ![connection string to google ai](../assets/google-ai-2.png)
 
@@ -96,20 +102,16 @@ import Panel from '@site/src/components/Panel';
 3. **Model**  
    Enter the name of the Google AI model to use for chat completions.
 
-4. **Prompt Cache Key** (optional)
+4. **Prompt cache key** (optional)
     
-   * Controls whether RavenDB includes the `prompt_cache_key` field in chat completion 
-     requests sent to the AI provider by [AI agents](../../../ai-integration/ai-agents/overview.mdx) and [GenAI tasks](../../../ai-integration/gen-ai-integration/overview.mdx).
+   * Controls whether RavenDB includes the `prompt_cache_key` field in chat requests sent to the AI provider by  
+     [AI agents](../../../ai-integration/ai-agents/overview.mdx) and [GenAI tasks](../../../ai-integration/gen-ai-integration/overview.mdx).
     
-   * When enabled (set to _True_), RavenDB sends the [Conversation's document ID](../../../ai-integration/ai-agents/overview.mdx#what-is-a-conversation) 
-     in the `prompt_cache_key` field with each request.
-     This can help the AI provider identify requests that belong to the same conversation and reuse a previously cached prompt prefix (system prompt + prior messages).
-   
-   * Why this helps:  
-     AI providers typically process requests on many servers.
-     **Without a cache key**, consecutive requests from the same conversation may be handled by different servers, each reprocessing the entire conversation from scratch.
-     **With the cache key**, the provider can route the request to the same machine that handled the previous turn, where the computed prefix is likely still in memory.
-     The provider then only needs to process the new messages, reducing latency and cost. 
+   * When enabled (set to _True_), RavenDB hashes the [conversation's document ID](../../../ai-integration/ai-agents/overview.mdx#what-is-a-conversation)
+     and sends the hash in the `prompt_cache_key` field with each request.
+    
+   * By default, RavenDB does not send the cache key to Google AI, because Google's OpenAI-compatible API can return an error for this field.
+     Set this option to _True_ only if your endpoint supports the field.
     
    * The full conversation content is still sent with every request.
      The cache key is only a provider-side optimization hint. RavenDB does not control the provider's caching behavior.
@@ -145,8 +147,8 @@ try (IDocumentStore store = new DocumentStore(
     // Google AI connection settings
     GoogleSettings googleSettings = new GoogleSettings();
     googleSettings.setApiKey("your-api-key");
-    googleSettings.setModel("text-embedding-004");
-    googleSettings.setAiVersion(GoogleAIVersion.V1);
+    googleSettings.setModel("gemini-embedding-2");
+    googleSettings.setAiVersion(GoogleAIVersion.V1_Beta);
 
     // Optionally, override the default maximum number of embedding batches
     // that can be processed concurrently
@@ -231,6 +233,7 @@ public final class GoogleSettings extends OpenAiBaseSettings {
     // GoogleSettings(String model, String apiKey, String endpoint,
     //                GoogleAIVersion aiVersion, Integer dimensions, Double temperature)
 
+    // Chat requests always use Google's OpenAI-compatible Chat Completions API.
     private GoogleAIVersion aiVersion; // optional
 
     // getters and setters
@@ -244,7 +247,8 @@ public enum GoogleAIVersion {
 public abstract class OpenAiBaseSettings extends AbstractAiSettings {
     private String apiKey;
 
-    // The service endpoint that requests are sent to.
+    // Used for chat requests and for listing models;  
+    // embeddings requests always use https://generativelanguage.googleapis.com/.
     // Default (not set): https://generativelanguage.googleapis.com/
     private String endpoint; // optional
 
@@ -257,15 +261,16 @@ public abstract class OpenAiBaseSettings extends AbstractAiSettings {
     // Relevant only for CHAT models:
     // Available through the Client API only; it is not exposed in Studio.
     // Controls the randomness and creativity of the model's output.
-    // Higher values (e.g., 1.0 or above) produce more diverse and creative responses.
-    // Lower values (e.g., 0.2) result in more focused and deterministic output.
-    // If null, the temperature is not sent and the model's default will be used.
+    // If null, RavenDB omits temperature and the model uses its default.
+    // RavenDB rejects negative temperatures.
+    // The provider determines whether the selected model supports temperature.
     private Double temperature; // optional
 
     // Relevant only for CHAT models:
-    // Controls whether the 'prompt_cache_key' field is included in chat completion requests.
-    // When enabled, the conversation's document ID is sent as the cache key to the AI provider.
-    // Default: disabled (false) for Google AI
+    // Controls whether the 'prompt_cache_key' field is included in chat requests.
+    // When enabled, RavenDB hashes the conversation's document ID 
+    // and sends the hash as the cache key.
+    // Default (not set): not sent for Google AI.
     private Boolean enablePromptCache; // optional
 
     // getters and setters

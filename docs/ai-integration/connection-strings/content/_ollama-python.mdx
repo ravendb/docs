@@ -54,42 +54,119 @@ import CodeBlock from '@theme/CodeBlock';
 
 9. Click **Save connection string** to store the connection string or **Cancel** to discard changes.
 
+---
+    
 ### Configuring a chat model
 
 * When configuring a chat model, the UI displays the same base fields as those used for [text embedding models](../../../ai-integration/connection-strings/ollama.mdx#configuring-a-text-embedding-model),  
   including the connection string _Name_, optional _Identifier_, _URI_, and _Model_ name.
 
-* In addition, two fields are specific to chat models: _Temperature_ and _Thinking mode_. 
+* Additional settings specific to chat models are:  
+  _API key_, _Chat API_, _Thinking mode_, _Reasoning effort_, _Prompt cache key_, and _Temperature_.
 
 ![connection string to ollama](../assets/ollama-2.png)
+{/* TODO: retake ollama-2.png to show the API key, Chat API, Reasoning effort, and Prompt cache key fields, and renumber the callouts to match items 1-8 */}
 
 1. **Model type**  
    Select "Chat".
 
-2. **Model**  
-   Enter the name of the Ollama model to use for chat completions.
+2. **API key** (optional)  
+   * Enter an API key if your Ollama endpoint requires authentication, for example, an Ollama server behind an authenticating proxy.
+   * RavenDB sends it as a bearer token with chat requests and when fetching the list of available models.  
+     It is not sent with embeddings requests.
+   * Leave this field empty for a standard local Ollama server.
+   * The Python Client API's `OllamaSettings` does not expose this setting.
+     Configure it from Studio or the C# or Node.js Client API.
 
-3. **Thinking mode** (optional)  
-   The thinking mode setting controls whether the model outputs its internal reasoning steps before returning the final answer.
-   * When setting to `Enabled`:  
-     the model outputs a series of intermediate reasoning steps (chain of thought) before the final answer.  
-     This may improve output quality for complex tasks, but increases response time and token usage.
-   * When setting to `Disabled`:  
-     the model returns only the final answer, without exposing intermediate steps.  
-     This is typically faster and more cost-effective (uses fewer tokens),  
-     but may reduce quality on complex reasoning tasks.
-   * When setting to `Default`:  
-     The model’s built-in default will be used.
-     This value may vary depending on the selected model.  
-     Set this parameter based on the trade-off between task complexity and speed/cost requirements.
+3. **Model**  
+   Select or enter the Ollama model to use for chat.
 
-4. **Temperature** (optional)  
+4. **Chat API** (optional)  
+
+   * Selects the API that RavenDB sends chat requests to.
+
+   * **Options:**
+     * `Default` - Use Chat Completions.
+     * `Responses` - Use the `/v1/responses` API.  
+       Supported reasoning models can apply the configured reasoning effort while calling tools.
+     * `Chat Completions` - Use the `/v1/chat/completions` API.
+
+   * Select `Responses` only if your Ollama version supports the `/v1/responses` API.
+
+   * The Python Client API's `OllamaSettings` does not expose this setting.
+     Configure it from Studio or the C# or Node.js Client API.
+
+5. **Thinking mode** (optional)  
+   Controls whether RavenDB asks Ollama to turn thinking on or off.  
+   Takes effect only when _Chat API_ is set to `Responses`, on Ollama versions that support it.
+   * `Enabled` - Request thinking for models that support it.
+   * `Disabled` - Request that thinking be turned off.  
+     Models that always think use their lowest supported level.
+   * `Default` - Leave _Thinking mode_ unset.  
+     If _Reasoning effort_ is also empty, Ollama uses the model default.
+   * To choose a specific reasoning level, leave _Thinking mode_ set to `Default` and set _Reasoning effort_.  
+     With Responses, `Enabled` and `Disabled` take precedence over _Reasoning effort_.  
+     With Chat Completions, use _Reasoning effort_ to control thinking.
+
+6. **Reasoning effort** (optional)  
+   
+   * Controls the amount of internal reasoning performed by supported chat models.  
+     Lower values can reduce latency, while higher values can improve results for complex requests.
+   
+   * Select one of the listed values or enter a custom value supported by the selected model.  
+     The listed values are `none`, `minimal`, `low`, `medium`, `high`, `xhigh`, and `max`.
+     Supported values vary by model.  
+     Use Ollama's `/api/show` endpoint to see the values a model supports and its default.
+   
+   * RavenDB sends the reasoning effort with both Chat Completions and Responses.
+   
+   * How RavenDB sends the value:
+     * If no value is specified, RavenDB omits the reasoning effort and the model applies its default.
+     * RavenDB converts only the exact, case-sensitive legacy values `Minimal`, `Low`, `Medium`, and `High` to lowercase before sending them.
+     * All other non-empty values are trimmed and sent without validation or case conversion.  
+       This allows new provider values to be used without waiting for a RavenDB release.  
+       How Ollama applies the value depends on the model.  
+       When Ollama uses a model's thinking metadata to resolve named levels, it applies supported names as supplied and falls back to the model's default for unsupported names.  
+       Other models map values to their own levels; for example, GPT-OSS treats `minimal` as `low`.  
+       See [Ollama's OpenAI compatibility](https://docs.ollama.com/api/openai-compatibility).
+   
+   * The Python Client API's `OllamaSettings` does not expose this setting.
+     Configure it from Studio or the C# or Node.js Client API.
+    
+7. **Prompt cache key** (optional)
+    
+   * Controls whether RavenDB includes the `prompt_cache_key` field in chat requests sent to the AI provider by  
+     [AI agents](../../../ai-integration/ai-agents/overview.mdx) and [GenAI tasks](../../../ai-integration/gen-ai-integration/overview.mdx).
+    
+   * When enabled (set to _True_), RavenDB hashes the [conversation's document ID](../../../ai-integration/ai-agents/overview.mdx#what-is-a-conversation)
+     and sends the hash in the `prompt_cache_key` field with each request.
+    
+   * Ollama's OpenAI-compatible API does not document `prompt_cache_key`,  
+     so a standard Ollama server is not expected to use it.  
+     The setting matters only if your endpoint is a proxy or server that supports the field.
+    
+   * The full conversation content is still sent with every request.  
+     The cache key is only a provider-side optimization hint.  
+     RavenDB does not control the provider's caching behavior.
+    
+   * **Options:**
+     * `Default` - Send the cache key for AI agents, and for GenAI tasks only when they send tools to the model (e.g., query tools).
+        A GenAI task without tools sends each document once, so the key would not help there.  
+     * `True` - Always send the cache key.  
+     * `False` - Never send the cache key.  
+        Set to _False_ if your provider does not support the field and returns errors instead of ignoring it.  
+   
+   * The Python Client API's `OllamaSettings` does not expose this setting.
+     Configure it from Studio or the C# Client API.
+    
+8. **Temperature** (optional)  
    The temperature setting controls the randomness and creativity of the model’s output.  
-   Valid values typically range from `0.0` to `2.0`:  
+   Enter a value from `0.0` to `2.0`.
      * Higher values (e.g., `1.0` or above) produce more diverse and creative responses.
      * Lower values (e.g., `0.2`) result in more focused, consistent, and deterministic output.
-     * If not explicitly set, Ollama defaults to a temperature of `0.8`.  
-       See [Ollama's parameters reference](https://ollama.readthedocs.io/en/modelfile/?utm_source=chatgpt.com#valid-parameters-and-values).
+     * If not specified, RavenDB omits `temperature` and Ollama uses the model's default  
+       (`0.8`, unless the model's Modelfile sets another value).  
+       See [Ollama's Modelfile parameters](https://docs.ollama.com/modelfile#valid-parameters-and-values).
 
 ---
 
@@ -113,7 +190,7 @@ connection_string = AiConnectionString(
         uri="http://localhost:11434",
 
         # Name of text embeddings model to use
-        model="sentence-transformers/all-MiniLM-L6-v2",
+        model="mxbai-embed-large",
 
         # Optionally, override the default maximum number of embedding batches that can be processed concurrently
         embeddings_max_concurrent_batches=10,
@@ -141,11 +218,9 @@ connection_string = AiConnectionString(
     ollama_settings=OllamaSettings(
         uri="http://localhost:11434",
         # Name of chat model to use
-        model="llama3:8b-instruct",
+        model="qwen3:8b",
         # Optionally, set the model's temperature
         temperature=0.4,
-        # Optionally, set the model's thinking behavior
-        think=True
     ),
 )
 
@@ -166,8 +241,9 @@ class AiConnectionString(ConnectionString):
         name: str,
         identifier: str,
         # ...
-        model_type: AiModelType = None,
         ollama_settings: Optional[OllamaSettings] = None,
+        # ...
+        model_type: AiModelType = None,
     ): ...
 
 class OllamaSettings(AbstractAiSettings):
@@ -175,23 +251,23 @@ class OllamaSettings(AbstractAiSettings):
         self,
         # The base URI of your Ollama server
         # For a local setup, use: "http://localhost:11434"
-        uri: str = None,
+        uri: str = None,  # required
 
         # The name of the model to use
-        model: str = None,
+        model: str = None,  # required
 
-        # Relevant only for chat models:
-        # Control whether the model outputs its internal reasoning steps before returning the final answer.
-        # 'True' - the model outputs intermediate reasoning steps (chain of thought) before the final answer.
-        # 'False' - the model returns only the final answer, without exposing intermediate steps.
-        # 'None' - the model’s default behavior is used.
+        # Relevant only for CHAT models:
+        # Controls whether RavenDB asks Ollama to turn thinking on or off.
+        # Takes effect only when using Responses.
+        # * 'True' - request thinking for models that support it.
+        # * 'False' - request that thinking be turned off.
+        # * 'None' - not sent; Ollama uses the reasoning effort if one is set, otherwise the model's default.
         think: bool = None,
 
-        # Relevant only for chat models:
-        # Controls the randomness and creativity of the model’s output.
-        # Higher values (e.g., 1.0 or above) produce more diverse and creative responses.
-        # Lower values (e.g., 0.2) result in more focused and deterministic output.
-        # If set to 'None', the temperature is not sent and the model's default will be used.
+        # Relevant only for CHAT models:
+        # Controls the randomness and creativity of the model's output.
+        # If None, RavenDB omits temperature and the model uses its default.
+        # RavenDB rejects negative temperatures.
         temperature: float = None,
         embeddings_max_concurrent_batches: int = None,
     ):

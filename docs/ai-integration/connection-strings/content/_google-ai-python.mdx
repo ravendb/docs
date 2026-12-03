@@ -27,7 +27,7 @@ import Panel from '@site/src/components/Panel';
 
 <Panel heading="Define the connection string - from Studio">
     
-### Configuring a text embedding model       
+### Configuring a text embedding model    
 
 ![connection string to google ai](../assets/google-ai-1.png)
 
@@ -36,7 +36,7 @@ import Panel from '@site/src/components/Panel';
 
 2. **Identifier** (optional)  
    Enter an identifier for this connection string.  
-   Learn more about the identifier in the [connection string identifier](../../../ai-integration/connection-strings/overview.mdx#the-connection-string-identifier) section.
+   Learn more about the identifier in the [connection string identifier](../../../ai-integration/connection-strings/overview.mdx#identifier) section.
 
 3. **Model type**  
    Select "Text embeddings".
@@ -52,10 +52,11 @@ import Panel from '@site/src/components/Panel';
    Enter the API key used to authenticate requests to Google's AI services.
 
 7. **Endpoint** (optional)  
-   * Select or enter the Google AI API endpoint.  
+   * RavenDB uses this endpoint for chat requests and to fetch the list of available models in Studio.  
+     Embeddings requests always go to `https://generativelanguage.googleapis.com`.
    * If not specified, `https://generativelanguage.googleapis.com` is used.
    * The Python Client API's `GoogleSettings` does not expose this setting.
-     Configure it from Studio or the C# Client API.
+     Configure it from Studio or the C#, Node.js, or Java Client API.
 
 8. **Model**  
    Select or enter the Google AI text embedding model to use.
@@ -80,7 +81,13 @@ import Panel from '@site/src/components/Panel';
 * When configuring a chat model, the UI displays the same base fields as those used for [text embedding models](../../../ai-integration/connection-strings/google-ai.mdx#configuring-a-text-embedding-model),  
   including the connection string _Name_, optional _Identifier_, _AI version_, _API key_, _Endpoint_, and _Model_ name.
 
-* One additional setting is specific to chat models: _Prompt Cache Key_.
+* One additional setting is specific to chat models: _Prompt cache key_.
+
+* Chat requests to Google AI always use Google's OpenAI-compatible Chat Completions API.  
+  There is no _Chat API_ or _Reasoning effort_ setting for Google AI.
+
+* _Temperature_ can be set only through the Client API. See [Syntax](../../../ai-integration/connection-strings/google-ai.mdx#syntax).  
+  The Python Client API's `GoogleSettings` does not expose it; use the C#, Node.js, or Java Client API.
 
 ![connection string to google ai](../assets/google-ai-2.png)
 
@@ -95,25 +102,21 @@ import Panel from '@site/src/components/Panel';
      according to the _AI version_ (default: `v1beta`).
    * Enter only the base URL, without a version or path.
    * The Python Client API's `GoogleSettings` does not expose this setting.
-     Configure it from Studio or the C# Client API.
+     Configure it from Studio or the C#, Node.js, or Java Client API.
 
 3. **Model**  
    Enter the name of the Google AI model to use for chat completions.
 
-4. **Prompt Cache Key** (optional)
+4. **Prompt cache key** (optional)
     
-   * Controls whether RavenDB includes the `prompt_cache_key` field in chat completion 
-     requests sent to the AI provider by [AI agents](../../../ai-integration/ai-agents/overview.mdx) and [GenAI tasks](../../../ai-integration/gen-ai-integration/overview.mdx).
+   * Controls whether RavenDB includes the `prompt_cache_key` field in chat requests sent to the AI provider by  
+     [AI agents](../../../ai-integration/ai-agents/overview.mdx) and [GenAI tasks](../../../ai-integration/gen-ai-integration/overview.mdx).
     
-   * When enabled (set to _True_), RavenDB sends the [Conversation's document ID](../../../ai-integration/ai-agents/overview.mdx#what-is-a-conversation) 
-     in the `prompt_cache_key` field with each request.
-     This can help the AI provider identify requests that belong to the same conversation and reuse a previously cached prompt prefix (system prompt + prior messages).
-   
-   * Why this helps:  
-     AI providers typically process requests on many servers.
-     **Without a cache key**, consecutive requests from the same conversation may be handled by different servers, each reprocessing the entire conversation from scratch.
-     **With the cache key**, the provider can route the request to the same machine that handled the previous turn, where the computed prefix is likely still in memory.
-     The provider then only needs to process the new messages, reducing latency and cost. 
+   * When enabled (set to _True_), RavenDB hashes the [conversation's document ID](../../../ai-integration/ai-agents/overview.mdx#what-is-a-conversation)
+     and sends the hash in the `prompt_cache_key` field with each request.
+    
+   * By default, RavenDB does not send the cache key to Google AI, because Google's OpenAI-compatible API can return an error for this field.
+     Set this option to _True_ only if your endpoint supports the field.
     
    * The full conversation content is still sent with every request.
      The cache key is only a provider-side optimization hint. RavenDB does not control the provider's caching behavior.
@@ -122,13 +125,14 @@ import Panel from '@site/src/components/Panel';
      * `Default` - `False` (Disabled for Google AI).  
      * `True` - Always send the cache key.  
      * `False` - Never send the cache key.  
-        Set to _False_ if your provider does not support the field and returns errors instead of ignoring it.    
+        Set to _False_ if your provider does not support the field and returns errors instead of ignoring it.
 
 </Panel>
 
 <Panel heading="Define the connection string - from the Client API">
 
-<TabItem value="google_ai_connection_string_embedding" label="google_ai_connection_string_embedding">
+<Tabs groupId='languageSyntax'>
+<TabItem value="Connection_string_for_text_embedding_model" label="Connection_string_for_text_embedding_model">
 ```python
 store = DocumentStore([ravendb_url], database_name)
 store.initialize()
@@ -141,7 +145,7 @@ connection_string = AiConnectionString(
     # Model type
     model_type=AiModelType.TEXT_EMBEDDINGS,
     # Google AI connection settings
-    google_settings=GoogleSettings(api_key="your-api-key", model="text-embedding-004", ai_version=GoogleAiVersion.V1),
+    google_settings=GoogleSettings(api_key="your-api-key", model="gemini-embedding-2", ai_version=GoogleAiVersion.V1_Beta),
 )
 
 # Optionally, override the default maximum number of embedding batches that can be processed concurrently
@@ -152,6 +156,35 @@ put_connection_string_op = PutConnectionStringOperation(connection_string)
 put_connection_string_result = store.maintenance.send(put_connection_string_op)
 ```
 </TabItem>
+<TabItem value="Connection_string_for_chat_model" label="Connection_string_for_chat_model">
+```python
+store = DocumentStore([ravendb_url], database_name)
+store.initialize()
+
+# Define the connection string to Google AI
+connection_string = AiConnectionString(
+    # Connection string name & identifier
+    name="ConnectionStringToGoogleAI",
+    identifier="identifier-to-the-connection-string",
+    # Model type
+    model_type=AiModelType.CHAT,
+    # Google AI connection settings
+    google_settings=GoogleSettings(
+        api_key="your-api-key",
+        # Name of chat model to use
+        model="gemini-3.8-flash",
+        ai_version=GoogleAiVersion.V1_Beta,
+    ),
+)
+
+# Leave enable_prompt_cache unset so RavenDB omits prompt_cache_key for Google AI.
+
+# Deploy the connection string to the server
+put_connection_string_op = PutConnectionStringOperation(connection_string)
+put_connection_string_result = store.maintenance.send(put_connection_string_op)
+```
+</TabItem>
+</Tabs>
 
 </Panel>
 
@@ -165,22 +198,28 @@ class AiConnectionString(ConnectionString):
        name: str,
        identifier: str,
        # ...
-       model_type: AiModelType = None,
        google_settings: Optional[GoogleSettings] = None,
+       # ...
+       model_type: AiModelType = None,
     ): ...
 
 class GoogleSettings(AbstractAiSettings):
     def __init__(
         self,
-        model: str = None,
-        api_key: str = None,
+        model: str = None,    # required
+        api_key: str = None,  # required
+        # Required by the Python client when saving the connection string.
+        # V1_Beta matches the server's default.
         ai_version: GoogleAiVersion = None,
+        # Relevant only for TEXT EMBEDDING models:
+        # Specifies the number of dimensions in the generated embedding vectors.
         dimensions: int = None,
         embeddings_max_concurrent_batches: int = None,
         # Relevant only for CHAT models:
-        # Controls whether the 'prompt_cache_key' field is included in chat completion requests.
-        # When enabled, the conversation's document ID is sent as the cache key to the AI provider.
-        # Default (None): disabled for Google AI
+        # Controls whether the 'prompt_cache_key' field is included in chat requests.
+        # When enabled, RavenDB hashes the conversation's document ID 
+        # and sends the hash as the cache key.
+        # Default (None): not sent for Google AI.
         enable_prompt_cache: bool = None,
     ):
         super().__init__(embeddings_max_concurrent_batches)

@@ -244,7 +244,7 @@ Choose a provider based on your needs.
     ...
   }
 
-  public class OpenAiSettings : OpenAiBaseSettings
+  public class OpenAiSettings : OpenAiChatApiSettings
   {
     public string ApiKey { get; set; }
     public string Endpoint { get; set; }
@@ -253,6 +253,8 @@ Choose a provider based on your needs.
     public double? Temperature { get; set; }
     public string OrganizationId { get; set; }
     public string ProjectId { get; set; }
+    public OpenAiChatApiType? ChatApi { get; set; }
+    public string ReasoningEffort { get; set; }
   }
   ```
   </TabItem>
@@ -268,7 +270,7 @@ Choose a provider based on your needs.
     ...
   }
 
-  public class AzureOpenAiSettings : OpenAiBaseSettings
+  public class AzureOpenAiSettings : OpenAiChatApiSettings
   {
     public string ApiKey { get; set; }
     public string Endpoint { get; set; }
@@ -276,6 +278,8 @@ Choose a provider based on your needs.
     public string DeploymentName { get; set; }
     public int? Dimensions { get; set; }
     public double? Temperature { get; set; }
+    public OpenAiChatApiType? ChatApi { get; set; }
+    public string ReasoningEffort { get; set; }
   }
   ```
   </TabItem>
@@ -320,10 +324,14 @@ Choose a provider based on your needs.
     ...
   }
 
-  public class OllamaSettings : AbstractAiSettings
+  public class OllamaSettings : OpenAiChatApiSettings
   {
     public string Model { get; set; }
     public string Uri { get; set; }
+    public string ApiKey { get; set; }
+    public OpenAiChatApiType? ChatApi { get; set; }
+    public bool? Think { get; set; }
+    public string ReasoningEffort { get; set; }
   }
   ```
   </TabItem>
