@@ -534,10 +534,6 @@ and prepares the query embedding in the index's format for the similarity compar
     * `embedding.text_i1`:   
       Generates embeddings from text as multi-dimensional vectors in a binary format.
         
-    * `embedding.f32`:  
-      Indicates that the source data contains 32-bit floating-point embeddings (`Single`).  
-      No quantization is applied. This is also the default when no wrapper is specified.
-    
     * `embedding.f32_i8`:  
       Converts multi-dimensional vectors with 32-bit floating-point values into vectors with 8-bit integer values.  
     

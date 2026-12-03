@@ -215,19 +215,26 @@ with store.open_session() as session:
     session.advanced.attachments.store(
         company1, "description.txt", bytes1, "text/plain"
     )
+    session.save_changes()
+
     session.advanced.attachments.store(
         company2, "description.txt", bytes2, "text/plain"
     )
+    session.save_changes()
+
     session.advanced.attachments.store(
         company3, "description.txt", bytes3, "text/plain"
     )
+    session.save_changes()
+
     session.advanced.attachments.store(
         company4, "description.txt", bytes4, "text/plain"
     )
+    session.save_changes()
+
     session.advanced.attachments.store(
         company5, "description.txt", bytes5, "text/plain"
     )
-
     session.save_changes()
 ```
 </TabItem>
@@ -396,9 +403,12 @@ with store.open_session() as session:
     # Store the attachments in the documents:
     # =======================================
     session.advanced.attachments.store(company1, "vector.raw", bytes1)
-    session.advanced.attachments.store(company2, "vector.raw", bytes2)
-    session.advanced.attachments.store(company3, "vector.raw", bytes3)
+    session.save_changes()
 
+    session.advanced.attachments.store(company2, "vector.raw", bytes2)
+    session.save_changes()
+
+    session.advanced.attachments.store(company3, "vector.raw", bytes3)
     session.save_changes()
 ```
 </TabItem>
@@ -521,9 +531,12 @@ with store.open_session() as session:
     # Store the attachments in the documents:
     # =======================================
     session.advanced.attachments.store(company1, "vector_base64.raw", bytes1)
-    session.advanced.attachments.store(company2, "vector_base64.raw", bytes2)
-    session.advanced.attachments.store(company3, "vector_base64.raw", bytes3)
+    session.save_changes()
 
+    session.advanced.attachments.store(company2, "vector_base64.raw", bytes2)
+    session.save_changes()
+
+    session.advanced.attachments.store(company3, "vector_base64.raw", bytes3)
     session.save_changes()
 ```
 </TabItem>
@@ -668,10 +681,10 @@ with store.open_session() as session:
 
     session.advanced.attachments.store(company1, "vector1.raw", bytes1)
     session.advanced.attachments.store(company1, "vector2.raw", bytes2)
+    session.save_changes()
 
     session.advanced.attachments.store(company2, "vector1.raw", bytes3)
     session.advanced.attachments.store(company2, "vector2.raw", bytes4)
-
     session.save_changes()
 ```
 </TabItem>
