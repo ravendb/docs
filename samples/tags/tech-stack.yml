@@ -8,6 +8,8 @@ nextjs:
     label: "Next.js"
 python:
     label: "Python"
+fastapi:
+    label: "FastAPI"
 java:
     label: "Java"
 php:
@@ -32,6 +34,8 @@ typescript:
     label: "TypeScript"
 express:
     label: "Express"
+hono:
+    label: "Hono"
 raspberry-pi:
     label: "Raspberry Pi"
 aspnet-core:
