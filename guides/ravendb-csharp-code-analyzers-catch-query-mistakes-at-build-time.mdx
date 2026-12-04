@@ -1,0 +1,434 @@
+---
+title: "RavenDB C# Code Analyzers: Catch Query Mistakes at Build Time"
+tags: [csharp, indexes, querying, testing]
+icon: "code"
+description: "C# code analyzers in RavenDB.Client flag unbounded queries, missing index fields, and extra round trips at build time. Tune them and run them in CI."
+published_at: 2026-12-04
+see_also:
+  - title: "C# Code Analyzers - Overview"
+    link: "client-api/csharp-code-analyzers/overview"
+    source: "docs"
+    path: "Client API > C# Code Analyzers"
+  - title: "Perform requests lazily"
+    link: "client-api/session/how-to/perform-operations-lazily"
+    source: "docs"
+    path: "Client API > Session > How To"
+  - title: "Project Query Results"
+    link: "client-api/session/querying/how-to-project-query-results"
+    source: "docs"
+    path: "Client API > Session > Querying"
+  - title: "Storing Data in Index"
+    link: "indexes/storing-data-in-index"
+    source: "docs"
+    path: "Indexes > Storing Data in Index"
+proficiency_level: "Expert"
+author: "Paweł Lachowski"
+---
+
+import Admonition from '@theme/Admonition';
+import Tabs from '@theme/Tabs';
+import TabItem from '@theme/TabItem';
+import CodeBlock from '@theme/CodeBlock';
+import LanguageSwitcher from "@site/src/components/LanguageSwitcher";
+import LanguageContent from "@site/src/components/LanguageContent";
+import Image from "@theme/IdealImage";
+
+## Catch bad patterns before production
+
+RavenDB C# code analyzers are Roslyn rules inside the RavenDB.Client NuGet package you already reference, starting with version 7.2.8. While you write the code, they flag unbounded queries, queries on fields an index doesn't define, projections that come back empty, and extra round trips to the server. Two of them can also rewrite the code for you. They're not the [text analyzers](https://docs.ravendb.net/indexes/using-analyzers) that indexes use for full-text search.
+
+The mistakes that hurt in RavenDB code rarely show up as compiler errors. Your indexes, queries, sessions, and subscription workers are plain C#, and the compiler checks them like any other code. What it can't judge is whether every single bit makes sense for RavenDB. It is the client that turns your C# LINQ into RQL only when the code runs, and the server compiles your index maps only when you deploy them.
+
+That leaves a gap. A query without `Take()` returns a handful of documents in tests and the whole collection in production. A few loads in a row each make their own network request. A projection comes back with empty fields because the index doesn't store them. Usually, you find out only when you run it.
+
+With the analyzers, you see each report on the exact line in the editor and again on every build, with a link to the rule's page in the documentation. We built them because RavenDB users asked for a way to catch these mistakes before running the code.
+
+We'll start with a few reports and the code fixes that clear them. After that come team settings, CI, and the build cost. Each rule also has its own page in the [documentation](https://docs.ravendb.net/client-api/csharp-code-analyzers/overview).
+
+<Admonition type="note" title="Nothing to install">
+
+Every C# project that references RavenDB.Client directly gets the analyzers on upgrade, with no extra package or configuration. A project that only references another project using the client doesn't run them, because NuGet keeps analyzers private to the project that references the package by default. In 7.2, every rule reports at Info severity, so existing builds stay green.
+
+The analyzers need Roslyn 4.4 or later (.NET 7 SDK, Visual Studio 2022 17.4). To keep the client but skip the analyzers in a project, add `ExcludeAssets="analyzers"` to its `PackageReference`. See [C# Code Analyzers - Overview](https://docs.ravendb.net/client-api/csharp-code-analyzers/overview).
+
+</Admonition>
+
+## See the analyzers in action
+
+Here are a few common bad patterns and what the analyzers say about them. In the IDE, each report shows on its line and in the Error List. In 7.2 they appear as Info messages (see [Severity: Info in 7.2, Warning after](#severity-info-in-72-warning-after)). The rules check the synchronous and asynchronous APIs alike, so `ToList()` and `ToListAsync()`, or `Load()` and `LoadAsync()`, get the same reports. The examples use the synchronous API to stay short, and the rule pages cover each rule in full.
+
+<Image img={require("./assets/ravendb-csharp-code-analyzers1.webp")} alt="Visual Studio Error List showing RVN013, RVN007, RVN008, RVN012, RVN011, and RVN014 reports at Info level" />
+
+### A query without a limit
+
+A query without `Take()` returns every matching document, however many there are. [RVN013](https://docs.ravendb.net/client-api/csharp-code-analyzers/RVN013) reports it:
+
+```csharp
+var orders = session.Query<Order>()
+    .Where(o => o.Status == status)
+    .ToList();
+```
+
+> 'ToList' returns an unbounded result set. Add .Take(n) before ToList to limit the number of documents fetched from the server.
+
+Add an explicit limit:
+
+```csharp
+var orders = session.Query<Order>()
+    .Where(o => o.Status == status)
+    .Take(50)
+    .ToList();
+```
+
+### A query on a field the index doesn't define
+
+The server rejects a static-index query that filters, sorts, or searches on a field the index map doesn't define. [RVN007](https://docs.ravendb.net/client-api/csharp-code-analyzers/RVN007) reports the field:
+
+```csharp
+public class Products_ByNameAndCategory : AbstractIndexCreationTask<Product>
+{
+    public Products_ByNameAndCategory()
+    {
+        Map = products => from p in products
+                          select new { p.Name, p.CategoryId };
+    }
+}
+
+var expensive = session.Query<Product, Products_ByNameAndCategory>()
+    .Where(p => p.UnitPrice > 100m)
+    .Take(50)
+    .ToList();
+```
+
+> Field 'UnitPrice' is referenced in Where but is not indexed by 'Products_ByNameAndCategory'.
+
+Add the field to the map, or query a field the index has:
+
+```csharp
+Map = products => from p in products
+                  select new { p.Name, p.CategoryId, p.UnitPrice };
+```
+
+### A projected field that can't be retrieved
+
+We ran into this one ourselves while testing the analyzers: a `ProjectInto()` on a fan-out index returned `Product` and `Quantity` empty, because the index didn't store them and the `Order` document has no such fields. [RVN008](https://docs.ravendb.net/client-api/csharp-code-analyzers/RVN008) reports each such field:
+
+```csharp
+public class Orders_ByProductAndQuantity : AbstractIndexCreationTask<Order>
+{
+    public class IndexEntry
+    {
+        public string Product { get; set; }
+        public int Quantity { get; set; }
+    }
+
+    public Orders_ByProductAndQuantity()
+    {
+        Map = orders => orders
+            .SelectMany(o => o.Lines)
+            .Select(l => new { l.Product, l.Quantity });
+    }
+}
+
+public class OrderLineView
+{
+    public string Product { get; set; }
+    public int Quantity { get; set; }
+}
+
+var lines = session
+    .Query<Orders_ByProductAndQuantity.IndexEntry, Orders_ByProductAndQuantity>()
+    .Where(x => x.Product == "products/1-A" && x.Quantity > 10)
+    .ProjectInto<OrderLineView>()
+    .Take(50)
+    .ToList();
+```
+
+> Field 'Product' in projection is not retrievable from index 'Orders_ByProductAndQuantity' (not stored) and is not a member of source document 'Order'.
+
+RVN008 reports `Quantity` the same way.
+
+Store the fields in the index, or project only fields the source document has:
+
+```csharp
+Store("Product", FieldStorage.Yes);
+Store("Quantity", FieldStorage.Yes);
+```
+
+### A fan-out index
+
+The same index iterates over each order's lines, so it produces one index entry per line, and its indexing cost grows with the number of lines per order. [RVN014](https://docs.ravendb.net/client-api/csharp-code-analyzers/RVN014) reports the fan-out:
+
+> Index Map fans out via 'SelectMany'. Each source document yields one index entry per element in the collection; unbounded collections can significantly degrade indexing performance.
+
+Here, the fan-out is what we want: one entry per order line lets a query match the product and the quantity on the same line. Suppress the report around the `Map` with `#pragma` (see [Tune the rules to your codebase](#tune-the-rules-to-your-codebase)). With the stored fields from the previous fix, the constructor looks like this:
+
+```csharp
+public Orders_ByProductAndQuantity()
+{
+    // One entry per order line is intentional
+    #pragma warning disable RVN014
+    Map = orders => orders
+        .SelectMany(o => o.Lines)
+        .Select(l => new { l.Product, l.Quantity });
+    #pragma warning restore RVN014
+
+    Store("Product", FieldStorage.Yes);
+    Store("Quantity", FieldStorage.Yes);
+}
+```
+
+### Independent loads, one round trip each
+
+Two independent loads make two round trips to the server. [RVN012](https://docs.ravendb.net/client-api/csharp-code-analyzers/RVN012) reports each of them:
+
+```csharp
+public void ShowOrder(IDocumentSession session, string orderId, string employeeId)
+{
+    var order = session.Load<Order>(orderId);
+    var employee = session.Load<Employee>(employeeId);
+    // ...
+}
+```
+
+> 'Load' is an eager session operation. This method contains multiple independent session operations; batching them with the lazy API executes them in a single server round-trip.
+
+To see which loads RVN012 reports and which it skips, such as loads inside a lambda, check the [rule page](https://docs.ravendb.net/client-api/csharp-code-analyzers/RVN012).
+
+### A store session inside a subscription worker
+
+Inside a subscription worker, a session opened from the store isn't preloaded with the batch, so loading each item can send its own request. [RVN011](https://docs.ravendb.net/client-api/csharp-code-analyzers/RVN011) reports it:
+
+```csharp
+worker.Run(async batch =>
+{
+    using var session = store.OpenAsyncSession();
+    foreach (var item in batch.Items)
+    {
+        var order = await session.LoadAsync<Order>(item.Id);
+        // ... process order
+    }
+    await session.SaveChangesAsync();
+});
+```
+
+> 'OpenAsyncSession' is called on an IDocumentStore inside a subscription Run lambda. Use batch.OpenAsyncSession() instead: it targets the subscription's database and node and is preloaded with the batch's documents.
+
+The full list of rules, with examples and edge cases, is in the [C# Code Analyzers - Overview](https://docs.ravendb.net/client-api/csharp-code-analyzers/overview).
+
+You don't have to fix the RVN011 and RVN012 reports by hand. Both rules come with a code fix, covered next.
+
+## Let the code fixes do the rewrite
+
+**RVN012** turns a group of independent loads and queries into lazy registrations, then re-declares each variable from its lazy value. For the two loads above, it produces code equivalent to this:
+
+```csharp
+var lazyOrder = session.Advanced.Lazily.Load<Order>(orderId);
+var lazyEmployee = session.Advanced.Lazily.Load<Employee>(employeeId);
+
+// Reading the first value sends both loads in a single request
+var order = lazyOrder.Value;
+var employee = lazyEmployee.Value;
+```
+
+Reading the first value sends the batch, so the fix adds no `ExecuteAllPendingLazyOperations()` call.
+
+**RVN011** replaces the store in the call with the `Run` lambda's `batch` parameter, keeping the method name and arguments:
+
+```csharp
+worker.Run(async batch =>
+{
+    using var session = batch.OpenAsyncSession();
+    foreach (var item in batch.Items)
+    {
+        // Served from the session; no request to the server
+        var order = await session.LoadAsync<Order>(item.Id);
+        // ... process order
+    }
+    await session.SaveChangesAsync();
+});
+```
+
+Apply a fix from your IDE's quick actions on the reported line, or fix a whole solution from the command line:
+
+```bash
+dotnet format analyzers MySolution.sln --diagnostics RVN011 RVN012 --severity info
+```
+
+The `--severity info` option matters in 7.2: by default, `dotnet format analyzers` fixes only diagnostics reported at Warning or Error, and these rules report at Info.
+
+When a fix isn't offered, the report still shows and you make the change by hand; each rule page lists those cases.
+
+A query made lazy by the RVN012 fix still has no limit, so RVN013 reports it unless it already has `Take(n)`.
+
+The other rules have no fix, because the right change depends on what your code is meant to do.
+
+## Severity: Info in 7.2, Warning after
+
+Each rule declares the version it was introduced in, and in that release line it reports at Info. Every rule in the 7.2 client was introduced in 7.2, so they report at Info throughout the 7.2.x release line.
+
+Info diagnostics appear in the IDE but aren't printed in `dotnet build` output, and they never fail a build, even with `TreatWarningsAsErrors` enabled. Upgrading the client doesn't turn your build red.
+
+Starting with the next minor or major client release after 7.2, the rules default to Warning. RVN006, RVN007, and RVN008 stay at Info. If your projects use `TreatWarningsAsErrors`, address or suppress the reports before you upgrade to that release.
+
+### Tune the rules to your codebase
+
+You can change the severity of any rule in `.editorconfig`. For example, to see RVN012 in build output now and fail the build on RVN013:
+
+```ini
+[*.cs]
+dotnet_diagnostic.RVN012.severity = warning
+dotnet_diagnostic.RVN013.severity = error
+```
+
+Setting a rule to `none` turns it off in every file the section matches:
+
+```ini
+[*.cs]
+dotnet_diagnostic.RVN014.severity = none
+```
+
+To suppress a rule for one block of code, such as an intentional fan-out index, wrap the code in `#pragma` directives:
+
+```csharp
+#pragma warning disable RVN014
+// Code where RVN014 is intentionally suppressed
+#pragma warning restore RVN014
+```
+
+To keep the client but not load any of the analyzers in a project, exclude the analyzer assets from the package reference, keeping your existing version:
+
+```xml
+<PackageReference Include="RavenDB.Client" Version="..." ExcludeAssets="analyzers" />
+```
+
+The analyzers need Roslyn 4.4 or later. An older compiler host can't load them and may report CS9057, which can fail the build when `TreatWarningsAsErrors` is enabled. `ExcludeAssets="analyzers"` is the way out until you update the SDK.
+
+## See every report on a pull request
+
+In 7.2, every rule reports at Info, and `dotnet build` doesn't print Info. A CI build shows nothing until you raise the severity of the rules you want to see (see [Tune the rules to your codebase](#tune-the-rules-to-your-codebase)).
+
+### Choose the rules
+
+A starter `.editorconfig` raises the rules your team wants to act on now and leaves the rest at their default:
+
+```ini
+[*.cs]
+# Deployment failures
+dotnet_diagnostic.RVN004.severity = warning
+dotnet_diagnostic.RVN005.severity = warning
+dotnet_diagnostic.RVN009.severity = warning
+
+# Queries that throw or return more than you expect
+dotnet_diagnostic.RVN010.severity = warning
+dotnet_diagnostic.RVN013.severity = warning
+dotnet_diagnostic.RVN015.severity = warning
+```
+
+### Show the reports on the pull request
+
+In GitHub Actions, `actions/setup-dotnet` registers a problem matcher for compiler output. It turns every compiler warning, including the RVN reports, into an annotation, and GitHub shows the annotations on the changed lines in the pull request's **Files changed** tab:
+
+```yaml
+name: build
+
+on:
+  pull_request:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
+      - run: dotnet build MySolution.sln -c Release
+```
+
+<Image img={require("./assets/ravendb-csharp-code-analyzers2.webp")} alt="GitHub pull request Files changed view with an RVN013 warning annotation on a query without Take()" />
+
+GitHub Actions shows up to 10 warning annotations and 10 error annotations per step. Further reports still appear in the build log.
+
+### Fail the build on selected rules
+
+Developers can keep these reports as warnings on their machines while CI blocks the merge on the rules you choose. In `Directory.Build.props`, add the rule IDs to `WarningsAsErrors` when the build runs in CI. GitHub Actions sets the `CI` environment variable to `true`, and MSBuild reads it as a property:
+
+```xml
+<Project>
+  <PropertyGroup Condition="'$(CI)' == 'true'">
+    <WarningsAsErrors>$(WarningsAsErrors);RVN004;RVN005;RVN013</WarningsAsErrors>
+  </PropertyGroup>
+</Project>
+```
+
+A rule listed in `WarningsAsErrors` is an error even where `.editorconfig` sets a different severity for it, so suppress intentional cases of these rules with `#pragma`.
+
+For the two rules with a code fix, `--verify-no-changes` fails the job when a code fix would change something:
+
+```bash
+dotnet format analyzers MySolution.sln --verify-no-changes --diagnostics RVN011 RVN012 --severity info
+```
+
+### Keep the reports in Code scanning (optional)
+
+The compiler can also write its reports to a SARIF file. The file includes Info reports, with level `note`, so this works before you raise any severity. Add the `ErrorLog` property to the project:
+
+```xml
+<PropertyGroup>
+  <ErrorLog>analyzers.sarif,version=2.1</ErrorLog>
+</PropertyGroup>
+```
+
+Then upload the file with `github/codeql-action/upload-sarif`, and the reports appear in the repository's **Code scanning** view. The job needs the `security-events: write` permission, and private repositories need GitHub Code Security:
+
+```yaml
+      - uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: src/MyApp/analyzers.sarif
+```
+
+Other CI systems pick up the same compiler warnings. Azure DevOps, for example, lists build warnings in the build summary.
+
+## Indexes that live in another project
+
+Many solutions define indexes in one project and query them from another. Constructor bodies aren't part of compiled metadata, so a query rule can't read an index from a referenced assembly directly.
+
+The rules still work across projects, with nothing to set up. A source generator in the package records each index's shape at build time, so RVN007 and RVN008 give the same answer whether the index is in the same project as the query or in a referenced assembly. Nobody writes or maintains that record. See the [C# Code Analyzers - Overview](https://docs.ravendb.net/client-api/csharp-code-analyzers/overview) for how it works.
+
+An index whose fields can't be listed at build time, such as one with fields created by `CreateField` or a block-bodied `Map`, gets no field checks, and neither does a JavaScript index. The rule pages have the details.
+
+## What does it cost your build?
+
+Analyzers run on every build, on every developer's machine and every CI agent, so it's fair to ask what they cost. We measured it, and it's not much.
+
+A full build of the analyzer benchmark project, with every rule firing, took 6.303 s without the analyzers and 6.458 s with them: 0.155 s more, a 2.5% delta. When you edit a file and build, the difference disappears. In a small three-project app (a web API, its indexes, and a subscription worker), editing a file and building took 1220 ms without the analyzers and 1224 ms with them, within run-to-run noise.
+
+Both results are medians of builds run alternately with and without the analyzers. The full build used the benchmark's `compare.ps1` script on an earlier build of the analyzers, and the small app took 11 builds per case on a Windows 11 laptop with .NET SDK 10.
+
+To see where the time goes, we used the current version of the benchmark, `bench/Raven.Analyzers` in the RavenDB repository:
+
+* one Examples file per rule with deliberately broken code, so all 15 rules fire on every build
+* five files each of correctly written queries and indexes, which the analyzers still have to inspect even though they report nothing
+* plain entity models, so the project looks like a real codebase
+
+The C# compiler can report how long each analyzer runs. Here is what it reports for a full rebuild of that project, on the v7.2 branch with .NET SDK 10 in Release configuration:
+
+| What runs | Time |
+| :---- | :---- |
+| All 15 RavenDB rules together | 0.156 s |
+| Index metadata source generator | 0.064 s |
+| **Total** | **0.22 s** |
+
+Most of that comes from two rules. The lazy-batching check (RVN012) takes 0.102 s and the index fan-out check (RVN014) takes 0.045 s. Every other rule takes 2 milliseconds or less.
+
+Analyzers run in parallel on compiler threads, so the build doesn't wait for the full 0.22 s of analyzer time. Timing only the compile step, the median went from 132 ms without the analyzers to 211 ms with them: about 80 ms. That is the worst case, on a project that is almost all RavenDB code with all 15 rules firing. Most applications have a smaller RavenDB share and pay less.
+
+## Summary
+
+RavenDB C# code analyzers point out bad patterns in your RavenDB code before they reach production. They come with the client package and add no measurable time when you edit a file and build. Two of them can fix the code for you.
+
+* With a .NET 7 SDK or later, upgrading to a 7.2.x client won't break your build, since every rule reports at Info.
+* To see the reports in build output before the next release, raise the rules you care about to Warning in `.editorconfig`.
+* Run them in CI so the reports show up on the pull request, and fail the build only on the rules you choose.
+* When a rule reports something you do on purpose, such as an intentional fan-out index, suppress it in that spot with `#pragma` and keep the rule on everywhere else.
