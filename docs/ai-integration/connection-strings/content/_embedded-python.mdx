@@ -30,21 +30,20 @@ import CodeBlock from '@theme/CodeBlock';
    Enter a name for this connection string.
 
 2. **Identifier** (optional)  
-   Learn more about the identifier in the [connection string identifier](../../../ai-integration/connection-strings/overview.mdx#the-connection-string-identifier) section.
+   Learn more about the identifier in the [connection string identifier](../../../ai-integration/connection-strings/overview.mdx#identifier) section.
 
-3. **Model Type**  
-   Select "Text Embeddings".
+3. **Model type**  
+   Select "Text embeddings".
 
 4. **Connector**  
    Select **Embedded (bge-micro-v2)** from the dropdown menu.
 
-5. **Max concurrent query batches**: (optional)
-   * When making vector search queries, the content of the search terms must also be converted to embeddings to compare them against the stored vectors.  
-     Requests to generate such query embeddings via the AI provider are sent in batches.
-   * This parameter defines the maximum number of these batches that can be processed concurrently.  
-     You can set a default value using the [Ai.Embeddings.MaxConcurrentBatches](../../../server/configuration/ai-integration-configuration.mdx#aiembeddingsmaxconcurrentbatches) configuration key.
+5. **Max concurrent embedding batches** (optional)
+   * Sets the maximum number of embedding batches RavenDB can process concurrently for each embeddings generation task that uses this connection string.  
+   * The limit applies separately to batches of **source-document content** and to batches of **search terms** at query time.
+   * If not specified, RavenDB uses the value of the [Ai.Embeddings.MaxConcurrentBatches](../../../ai-integration/configuration.mdx#aiembeddingsmaxconcurrentbatches) configuration key (default: `4`).
 
-6. Click **Save** to store the connection string or **Cancel** to discard changes.
+6. Click **Save connection string** to store the connection string or **Cancel** to discard changes.
 
 ## Define the connection string - from the Client API
 
@@ -66,7 +65,7 @@ connection_string = AiConnectionString(
     embedded_settings=EmbeddedSettings()
 )
 
-# Optionally, override the default maximum number of query embedding batches that can be processed concurrently
+# Optionally, override the default maximum number of embedding batches that can be processed concurrently
 connection_string.embedded_settings.embeddings_max_concurrent_batches = 10
 
 # Deploy the connection string to the server

@@ -36,10 +36,10 @@ import Panel from '@site/src/components/Panel';
    Enter a name for this connection string.
 
 2. **Identifier** (optional)  
-   Learn more about the identifier in the [connection string identifier](../../../ai-integration/connection-strings/overview.mdx#the-connection-string-identifier) section.
+   Learn more about the identifier in the [connection string identifier](../../../ai-integration/connection-strings/overview.mdx#identifier) section.
 
-3. **Model Type**  
-   Select "Text Embeddings".
+3. **Model type**  
+   Select "Text embeddings".
 
 4. **Connector**  
    Select **OpenAI** from the dropdown menu.
@@ -47,9 +47,9 @@ import Panel from '@site/src/components/Panel';
 5. **API key**  
    Enter the API key used to authenticate requests to OpenAI or any OpenAI-compatible provider.
 
-6. **Endpoint**  
-   Enter the base URL of the OpenAI API.  
-   This can be the standard OpenAI endpoint or a URL provided by any OpenAI-compatible provider.
+6. **Endpoint** (optional)  
+   Leave this field empty to use OpenAI's default endpoint (`https://api.openai.com/v1`).  
+   To use another OpenAI-compatible provider, enter its API base URL.
 
 7. **Model**  
    Select or enter the text embedding model to use, as provided by OpenAI or any OpenAI-compatible provider.
@@ -73,34 +73,48 @@ import Panel from '@site/src/components/Panel';
       Supported only by _text-embedding-3_ and later models.
     * If not specified, the model's default dimensionality is used.
 
-11. **Max concurrent query batches**: (optional)
-    * When making vector search queries, the content of the search terms must also be converted to embeddings to compare them against the stored vectors.
-      Requests to generate such query embeddings via the AI provider are sent in batches.
-    * This parameter defines the maximum number of these batches that can be processed concurrently.  
-      You can set a default value using the [Ai.Embeddings.MaxConcurrentBatches](../../../server/configuration/ai-integration-configuration.mdx#aiembeddingsmaxconcurrentbatches) configuration key.
+11. **Max concurrent embedding batches** (optional)
+    * Sets the maximum number of embedding batches RavenDB can process concurrently for each embeddings generation task that uses this connection string.  
+    * The limit applies separately to batches of **source-document content** and to batches of **search terms** at query time.
+    * If not specified, RavenDB uses the value of the [Ai.Embeddings.MaxConcurrentBatches](../../../ai-integration/configuration.mdx#aiembeddingsmaxconcurrentbatches) configuration key (default: `4`).
 
-12. Click **Test Connection** to confirm the connection string is set up correctly.
+12. Click **Test connection** to confirm the connection string is set up correctly.
 
-13. Click **Save** to store the connection string or **Cancel** to discard changes.
+13. Click **Save connection string** to store the connection string or **Cancel** to discard changes.
 
 ---
     
 ### Configuring a chat model
 
 * When configuring a chat model, the UI displays the same base fields as those used for [text embedding models](../../../ai-integration/connection-strings/open-ai.mdx#configuring-a-text-embedding-model),  
-  including the connection string _Name_, optional _Identifier_, _API Key_, _Endpoint_, _Model_ name, _Organization ID_, and _Project ID_.
+  including _Name_, _API key_, and _Model_, along with the optional _Identifier_, _Endpoint_, _Organization ID_, and _Project ID_.
 
-* Additional settings specific to chat models are: _Reasoning effort_, _Prompt Cache Key_, and _Temperature_.
+* Additional settings specific to chat models are: _Chat API_, _Reasoning effort_, _Prompt cache key_, and _Temperature_.
 
 ![connection string to open ai](../assets/open-ai-2.png)
+{/* TODO: retake open-ai-2.png to show the Chat API field, and renumber the callouts to match items 1-6 */}
 
-1. **Model Type**  
+1. **Model type**  
    Select "Chat".
 
 2. **Model**  
-   Enter the name of the OpenAI model to use for chat completions.
+   Select or enter the model to use for chat.
 
-3. **Reasoning effort** (optional)  
+3. **Chat API** (optional)  
+
+   * Selects the API that RavenDB sends chat requests to.
+
+   * **Options:**
+     * `Default` - Use Responses if _Endpoint_ is empty or its host is `api.openai.com`.  
+       Use Chat Completions for any other endpoint.
+     * `Responses` - Use the `/responses` API.  
+       Supported reasoning models can apply the configured reasoning effort while calling tools.
+     * `Chat Completions` - Use the `/chat/completions` API, which most OpenAI-compatible providers support.
+
+   * For an endpoint other than `api.openai.com`,  
+     select `Responses` only if the provider supports the `/responses` API.
+
+4. **Reasoning effort** (optional)  
    
    * Controls the amount of internal reasoning performed by supported chat models.  
      Lower values can reduce latency, while higher values can improve results for complex requests.
@@ -108,26 +122,28 @@ import Panel from '@site/src/components/Panel';
    * Select one of the listed values or enter a custom value supported by the selected model and provider.  
      The listed values are `none`, `minimal`, `low`, `medium`, `high`, `xhigh`, and `max`.
      Supported values vary by model.  
-     For example, OpenAI GPT-5.1 and later models do not support `minimal`; use `none` instead.
+     For example, OpenAI's `gpt-5.1` supports `none`, `low`, `medium`, and `high`, with `none` as the default.
    
-   * For model names matching GPT-5.4 or later, RavenDB sends `none` even when no value is selected or another value is configured.
-     RavenDB applies this override to avoid function-tool errors with OpenAI's Chat Completions API.
-     Because the override is based on the model name, it also applies to OpenAI-compatible providers that use a matching name, such as `openai/gpt-5.6-sol`.
-   
-   * For other model names:
-     * If no value is specified, RavenDB omits `reasoning_effort` and the model applies its default.
+   * How RavenDB sends the value:
+     * If no value is specified, RavenDB omits the reasoning effort and the model applies its default.
      * RavenDB converts only the exact, case-sensitive legacy values `Minimal`, `Low`, `Medium`, and `High` to lowercase before sending them.
      * All other non-empty values are trimmed and sent without validation or case conversion.  
        This allows new provider values to be used without waiting for a RavenDB release.  
        Providers match the value exactly; OpenAI requires lowercase values.
+   
+   * Exception: GPT-5.4 or later on Chat Completions  
+     When RavenDB uses Chat Completions and the model name matches GPT-5.4 or later,
+     RavenDB always sends `none` and ignores this field, to avoid function-tool errors with OpenAI's Chat Completions API.  
+     The check is based on the model name, so it also applies to OpenAI-compatible providers that use a matching name, such as `openai/gpt-5.6-sol`.  
+     With Responses, RavenDB applies the rules above and sends a configured value as `reasoning.effort`.
     
-4. **Prompt Cache Key** (optional)
+5. **Prompt cache key** (optional)
     
-   * Controls whether RavenDB includes the `prompt_cache_key` field in chat completion 
-     requests sent to the AI provider by [AI agents](../../../ai-integration/ai-agents/overview.mdx) and [GenAI tasks](../../../ai-integration/gen-ai-integration/overview.mdx).
+   * Controls whether RavenDB includes the `prompt_cache_key` field in chat requests sent to the AI provider by  
+     [AI agents](../../../ai-integration/ai-agents/overview.mdx) and [GenAI tasks](../../../ai-integration/gen-ai-integration/overview.mdx).
     
-   * When enabled (set to _True_), RavenDB sends the [Conversation's document ID](../../../ai-integration/ai-agents/overview.mdx#what-is-a-conversation) 
-     in the `prompt_cache_key` field with each request.
+   * When enabled (set to _True_), RavenDB hashes the [conversation's document ID](../../../ai-integration/ai-agents/overview.mdx#what-is-a-conversation)
+     and sends the hash in the `prompt_cache_key` field with each request.
      This can help the AI provider identify requests that belong to the same conversation and reuse a previously cached prompt prefix (system prompt + prior messages).
    
    * Why this helps:  
@@ -146,25 +162,27 @@ import Panel from '@site/src/components/Panel';
      * `False` - Never send the cache key.  
         Set to _False_ if your provider does not support the field and returns errors instead of ignoring it.  
     
-5. **Temperature** (optional)  
+6. **Temperature** (optional)  
    
    * Controls the randomness and creativity of the model's output.  
-     Valid values typically range from `0.0` to `2.0`:  
+     Enter a value from `0.0` to `2.0`.
      * Higher values (e.g., `1.0` or above) produce more diverse and creative responses.
      * Lower values (e.g., `0.2`) produce more focused, consistent, and deterministic output.
    
    * If no value is specified, RavenDB omits `temperature` and the model applies its default.
    
-   * RavenDB does not validate whether the selected model or provider supports `temperature`.  
-     When a value is specified, RavenDB sends it to the provider.
+   * The provider determines whether the selected model supports `temperature`.
    
-   * For model names matching GPT-5.4 or later, RavenDB separately forces reasoning effort to `none`.
-     OpenAI GPT-5.4 supports `temperature` only when reasoning effort is `none`, so this override keeps `temperature` usable for that model.
-     This override does not guarantee that later models or OpenAI-compatible providers support `temperature`.
-   
-   * OpenAI GPT-5.1 and GPT-5.2 also support `temperature` only when reasoning effort is set to `none`.  
-     Older GPT-5 models do not support `temperature`. Check the provider's documentation for other models.
-   
+   * The OpenAI models `gpt-5.1`, `gpt-5.2`, and `gpt-5.4` accept `temperature` only when their effective reasoning effort is `none`.
+     These models default to `none`.  
+     If you configured a different value, clear _Reasoning effort_ or set it to `none`.
+
+   * With Chat Completions, RavenDB sends `none` for model names matching GPT-5.4 or later,  
+     regardless of the configured reasoning effort.
+
+   * Models such as `gpt-5`, `gpt-5-mini`, and `gpt-5-nano` return an error if you set `temperature`.  
+     For other models, check the provider's documentation for temperature support and the default reasoning effort.
+
    * See [GPT-5.4 parameter compatibility](https://developers.openai.com/api/docs/guides/latest-model?model=gpt-5.4#gpt-54-parameter-compatibility)
      and [GPT-5.2 parameter compatibility](https://developers.openai.com/api/docs/guides/latest-model?model=gpt-5.2#gpt-52-parameter-compatibility).
 
@@ -201,7 +219,7 @@ using (var store = new DocumentStore
             // Name of text embedding model to use
             Model = "text-embedding-3-small",
             
-            // Optionally, override the default maximum number of query embedding batches
+            // Optionally, override the default maximum number of embedding batches
             // that can be processed concurrently 
             EmbeddingsMaxConcurrentBatches = 10
         }
@@ -242,6 +260,12 @@ using (var store = new DocumentStore
             // Name of chat model to use
             Model = "gpt-5.1",
             
+            // Optionally, select the API for chat requests.
+            // If unset, RavenDB uses Responses when Endpoint is empty 
+            // or its host is 'api.openai.com'.
+            // RavenDB uses Chat Completions for any other endpoint.
+            ChatApi = OpenAiChatApiType.Responses,
+            
             // Optionally, set the reasoning effort supported by the selected model.
             // Since GPT-5.1 accepts Temperature only with 'none',
             // this example leaves Temperature unset.
@@ -275,55 +299,77 @@ public class AiConnectionString
     public OpenAiSettings OpenAiSettings { get; set; }
 }
 
-public class OpenAiSettings : AbstractAiSettings
+public sealed class OpenAiSettings : OpenAiChatApiSettings
+{
+    public string OrganizationId { get; set; } // default organization is used if not set
+    public string ProjectId { get; set; }      // default project is used if not set
+
+    // Relevant only for CHAT models:
+    // Sent on Chat Completions only; the Responses API has no seed field.
+    // Available through the Client API only.
+    // Makes the model's sampling more reproducible across requests.
+    // Does not guarantee deterministic output.
+    [Obsolete]
+    public int? Seed { get; set; } // optional
+}
+
+public abstract class OpenAiChatApiSettings : OpenAiBaseSettings
+{
+    // Relevant only for CHAT models:
+    // The API that chat requests are sent to.
+    // If unset, RavenDB uses Responses when Endpoint is empty or its host is 'api.openai.com'.
+    // It uses Chat Completions for any other endpoint.
+    public OpenAiChatApiType? ChatApi { get; set; } // optional
+
+    // Relevant only for CHAT models:
+    // Controls the amount of internal reasoning performed by supported models.
+    // On Chat Completions, for model names matching GPT-5.4 or later,
+    // RavenDB sends 'none' regardless of this value.
+    // Otherwise, null or whitespace omits the setting.
+    public string ReasoningEffort { get; set; } // optional
+}
+
+public abstract class OpenAiBaseSettings : AbstractAiSettings
 {
     public string ApiKey { get; set; }
-    public string Endpoint { get; set; }
+
+    // optional, defaults to https://api.openai.com/v1 for OpenAI
+    public string Endpoint { get; set; } 
+
     public string Model { get; set; }
-    
-    public string OrganizationId { get; set; } // default organization is used if not set 
-    public string ProjectId { get; set; }      // default project is used if not set
-    
+
     // Relevant only for TEXT EMBEDDING models:
     // Specifies the number of dimensions in the generated embedding vectors.
     public int? Dimensions { get; set; } // optional
-    
+
     // Relevant only for CHAT models:
-    // Controls the randomness and creativity of the model’s output.
-    // Higher values (e.g., 1.0 or above) produce more diverse and creative responses.
-    // Lower values (e.g., 0.2) result in more focused and deterministic output.    
-    // If set to 'null', the temperature is not sent and the model's default will be used.
-    // RavenDB does not validate model compatibility; it sends any configured value.    
-    // For model names matching GPT-5.4 or later, RavenDB separately forces
-    // reasoning effort to 'none'.
-    // OpenAI documents that GPT-5.4 supports temperature only with reasoning effort 'none'.
-    // This does not guarantee that later models or compatible providers support temperature.    
-    // OpenAI GPT-5.1 and GPT-5.2 also support it only with 'none';
-    // older GPT-5 models do not support it.    
+    // Controls the randomness and creativity of the model's output.
+    // If null, RavenDB omits temperature and the model uses its default.
+    // RavenDB rejects negative temperatures.
+    // The provider determines whether the selected model supports temperature.
+    // OpenAI's gpt-5.1, gpt-5.2, and gpt-5.4 accept temperature only with reasoning effort 'none'.
+    // These models default to 'none'. 
+    // Clear ReasoningEffort or set it to 'none' if you configured another value.
+    // On Chat Completions, RavenDB already sends 'none' for model names matching GPT-5.4 or later.
     public double? Temperature { get; set; } // optional
-    
+
     // Relevant only for CHAT models:
-    // Controls the amount of internal reasoning performed by supported models.
-    // For model names matching GPT-5.4 or later, RavenDB sends 'none' even when unset.
-    // For other model names, null or whitespace omits the setting.
-    public string ReasoningEffort { get; set; } // optional
-    
-    // Relevant only for CHAT models:
-    // Available through the Client API only; it is not exposed in Studio.
-    // Makes the model's sampling more reproducible across requests.
-    // Does not guarantee deterministic output.
-    public int? Seed { get; set; } // optional
-    
-    // Relevant only for CHAT models:
-    // Controls whether the 'prompt_cache_key' field is included in chat completion requests.
-    // When enabled, the conversation's document ID is sent as the cache key to the AI provider.
-    // Default (not set): sent for AI agents, and for GenAI tasks that send tools to the model
+    // Controls whether the 'prompt_cache_key' field is included in chat requests.
+    // When enabled, RavenDB hashes the conversation's document ID 
+    // and sends the hash as the cache key.
+    // By default, RavenDB sends it for AI agents and for GenAI tasks that send tools to the model.
     public bool? EnablePromptCache { get; set; } // optional
 }
 
-public class AbstractAiSettings
+public abstract class AbstractAiSettings
 {
     public int? EmbeddingsMaxConcurrentBatches { get; set; }
+}
+
+public enum OpenAiChatApiType
+{
+    Responses,      // The '/responses' API
+    ChatCompletions // The '/chat/completions' API
 }
 ```
 </TabItem>

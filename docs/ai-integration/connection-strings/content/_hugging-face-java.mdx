@@ -1,0 +1,146 @@
+import Admonition from '@theme/Admonition';
+import Tabs from '@theme/Tabs';
+import TabItem from '@theme/TabItem';
+import CodeBlock from '@theme/CodeBlock';
+import ContentFrame from '@site/src/components/ContentFrame';
+import Panel from '@site/src/components/Panel';
+
+<Admonition type="note" title="">
+
+* This article explains how to define a connection string to the [Hugging Face's text embedding services](https://huggingface.co/docs/text-embeddings-inference/en/index),  
+  enabling RavenDB to seamlessly integrate its [Embeddings generation tasks](../../../ai-integration/generating-embeddings/overview.mdx) within your environment.
+    
+* Note: RavenDB currently supports only text embeddings with Hugging Face.  
+  Chat models are not supported through this integration.        
+    
+* The Studio and Client API examples below define a **per-database** AI connection string.  
+  To define the same provider configuration at the **cluster level**, see [Add a server-wide connection string](../../../integrations/connection-strings/server-wide/add-or-update-connection-string.mdx).    
+
+* In this article:
+  * [Define the connection string - from Studio](../../../ai-integration/connection-strings/hugging-face.mdx#define-the-connection-string-from-studio)
+  * [Define the connection string - from the Client API](../../../ai-integration/connection-strings/hugging-face.mdx#define-the-connection-string-from-the-client-api)
+  * [Syntax](../../../ai-integration/connection-strings/hugging-face.mdx#syntax) 
+    
+</Admonition>
+
+<Panel heading="Define the connection string - from Studio">
+
+![connection string to hugging face](../assets/hugging-face.png)
+
+1. **Name**  
+   Enter a name for this connection string.
+
+2. **Identifier** (optional)  
+   Learn more about the identifier in the [connection string identifier](../../../ai-integration/connection-strings/overview.mdx#identifier) section.
+
+3. **Model type**  
+   Select "Text embeddings".
+
+4. **Connector**  
+   Select **Hugging Face** from the dropdown menu.
+
+5. **API key**  
+   Enter the API key used to authenticate requests to Hugging Face's text embedding services.
+
+6. **Endpoint** (optional)  
+   Select or enter the Hugging Face endpoint for generating embeddings from text.  
+   If not specified, the default endpoint is used.  
+   (`https://api-inference.huggingface.co/`)
+
+7. **Model**  
+   Specify the Hugging Face text embedding model to use.
+
+8. **Max concurrent embedding batches** (optional)
+   * Sets the maximum number of embedding batches RavenDB can process concurrently for each embeddings generation task that uses this connection string.  
+   * The limit applies separately to batches of **source-document content** and to batches of **search terms** at query time.
+   * If not specified, RavenDB uses the value of the [Ai.Embeddings.MaxConcurrentBatches](../../../ai-integration/configuration.mdx#aiembeddingsmaxconcurrentbatches) configuration key (default: `4`).
+
+9. Click **Test connection** to confirm the connection string is set up correctly.
+
+10. Click **Save connection string** to store the connection string or **Cancel** to discard changes.
+
+</Panel>
+
+<Panel heading="Define the connection string - from the Client API">
+
+<TabItem value="create_connection_string_hugging_face" label="create_connection_string_hugging_face">
+```java
+try (IDocumentStore store = new DocumentStore(
+        // Replace the server URL and database name with your own values.
+        new String[] { "https://your-ravendb-server" }, "YourDatabase")) {
+    store.initialize();
+
+    // Define the connection string to Hugging Face
+    AiConnectionString connectionString = new AiConnectionString();
+
+    // Connection string Name & Identifier
+    connectionString.setName("ConnectionStringToHuggingFace");
+    connectionString.setIdentifier("identifier-to-the-connection-string"); // optional
+
+    // Model type
+    connectionString.setModelType(AiModelType.TextEmbeddings);
+
+    // Hugging Face connection settings
+    HuggingFaceSettings huggingFaceSettings = new HuggingFaceSettings();
+    huggingFaceSettings.setApiKey("your-api-key");
+    huggingFaceSettings.setEndpoint("https://api-inference.huggingface.co/");
+    huggingFaceSettings.setModel("sentence-transformers/all-MiniLM-L6-v2");
+
+    // Optionally, override the default maximum number of embedding batches
+    // that can be processed concurrently
+    huggingFaceSettings.setEmbeddingsMaxConcurrentBatches(10);
+
+    connectionString.setHuggingFaceSettings(huggingFaceSettings);
+
+    // Deploy the connection string to the server
+    PutConnectionStringOperation<AiConnectionString> putConnectionStringOp =
+        new PutConnectionStringOperation<>(connectionString);
+    PutConnectionStringResult putConnectionStringResult =
+        store.maintenance().send(putConnectionStringOp);
+}
+```
+</TabItem>
+
+</Panel>
+
+<Panel heading="Syntax">
+
+<TabItem value="hugging_face_settings" label="hugging_face_settings">
+```java
+public final class AiConnectionString extends ConnectionString {
+    private String identifier;
+    private AiModelType modelType;
+    private HuggingFaceSettings huggingFaceSettings;
+    // getters and setters, e.g.:
+    // setName(), setIdentifier(), setModelType(), setHuggingFaceSettings()
+}
+
+public enum AiModelType {
+    TextEmbeddings,
+    Chat
+}
+
+public final class HuggingFaceSettings extends AbstractAiSettings {
+
+    // Constructors:
+    // HuggingFaceSettings()
+    // HuggingFaceSettings(String apiKey, String model)
+    // HuggingFaceSettings(String apiKey, String model, String endpoint)
+
+    private String apiKey;
+    private String endpoint;
+    private String model;
+
+    // getters and setters
+}
+
+public abstract class AbstractAiSettings {
+    // Maximum number of embedding batches that can be processed concurrently
+    private Integer embeddingsMaxConcurrentBatches; // optional
+
+    // getters and setters
+}
+```
+</TabItem>
+
+</Panel>

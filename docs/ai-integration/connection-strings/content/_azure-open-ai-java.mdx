@@ -1,0 +1,330 @@
+import Admonition from '@theme/Admonition';
+import Tabs from '@theme/Tabs';
+import TabItem from '@theme/TabItem';
+import CodeBlock from '@theme/CodeBlock';
+import ContentFrame from '@site/src/components/ContentFrame';
+import Panel from '@site/src/components/Panel';
+
+<Admonition type="note" title="">
+
+* This article explains how to define a connection string to the [Azure OpenAI Service](https://azure.microsoft.com/en-us/products/ai-services/openai-service),  
+  enabling RavenDB to use Azure OpenAI models for [Embeddings generation tasks](../../../ai-integration/generating-embeddings/overview.mdx),
+  [Gen AI tasks](../../../ai-integration/gen-ai-integration/overview.mdx), and [AI agents](../../../ai-integration/ai-agents/overview.mdx).    
+    
+* The Studio and Client API examples below define a **per-database** AI connection string.  
+  To define the same provider configuration at the **cluster level**, see [Add a server-wide connection string](../../../integrations/connection-strings/server-wide/add-or-update-connection-string.mdx).    
+    
+* In this article:
+  * [Define the connection string - from Studio](../../../ai-integration/connection-strings/azure-open-ai.mdx#define-the-connection-string-from-studio)
+    * [Configuring a text embedding model](../../../ai-integration/connection-strings/azure-open-ai.mdx#configuring-a-text-embedding-model)
+    * [Configuring a chat model](../../../ai-integration/connection-strings/azure-open-ai.mdx#configuring-a-chat-model)
+  * [Define the connection string - from the Client API](../../../ai-integration/connection-strings/azure-open-ai.mdx#define-the-connection-string-from-the-client-api)
+  * [Syntax](../../../ai-integration/connection-strings/azure-open-ai.mdx#syntax) 
+    
+</Admonition>
+
+<Panel heading="Define the connection string - from Studio">
+
+### Configuring a text embedding model
+
+![connection string to azure open ai](../assets/azure-open-ai-1.png)
+
+1. **Name**  
+   Enter a name for this connection string.
+
+2. **Identifier** (optional)  
+   Enter an identifier for this connection string.  
+   Learn more about the identifier in the [connection string identifier](../../../ai-integration/connection-strings/overview.mdx#identifier) section.
+
+3. **Model type**  
+   Select "Text embeddings".
+
+4. **Connector**  
+   Select **Azure OpenAI** from the dropdown menu.
+
+5. **API key**  
+   Enter the API key used to authenticate requests to the Azure OpenAI service.
+
+6. **Endpoint**  
+   Enter the base URL of your Azure OpenAI resource.
+
+7. **Model**  
+   Select or enter an Azure OpenAI text embedding model from the dropdown list or enter a new one.
+
+8. **Deployment name**  
+   Specify the unique identifier assigned to your model deployment in your Azure environment.
+
+9. **Dimensions** (optional)  
+   * Specify the number of dimensions for the output embeddings.  
+     Supported only by _text-embedding-3_ and later models.  
+   * If not specified, the model's default dimensionality is used.
+
+10. **Max concurrent embedding batches** (optional)
+    * Sets the maximum number of embedding batches RavenDB can process concurrently for each embeddings generation task that uses this connection string.  
+    * The limit applies separately to batches of **source-document content** and to batches of **search terms** at query time.
+    * If not specified, RavenDB uses the value of the [Ai.Embeddings.MaxConcurrentBatches](../../../ai-integration/configuration.mdx#aiembeddingsmaxconcurrentbatches) configuration key (default: `4`).
+
+11. Click **Test connection** to confirm the connection string is set up correctly.
+
+12. Click **Save connection string** to store the connection string or **Cancel** to discard changes.
+
+--- 
+    
+### Configuring a chat model
+
+* When configuring a chat model, the UI displays the same base fields as those used for [text embedding models](../../../ai-integration/connection-strings/azure-open-ai.mdx#configuring-a-text-embedding-model),  
+  including the connection string _Name_, optional _Identifier_, _API key_, _Endpoint_, _Deployment name_, and _Model_ name.
+    
+* Additional settings specific to chat models are: _Chat API_, _Reasoning effort_, _Prompt cache key_, and _Temperature_.
+    
+![connection string to azure open ai](../assets/azure-open-ai-2.png)
+{/* TODO: retake azure-open-ai-2.png to show the Chat API and Reasoning effort fields, and renumber the callouts to match items 1-6 */}
+
+1. **Model type**  
+   Select "Chat".
+
+2. **Model**  
+   Select or enter the Azure OpenAI model to use for chat.
+
+3. **Chat API** (optional)  
+
+   * Selects the API that RavenDB sends chat requests to.
+
+   * **Options:**
+     * `Default` - Use Responses.
+     * `Responses` - Use the `/openai/v1/responses` API.  
+       RavenDB sends the _Deployment name_ as the request's model.  
+       Supported reasoning models can apply the configured reasoning effort while calling tools.
+     * `Chat Completions` - Use the `/openai/deployments/<deployment-name>/chat/completions` API.
+
+   * Select `Chat Completions` if your Azure OpenAI deployment does not support the Responses API.
+
+   * The Java Client API's `AzureOpenAiSettings` does not expose this setting.
+     Configure it from Studio or the C# or Node.js Client API.
+
+4. **Reasoning effort** (optional)  
+   
+   * Controls the amount of internal reasoning performed by supported chat models.  
+     Lower values can reduce latency, while higher values can improve results for complex requests.
+   
+   * Select one of the listed values or enter a custom value supported by the selected model.  
+     The listed values are `none`, `minimal`, `low`, `medium`, `high`, `xhigh`, and `max`.
+     Supported values vary by model.  
+     For example, OpenAI's `gpt-5.1` supports `none`, `low`, `medium`, and `high`, with `none` as the default.
+   
+   * RavenDB sends the reasoning effort only when using Responses.  
+     When _Chat API_ is set to `Chat Completions`, Studio disables this field and RavenDB does not send a reasoning effort.
+   
+   * How RavenDB sends the value:
+     * If no value is specified, RavenDB omits the reasoning effort and the model applies its default.
+     * RavenDB converts only the exact, case-sensitive legacy values `Minimal`, `Low`, `Medium`, and `High` to lowercase before sending them.
+     * All other non-empty values are trimmed and sent without validation or case conversion.  
+       This allows new provider values to be used without waiting for a RavenDB release.  
+       Providers match the value exactly; use lowercase values.
+   
+   * The Java Client API's `AzureOpenAiSettings` does not expose this setting.
+     Configure it from Studio or the C# or Node.js Client API.
+    
+5. **Prompt cache key** (optional)
+    
+   * Controls whether RavenDB includes the `prompt_cache_key` field in chat requests sent to the AI provider by  
+     [AI agents](../../../ai-integration/ai-agents/overview.mdx) and [GenAI tasks](../../../ai-integration/gen-ai-integration/overview.mdx).
+    
+   * When enabled (set to _True_), RavenDB hashes the [conversation's document ID](../../../ai-integration/ai-agents/overview.mdx#what-is-a-conversation)
+     and sends the hash in the `prompt_cache_key` field with each request.
+     This can help the AI provider identify requests that belong to the same conversation and reuse a previously cached prompt prefix (system prompt + prior messages).
+   
+   * Why this helps:  
+     AI providers typically process requests on many servers.
+     **Without a cache key**, consecutive requests from the same conversation may be handled by different servers, each reprocessing the entire conversation from scratch.
+     **With the cache key**, the provider can route the request to the same machine that handled the previous turn, where the computed prefix is likely still in memory.
+     The provider then only needs to process the new messages, reducing latency and cost. 
+    
+   * The full conversation content is still sent with every request.
+     The cache key is only a provider-side optimization hint. RavenDB does not control the provider's caching behavior.
+    
+   * **Options:**
+     * `Default` - Send the cache key for AI agents, and for GenAI tasks only when they send tools to the model (e.g., query tools).
+        A GenAI task without tools sends each document once, so the key would not help there.  
+     * `True` - Always send the cache key.  
+     * `False` - Never send the cache key.  
+        Set to _False_ if your provider does not support the field and returns errors instead of ignoring it.  
+    
+6. **Temperature** (optional)  
+   The temperature setting controls the randomness and creativity of the model’s output.  
+   Enter a value from `0.0` to `2.0`.
+     * Higher values (e.g., `1.0` or above) produce more diverse and creative responses.
+     * Lower values (e.g., `0.2`) result in more focused, consistent, and deterministic output.
+     * If not specified, RavenDB omits `temperature` and the model applies its default.
+     * Reasoning models may not accept `temperature`, or may accept it only with a specific reasoning effort.  
+       For example, OpenAI documents that `gpt-5.1`, `gpt-5.2`, and `gpt-5.4` accept it only with reasoning effort `none`.
+       Check the Azure OpenAI documentation for your deployed model.
+     * With Responses, choose a reasoning effort that the deployed model supports with `temperature`.  
+       Leave _Reasoning effort_ blank only if the model's default effort is compatible.  
+       With Chat Completions, RavenDB does not send a reasoning effort.
+     * See [Azure OpenAI reasoning models](https://learn.microsoft.com/en-us/azure/foundry/openai/how-to/reasoning).
+
+</Panel>
+
+<Panel heading="Define the connection string - from the Client API">
+
+<Tabs groupId='languageSyntax'>
+<TabItem value="Connection_string_for_text_embedding_model" label="Connection_string_for_text_embedding_model">
+```java
+try (IDocumentStore store = new DocumentStore(
+        // Replace the server URL and database name with your own values.
+        new String[] { "https://your-ravendb-server" }, "YourDatabase")) {
+    store.initialize();
+
+    // Define the connection string to Azure OpenAI
+    AiConnectionString connectionString = new AiConnectionString();
+
+    // Connection string Name & Identifier
+    connectionString.setName("ConnectionStringToAzureOpenAI");
+    connectionString.setIdentifier("identifier-to-the-connection-string"); // optional
+
+    // Model type
+    connectionString.setModelType(AiModelType.TextEmbeddings);
+
+    // Azure OpenAI connection settings
+    AzureOpenAiSettings azureOpenAiSettings = new AzureOpenAiSettings();
+    azureOpenAiSettings.setApiKey("your-api-key");
+    azureOpenAiSettings.setEndpoint("https://your-resource-name.openai.azure.com");
+
+    // Name of text embedding model to use
+    azureOpenAiSettings.setModel("text-embedding-3-small");
+
+    azureOpenAiSettings.setDeploymentName("your-deployment-name");
+
+    // Optionally, override the default maximum number of embedding batches
+    // that can be processed concurrently
+    azureOpenAiSettings.setEmbeddingsMaxConcurrentBatches(10);
+
+    connectionString.setAzureOpenAiSettings(azureOpenAiSettings);
+
+    // Deploy the connection string to the server
+    PutConnectionStringOperation<AiConnectionString> putConnectionStringOp =
+        new PutConnectionStringOperation<>(connectionString);
+    PutConnectionStringResult putConnectionStringResult =
+        store.maintenance().send(putConnectionStringOp);
+}
+```
+</TabItem>
+<TabItem value="Connection_string_for_chat_model" label="Connection_string_for_chat_model">
+```java
+try (IDocumentStore store = new DocumentStore(
+        // Replace the server URL and database name with your own values.
+        new String[] { "https://your-ravendb-server" }, "YourDatabase")) {
+    store.initialize();
+
+    // Define the connection string to Azure OpenAI
+    AiConnectionString connectionString = new AiConnectionString();
+
+    // Connection string Name & Identifier
+    connectionString.setName("ConnectionStringToAzureOpenAI");
+    connectionString.setIdentifier("identifier-to-the-connection-string"); // optional
+
+    // Model type
+    connectionString.setModelType(AiModelType.Chat);
+
+    // Azure OpenAI connection settings
+    AzureOpenAiSettings azureOpenAiSettings = new AzureOpenAiSettings();
+    azureOpenAiSettings.setApiKey("your-api-key");
+    azureOpenAiSettings.setEndpoint("https://your-resource-name.openai.azure.com");
+
+    // Name of chat model to use
+    azureOpenAiSettings.setModel("gpt-5.1");
+
+    azureOpenAiSettings.setDeploymentName("your-deployment-name");
+
+    // Optionally, enable or disable prompt prefix caching
+    azureOpenAiSettings.setEnablePromptCache(true);
+
+    connectionString.setAzureOpenAiSettings(azureOpenAiSettings);
+
+    // Deploy the connection string to the server
+    PutConnectionStringOperation<AiConnectionString> putConnectionStringOp =
+        new PutConnectionStringOperation<>(connectionString);
+    PutConnectionStringResult putConnectionStringResult =
+        store.maintenance().send(putConnectionStringOp);
+}
+```
+</TabItem>
+</Tabs>
+
+</Panel>
+
+<Panel heading="Syntax">
+
+<TabItem value="azure_open_ai_settings" label="azure_open_ai_settings">
+```java
+public final class AiConnectionString extends ConnectionString {
+    private String identifier;
+    private AiModelType modelType;
+    private AzureOpenAiSettings azureOpenAiSettings;
+    // getters and setters, e.g.:
+    // setName(), setIdentifier(), setModelType(), setAzureOpenAiSettings()
+}
+
+public enum AiModelType {
+    TextEmbeddings,
+    Chat
+}
+
+public final class AzureOpenAiSettings extends OpenAiBaseSettings {
+
+    // Constructors:
+    // AzureOpenAiSettings()
+    // AzureOpenAiSettings(String apiKey, String endpoint, String model,
+    //                     String deploymentName)
+    // AzureOpenAiSettings(String apiKey, String endpoint, String model,
+    //                     String deploymentName, Integer dimensions)
+    // AzureOpenAiSettings(String apiKey, String endpoint, String model,
+    //                     String deploymentName, Double temperature)
+    // AzureOpenAiSettings(String apiKey, String endpoint, String model,
+    //                     String deploymentName, Integer dimensions, Double temperature)
+
+    private String deploymentName;
+
+    // getters and setters
+}
+
+public abstract class OpenAiBaseSettings extends AbstractAiSettings {
+    private String apiKey;
+    private String endpoint;
+    private String model;
+
+    // Relevant only for TEXT EMBEDDING models:
+    // Specifies the number of dimensions in the generated embedding vectors.
+    private Integer dimensions; // optional
+
+    // Relevant only for CHAT models:
+    // Controls the randomness and creativity of the model's output.
+    // If null, RavenDB omits temperature and the model uses its default.
+    // RavenDB rejects negative temperatures.
+    // The provider determines whether the selected model supports temperature.
+    // OpenAI documents that gpt-5.1, gpt-5.2, and gpt-5.4 accept temperature 
+    // only with reasoning effort 'none'.
+    // Check the Azure OpenAI documentation for your deployed model.
+    private Double temperature; // optional
+
+    // Relevant only for CHAT models:
+    // Controls whether the 'prompt_cache_key' field is included in chat requests.
+    // When enabled, RavenDB hashes the conversation's document ID 
+    // and sends the hash as the cache key.
+    // By default, RavenDB sends it for AI agents and for GenAI tasks that send tools to the model.
+    private Boolean enablePromptCache; // optional
+
+    // getters and setters
+}
+
+public abstract class AbstractAiSettings {
+    // Maximum number of embedding batches that can be processed concurrently
+    private Integer embeddingsMaxConcurrentBatches; // optional
+
+    // getters and setters
+}
+```
+</TabItem>
+
+</Panel>
