@@ -20,8 +20,8 @@ import LanguageContent from "@site/src/components/LanguageContent";
 * Defining an external replication task via [Studio](../studio/database/tasks/ongoing-tasks/external-replication-task.mdx#definition) 
   or [API](../server/ongoing-tasks/external-replication.mdx#code-sample) under a 
   sharded database is similar to defining such tasks under a non-sharded database.  
-* Sharded and non-sharded databases can replicate data to each other, providing 
-  their version is at least 6.0.  
+* Sharded and non-sharded databases can replicate data to each other, provided that the non-sharded databases
+  are of version 5.4 or higher.  
 
 * In this page:  
   * [Supported Versions](../sharding/external-replication.mdx#supported-versions)  
@@ -33,8 +33,8 @@ import LanguageContent from "@site/src/components/LanguageContent";
 </Admonition>
 ## Supported Versions
 
-* A sharded database and a non-sharded database **can** replicate data to each 
-  other, providing their versions are 6.0 or higher.  
+* A sharded database and a non-sharded database **can** replicate data to each other, provided that the non-sharded database
+  is of version 5.4 or higher.  
 * Replicating data between a sharded database and a RavenDB version earlier 
   than 5.4 is **not supported**.  
 * Non-sharded databases **can** replicate data to each other regardless of 
@@ -59,18 +59,16 @@ import LanguageContent from "@site/src/components/LanguageContent";
   [here](../studio/database/tasks/ongoing-tasks/external-replication-task.mdx#step-by-step-guide).  
 </Admonition>
 
-All data replicated by or to a sharded database is mediated via 
+All data replicated to a sharded database is mediated via 
 [orchestrators](../sharding/overview.mdx#client-server-communication). 
 The shards themselves are oblivious to their being shards: from 
 a shard's perspective, it is just a regular RavenDB database that 
 can, among its other ordinary RavenDB features, replicate data.  
 
-External replication from and to non-sharded databases requires 
-no special syntax or preparations. It does, however, cost the server 
-some additional work, that, especially when the database is large 
-and every extra operation counts, should be taken into account by 
-the administrator. Here is how external replication works behind 
-the scenes.  
+External replication from and to sharded databases requires no special syntax or preparations.  
+It does, however, cost the server some additional work. Take this additional work into account,
+especially when the database is large and every extra operation counts.  
+Here is how external replication works behind the scenes.  
 
 ## Non-Sharded Database to Sharded Database
 
