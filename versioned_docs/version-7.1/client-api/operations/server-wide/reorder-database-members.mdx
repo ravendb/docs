@@ -2,14 +2,16 @@
 title: "Operations: Server: How to reorder database members?"
 sidebar_label: Reorder Database Members
 sidebar_position: 10
-supported_languages: ["csharp"]
+supported_languages: ["csharp", "java", "python", "nodejs"]
 ---
 
 import LanguageSwitcher from "@site/src/components/LanguageSwitcher";
 import LanguageContent from "@site/src/components/LanguageContent";
 
 import ReorderDatabaseMembersCsharp from './content/_reorder-database-members-csharp.mdx';
-
+import ReorderDatabaseMembersJava from './content/_reorder-database-members-java.mdx';
+import ReorderDatabaseMembersPython from './content/_reorder-database-members-python.mdx';
+import ReorderDatabaseMembersNodejs from './content/_reorder-database-members-nodejs.mdx';
 
 <LanguageSwitcher supportedLanguages={frontMatter.supported_languages} />
 
@@ -17,7 +19,14 @@ import ReorderDatabaseMembersCsharp from './content/_reorder-database-members-cs
    <ReorderDatabaseMembersCsharp />
 </LanguageContent>
 
+<LanguageContent language="java">
+   <ReorderDatabaseMembersJava />
+</LanguageContent>
 
-<!--
+<LanguageContent language="python">
+   <ReorderDatabaseMembersPython />
+</LanguageContent>
 
--->
+<LanguageContent language="nodejs">
+   <ReorderDatabaseMembersNodejs />
+</LanguageContent>
