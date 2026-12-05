@@ -1,0 +1,83 @@
+import Admonition from '@theme/Admonition';
+import Panel from "@site/src/components/Panel";
+import ContentFrame from "@site/src/components/ContentFrame";
+
+<Admonition type="note" title="">
+
+* `ReorderDatabaseMembersOperation` allows you to change the order of nodes in the
+  [Database Group Topology](../../../../studio/database/settings/manage-database-group.mdx).
+
+* To make the [Cluster Observer](../../../../server/clustering/distribution/cluster-observer.mdx) keep the order you set,
+  set `fixed` to `True`. Otherwise, the observer may later
+  [randomly reorder the nodes](../../../../server/clustering/distribution/distributed-database.mdx#nodes-order), for example when a node recovers.
+
+* In this article:
+   * [Examples](../../../../client-api/operations/server-wide/reorder-database-members.mdx#examples)
+   * [Syntax](../../../../client-api/operations/server-wide/reorder-database-members.mdx#syntax)
+
+</Admonition>
+
+<Panel heading="Examples">
+
+<ContentFrame>
+
+#### Example: Set a new order
+
+```python
+# Assume that the current order of database group nodes is : ["A", "B", "C"]
+
+# Change the order of database group nodes to : ["C", "A", "B"]
+
+store.maintenance.server.send(ReorderDatabaseMembersOperation("Northwind",
+    ["C", "A", "B"]))
+```
+
+</ContentFrame>
+
+<ContentFrame>
+
+#### Example: Reverse the current order
+
+```python
+# Get the current topology from database record
+topology = store.maintenance.server.send(GetDatabaseRecordOperation("Northwind")).topology
+members = topology["Members"]
+
+# Reverse the order of database group nodes
+members.reverse()
+store.maintenance.server.send(ReorderDatabaseMembersOperation("Northwind", members))
+```
+
+</ContentFrame>
+
+<ContentFrame>
+
+#### Example: Set a fixed order
+
+```python
+# Set the order of database group nodes to ["C", "A", "B"],
+# and keep this order when the Cluster Observer reorders the nodes
+store.maintenance.server.send(ReorderDatabaseMembersOperation("Northwind",
+    ["C", "A", "B"],
+    fixed=True))
+```
+
+</ContentFrame>
+
+</Panel>
+
+<Panel heading="Syntax">
+
+```python
+class ReorderDatabaseMembersOperation(VoidServerOperation):
+    def __init__(self, database: str = None, order: List[str] = None, fixed: bool = False): ...
+```
+<br />
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| **database** | `str` | Name of a database to operate on |
+| **order** | `List[str]` | List of node tags of all existing nodes in the database group, listed in the exact order that you wish to have. <br/> Throws `RavenException` if the reordered list doesn't correspond to the existing nodes of the database group |
+| **fixed** | `bool` | `True`: the Cluster Observer keeps the order in `order`. Whenever the observer reorders the nodes (for example, when it promotes a recovered node back to `Member`), the observer restores the order in `order`. <br/> `False` (default): the order may change later, and the server clears any fixed order set earlier. |
+
+</Panel>
