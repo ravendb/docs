@@ -89,5 +89,12 @@
         "url": null,
         "image_url": "https://ravendb.net/wp-content/uploads/2024/11/Default-author-thumbnail-150x150.png",
         "socials": { "linkedin": "https://www.linkedin.com/in/mateusz-ziemiewicz-2883211b3/" }
+    },
+    "Federico Lois": {
+        "name": "Federico Lois",
+        "job_title": "Senior Performance Engineer",
+        "url": null,
+        "image_url": "https://ravendb.net/wp-content/uploads/2024/11/Default-author-thumbnail-150x150.png",
+        "socials": {}
     }
 }
