@@ -1,0 +1,520 @@
+---
+title: "Claims Desk: Motor Insurance Claims Assessed with RavenDB AI Capabilities"
+description: "RavenDB runs the AI work of a motor insurance claims desk with GenAI tasks, vector search, and an index, while an adjuster verifies every claim."
+challenges_solutions_tags: [governed-ai-workflows, single-database-ai, semantic-discovery]
+feature_tags: [gen-ai-tasks, attachments, vector-search, static-indexes, patch-by-query]
+tech_stack_tags: [csharp, dotnet, aspnet-core, python, fastapi, nodejs, typescript, hono, aspire, svelte, sveltekit]
+category: "Enterprise AI"
+license: "MIT License"
+license_url: "https://github.com/ravendb/samples-auto-tagger/blob/main/LICENSE"
+repository_url: "https://github.com/ravendb/samples-auto-tagger"
+languages: ["C#", "Python", "Node.js"]
+image: "/img/samples/claims-desk/cover.webp"
+img_alt: "Claims Desk listing the claims that need a closer look, each with its photo, severity, and reason"
+gallery:
+  - src: "/img/samples/claims-desk/cover.webp"
+    alt: "Claims Desk with the share of claims on the fast track and the claims that need a closer look"
+  - src: "/img/samples/claims-desk/01.webp"
+    alt: "Claims Desk claim page with the damage photo, the damaged parts on a car diagram, and the ruling's proposal"
+  - src: "/img/samples/claims-desk/02.webp"
+    alt: "Claims Desk rulings page with a ruling's condition, its outcome, and the claims it put on the fast track"
+related_resources:
+  - type: documentation
+    documentation_type: docs
+    subtitle: "GenAI Integration"
+    article_key: "ai-integration/gen-ai-integration/overview"
+  - type: documentation
+    documentation_type: docs
+    subtitle: "Vector Search"
+    article_key: "ai-integration/vector-search/overview"
+  - type: guide
+    subtitle: "Unlock RavenDB GenAI Potential with Attachments"
+    article_key: "unlock-ravendb-genai-potential-with-attachments"
+---
+
+import { FeatureAccordion, SampleLayout } from '@site/src/components/Samples';
+import Tabs from '@theme/Tabs';
+import TabItem from '@theme/TabItem';
+
+<SampleLayout>
+
+## Overview
+
+Claims Desk shows how RavenDB runs the AI work of a motor insurance claims desk. A customer reports damage with one photo, three AI assessors rate it, a judge weighs their answers into an automated assessment, and an index routes the claim to the fast track or to a closer look. RavenDB sends each photo to the vision model you configure, OpenAI `gpt-4o-mini` by default, and embeds rulings with its built-in model. The backends save documents and run queries, and the only step they sequence is a recheck once a new ruling is embedded: they have no queue and no model SDK.
+
+The business value is a human in the loop whose decisions carry forward. An adjuster verifies every claim, and a review can save a ruling. When that ruling is the closest match to a later or waiting claim and its condition holds on the claim's photo, the claim gets the adjuster's outcome as its proposal. The customer's statement never reaches a model, so every assessment comes from the photo alone.
+
+## Features used
+
+<FeatureAccordion
+    title="GenAI tasks that assess the photo"
+    description="Runs three assessors and a judge as RavenDB GenAI tasks over the photo attached to each claim."
+    icon="genai"
+>
+    Claims Desk defines three assessors, a judge, a ruling search, and a ruling check as GenAI tasks on the Claims collection, each with its own connection string. A task starts when the fields it reads exist and writes fields that later tasks read, so no task calls another and the order comes from the data. The judge's update script, not its prompt, keeps a damaged part only when most assessors named it and the judge confirmed it on the photo.
+
+    <Tabs groupId="sample-language">
+    <TabItem value="csharp" label="C#">
+
+    ```csharp
+    static GenAiConfiguration GenAiTask(string name, string prompt, string shape,
+        string context, string update) => new()
+    {
+        Name = name,
+        Identifier = name,
+        Collection = "Claims",
+        ConnectionStringName = $"{name}-model",
+        MaxConcurrency = Tasks.MaxConcurrency,
+        Prompt = prompt,
+        SampleObject = shape,
+        UpdateScript = update,
+        GenAiTransformation = new GenAiTransformation { Script = context },
+    };
+    ```
+
+    </TabItem>
+    <TabItem value="python" label="Python">
+
+    ```python
+    def gen_ai_task(name, prompt, shape, context, update):
+        return GenAiConfiguration(
+            name=name,
+            identifier=name,
+            collection="Claims",
+            connection_string_name=f"{name}-model",
+            max_concurrency=tasks.MAX_CONCURRENCY,
+            prompt=prompt,
+            sample_object=shape,
+            update_script=update,
+            gen_ai_transformation=GenAiTransformation(context),
+        )
+    ```
+
+    </TabItem>
+    <TabItem value="nodejs" label="Node.js">
+
+    ```typescript
+    function genAiTask(name: string, prompt: string, shape: string,
+      context: string, update: string) {
+      const config = new GenAiConfiguration();
+      config.name = name;
+      config.identifier = name;
+      config.collection = "Claims";
+      config.connectionStringName = `${name}-model`;
+      config.maxConcurrency = tasks.MAX_CONCURRENCY;
+      config.prompt = prompt;
+      config.sampleObject = shape;
+      config.updateScript = update;
+      config.genAiTransformation = new GenAiTransformation();
+      config.genAiTransformation.script = context;
+      return config;
+    }
+    ```
+
+    </TabItem>
+    </Tabs>
+
+    The judge's context script is the same in every backend. It waits for every assessor, then sends the photo attachment with their answers:
+
+    ```javascript
+    const assessors = ["adjuster", "estimator", "inspector"];
+    const assessments = this.Assessments || {};
+    if (assessors.some(name => !assessments[name]))
+        return;
+
+    withPhoto(this, ai.genContext({
+        Assessments: assessors.map(name => {
+            const { Severity, SeverityReason, Parts } = assessments[name];
+            return { Assessor: name, Severity, SeverityReason, Parts };
+        })
+    }));
+
+    function withPhoto(claim, context) {
+        const photo = claim['@metadata']['@attachments'][0];
+        const image = loadAttachment(photo.Name);
+        return photo.ContentType === 'image/png'
+            ? context.withPng(image)
+            : context.withJpeg(image);
+    }
+    ```
+</FeatureAccordion>
+
+<FeatureAccordion
+    title="Vector search over adjuster rulings"
+    description="Embeds each ruling with the model built into RavenDB and finds the closest one with a vector search."
+    icon="vector-search"
+>
+    Claims Desk turns an adjuster's review into a reusable ruling. An embeddings task vectorizes the condition of every ruling with the embedding model built into RavenDB, so no external embeddings service is involved. The ruling search task runs the vector search as an initial query of its context, and the ruling check task then decides each statement of the condition against the photo.
+
+    <Tabs groupId="sample-language">
+    <TabItem value="csharp" label="C#">
+
+    ```csharp
+    var embeddings = new AiConnectionString
+    {
+        Name = "embeddings",
+        Identifier = "embeddings",
+        ModelType = AiModelType.TextEmbeddings,
+        EmbeddedSettings = new EmbeddedSettings(),
+    };
+
+    var chunking = new ChunkingOptions
+    {
+        ChunkingMethod = ChunkingMethod.PlainTextSplit,
+    };
+    var rulings = new EmbeddingsGenerationConfiguration
+    {
+        Name = "ruling-embeddings",
+        Identifier = "ruling-embeddings",
+        Collection = "Rulings",
+        ConnectionStringName = embeddings.Name,
+        EmbeddingsPathConfigurations =
+        [
+            new EmbeddingPathConfiguration
+            {
+                Path = "Condition",
+                ChunkingOptions = chunking,
+            },
+        ],
+        ChunkingOptionsForQuerying = chunking,
+    };
+    ```
+
+    </TabItem>
+    <TabItem value="python" label="Python">
+
+    ```python
+    embeddings = AiConnectionString(
+        "embeddings",
+        "embeddings",
+        embedded_settings=EmbeddedSettings(),
+        model_type=AiModelType.TEXT_EMBEDDINGS,
+    )
+
+    chunking = ChunkingOptions(ChunkingMethod.PLAIN_TEXT_SPLIT)
+    rulings = EmbeddingsGenerationConfiguration(
+        name="ruling-embeddings",
+        identifier="ruling-embeddings",
+        collection="Rulings",
+        connection_string_name=embeddings.name,
+        embeddings_path_configurations=[
+            EmbeddingPathConfiguration("Condition", chunking),
+        ],
+        chunking_options_for_querying=chunking,
+    )
+    ```
+
+    </TabItem>
+    <TabItem value="nodejs" label="Node.js">
+
+    ```typescript
+    const embeddings = new AiConnectionString();
+    embeddings.name = embeddings.identifier = "embeddings";
+    embeddings.modelType = "TextEmbeddings";
+    embeddings.embeddedSettings = new EmbeddedSettings();
+
+    const chunking = {
+      chunkingMethod: "PlainTextSplit",
+      maxTokensPerChunk: 512,
+      overlapTokens: 0,
+    } as const;
+    const rulings = new EmbeddingsGenerationConfiguration();
+    rulings.name = rulings.identifier = "ruling-embeddings";
+    rulings.collection = "Rulings";
+    rulings.connectionStringName = embeddings.name;
+    rulings.embeddingsPathConfigurations = [
+      { path: "Condition", chunkingOptions: chunking },
+    ];
+    rulings.chunkingOptionsForQuerying = chunking;
+    ```
+
+    </TabItem>
+    </Tabs>
+
+    The ruling search queries the embeddings with the damage that the assessors reported:
+
+    ```sql
+    from 'Rulings'
+    where vector.search(
+        embedding.text(Condition, ai.task('ruling-embeddings')),
+        $query)
+    select id() as Id, Condition
+    limit 1
+    ```
+</FeatureAccordion>
+
+<FeatureAccordion
+    title="An index that routes every claim"
+    description="Computes the status of each claim from the fields the GenAI tasks wrote and a routing rules document."
+    icon="index"
+>
+    Claims Desk keeps no routing code in its backends: they only query the Claims/Desk map index. The C# and Python backends write the map in LINQ and the Node.js backend in JavaScript, and the server runs it in every case. The map loads the routing rules document, so changing the rules on the Presenter page or in Studio re-routes every claim, and severe damage always gets a closer look.
+
+    <Tabs groupId="sample-language">
+    <TabItem value="csharp" label="C#">
+
+    ```csharp
+    Map = claims =>
+        from claim in claims
+        let routing = LoadDocument<Settings>("settings/routing")
+        // ... assessed, ruling, proposed, and rank from the task fields
+        let limit = routing.FastTrackUpTo == "minor" ? 1 : 2
+        let reason = assessed == false ? null
+            : ruling == null
+                && claim.Decision.SeverityVotes < routing.MinAgreement
+                ? "Assessors disagree"
+            : rank > limit
+                ? (proposed == "severe"
+                    ? "Possible total loss"
+                    : "Above the fast-track limit")
+            : null
+        let status = claim.Review != null ? "Dispatched"
+            : assessed == false ? "Assessing"
+            : reason != null ? "CloserLook"
+            : "FastTracked"
+        select new { Status = status, Reason = reason /* ... */ };
+    ```
+
+    </TabItem>
+    <TabItem value="python" label="Python">
+
+    ```python
+    self.map = """
+    from claim in docs.Claims
+    let routing = LoadDocument("settings/routing", "Settings")
+    // ... assessed, ruling, proposed, and rank from the task fields
+    let limit = routing.FastTrackUpTo == "minor" ? 1 : 2
+    let reason = assessed == false ? null
+        : ruling == null
+            && (int)claim.Decision.SeverityVotes < (int)routing.MinAgreement
+            ? "Assessors disagree"
+        : rank > limit
+            ? (proposed == "severe"
+                ? "Possible total loss"
+                : "Above the fast-track limit")
+        : null
+    let status = claim.Review != null ? "Dispatched"
+        : assessed == false ? "Assessing"
+        : reason != null ? "CloserLook"
+        : "FastTracked"
+    select new { Status = status, Reason = reason /* ... */ }"""
+    ```
+
+    </TabItem>
+    <TabItem value="nodejs" label="Node.js">
+
+    ```typescript
+    this.map("Claims", (claim) => {
+      const routing = load<Settings>("settings/routing", "Settings");
+      // ... assessed, ruling, proposed, and rank from the task fields
+      const limit = routing.FastTrackUpTo === "minor" ? 1 : 2;
+
+      let reason = null;
+      if (assessed) {
+        if (ruling == null
+            && claim.Decision.SeverityVotes < routing.MinAgreement)
+          reason = "Assessors disagree";
+        else if (rank > limit)
+          reason = proposed === "severe"
+            ? "Possible total loss"
+            : "Above the fast-track limit";
+      }
+      const status = claim.Review != null ? "Dispatched"
+        : !assessed ? "Assessing"
+        : reason != null ? "CloserLook"
+        : "FastTracked";
+
+      return { Status: status, Reason: reason /* ... */ };
+    });
+    ```
+
+    </TabItem>
+    </Tabs>
+
+    The full index, with the fields the desk lists, is in each backend: [Indexes.cs](https://github.com/ravendb/samples-auto-tagger/blob/main/csharp/ClaimsDesk.Model/Indexes.cs), [indexes.py](https://github.com/ravendb/samples-auto-tagger/blob/main/python/app/indexes.py), and [indexes.ts](https://github.com/ravendb/samples-auto-tagger/blob/main/typescript/src/indexes.ts).
+
+    The desk counts come from one faceted query over the same index:
+
+    <Tabs groupId="sample-language">
+    <TabItem value="csharp" label="C#">
+
+    ```csharp
+    var facets = await session.Query<Claim, Claims_Desk>()
+        .AggregateBy(f => f.ByField("Status"))
+        .AndAggregateBy(f => f.ByField("Severity"))
+        .ExecuteAsync();
+    ```
+
+    </TabItem>
+    <TabItem value="python" label="Python">
+
+    ```python
+    facets = (
+        session.query_index_type(Claims_Desk)
+        .aggregate_by(lambda f: f.by_field("Status"))
+        .and_aggregate_by(lambda f: f.by_field("Severity"))
+        .execute()
+    )
+    ```
+
+    </TabItem>
+    <TabItem value="nodejs" label="Node.js">
+
+    ```typescript
+    const facets = await session.query({ index: Claims_Desk })
+      .aggregateBy((f) => f.byField("Status"))
+      .andAggregateBy((f) => f.byField("Severity"))
+      .execute();
+    ```
+
+    </TabItem>
+    </Tabs>
+</FeatureAccordion>
+
+<FeatureAccordion
+    title="Reviews patched with optimistic concurrency"
+    description="Saves the adjuster's review as a patch guarded by the change vector, then rechecks waiting claims with a patch by query."
+    icon="patch"
+>
+    Claims Desk saves an adjuster's review and an optional new ruling in one session save. The backend first rejects a review whose token, the count of the claim's history entries, no longer matches the claim. The patch then carries the change vector the backend just read, so a GenAI task that writes to the claim in between fails the whole save, ruling included.
+
+    <Tabs groupId="sample-language">
+    <TabItem value="csharp" label="C#">
+
+    ```csharp
+    var patch = new PatchRequest
+    {
+        Script = Tasks.ReviewPatch,
+        Values = new()
+        {
+            ["severity"] = severity,
+            ["parts"] = parts,
+            ["note"] = note,
+            ["ruling"] = ruling,
+            ["at"] = at,
+        },
+    };
+    session.Advanced.Defer(new PatchCommandData(claimId, changeVector, patch));
+
+    try
+    {
+        await session.SaveChangesAsync();
+    }
+    catch (ConcurrencyException)
+    {
+        return Results.Conflict(new { error = Stale });
+    }
+    ```
+
+    </TabItem>
+    <TabItem value="python" label="Python">
+
+    ```python
+    values = {
+        "severity": severity,
+        "parts": parts,
+        "note": note,
+        "ruling": ruling,
+        "at": at,
+    }
+    patch = PatchRequest(REVIEW_PATCH, values)
+    session.advanced.defer(PatchCommandData(claim_id, change_vector, patch))
+
+    try:
+        session.save_changes()
+    except ConcurrencyException:
+        raise HTTPException(409, STALE)
+    ```
+
+    </TabItem>
+    <TabItem value="nodejs" label="Node.js">
+
+    ```typescript
+    const patch = PatchRequest.forScript(REVIEW_PATCH);
+    patch.values = { severity, parts, note, ruling, at };
+    session.advanced.defer(new PatchCommandData(claimId, changeVector, patch));
+
+    try {
+      await session.saveChanges();
+    } catch (e: any) {
+      if (e?.name !== "ConcurrencyException") throw e;
+      return c.json({ error: STALE }, 409);
+    }
+    ```
+
+    </TabItem>
+    </Tabs>
+
+    The patch script is the same in every backend. It sets the review and appends it to the claim's history:
+
+    ```javascript
+    this.Review = {
+        Severity: args.severity,
+        Parts: args.parts,
+        Note: args.note,
+        Ruling: args.ruling,
+        At: args.at
+    };
+    this.History = this.History || [];
+    this.History.push({
+        Kind: 'Adjuster',
+        At: args.at,
+        Severity: args.severity,
+        Parts: args.parts,
+        Note: args.note,
+        Ruling: args.ruling
+    });
+    ```
+
+    When the review saves a ruling, the backend waits until the embeddings task has embedded it. A patch by query then raises Recheck on every other claim that needs a closer look and has no ruling yet, and the ruling search runs again on those claims because Recheck is part of its context:
+
+    ```sql
+    from index 'Claims/Desk'
+    where Status = 'CloserLook' and Ruling = null and id() != $claim
+    update { this.Recheck = (this.Recheck || 0) + 1; }
+    ```
+</FeatureAccordion>
+
+## Technologies
+
+- [RavenDB 7.2](https://ravendb.net/)
+- [Aspire 13](https://aspire.dev/)
+- [.NET 10](https://dotnet.microsoft.com/en-us/download/dotnet/10.0)
+- [ASP.NET Core](https://learn.microsoft.com/en-us/aspnet/core/)
+- [Python 3.13](https://www.python.org/)
+- [FastAPI](https://fastapi.tiangolo.com/)
+- [uv](https://docs.astral.sh/uv/)
+- [Node.js 24](https://nodejs.org/)
+- [TypeScript](https://www.typescriptlang.org/)
+- [Hono](https://hono.dev/)
+- [SvelteKit](https://svelte.dev/docs/kit)
+- [Docker](https://www.docker.com/)
+
+## Run locally
+
+1. Check out the repository.
+2. Install Docker, .NET 10.x, Node.js 24.x, and Aspire. The Python backend also needs Python 3.13 and uv.
+3. Save a RavenDB license as `license.json` at the root of the repository. A free [developer license](https://ravendb.net/license/request/dev) works.
+4. Run `aspire run`. The Node.js backend runs by default; `aspire run -- --Backend csharp` or `aspire run -- --Backend python` runs another one.
+5. When the Aspire dashboard asks for the model API key, provide it. The default model is OpenAI `gpt-4o-mini`. The `model-provider`, `model-endpoint`, and `model-name` parameters point the tasks at Azure OpenAI, Ollama, Google, or a local OpenAI-compatible server, for example `aspire run -- --Parameters:model-endpoint http://host.docker.internal:8081/v1 --Parameters:model-name qwen3-vl-30b`. The model must accept images, and a server on this machine is reached as `host.docker.internal` because RavenDB runs in a container.
+6. Open the app at `http://localhost:3000` and load the demo claims from the Presenter page. RavenDB Studio runs at `http://localhost:9360`.
+
+## Notes
+
+Every run starts with an empty RavenDB: stopping the app deletes the claims, the rulings, and any change to the routing rules.
+
+The demo photos come from Wikimedia Commons under public domain, CC0, or CC BY licenses and are not covered by the MIT license. Each demo claim loaded from the Presenter page shows the credit for its photo.
+
+## Community & Support
+
+If you spot a bug, have an idea, or want to ask a question, open an issue or pull request in the repository. The RavenDB team also hangs out on the [RavenDB Discord server](https://discord.gg/ravendb).
+
+## Contributing
+
+Contributions are welcome. See the repository's [CONTRIBUTING](https://github.com/ravendb/samples-auto-tagger/blob/main/CONTRIBUTING.md) file for details.
+
+## License
+
+This project is licensed with the [MIT license](https://github.com/ravendb/samples-auto-tagger/blob/main/LICENSE).
+
+</SampleLayout>
