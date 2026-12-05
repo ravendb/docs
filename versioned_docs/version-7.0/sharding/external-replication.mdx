@@ -124,14 +124,35 @@ The image below depicts a non-sharded database replicating data to a 5-shard dat
 
 ## Performance Considerations
 
-When external replication tasks are defined in two different sharded databases, 
-so they replicate their data to each other, each data item sent from one of the 
-databases to the other will then be sent back from the target database to the 
-original sender. The original sender will then recognize that the data item is 
-already stored locally, ignore it, and end the cycle.  
+When two databases replicate data to each other, whether they are sharded or not, the target database sends each data item it receives
+back to the original sender. The original sender recognizes that the data item is already stored locally, ignores the data item, and
+ends the cycle.  
 
-In this specific case, of two external databases replicating data to each other, 
-please consider this overhead in your performance considerations and tests.  
+The data items that the target database sends back depend on the target database type:
+
+* **Non-sharded target database**  
+  The database sends back only the data items it receives while its replication task to the original sender is running.
+* **Sharded target database**  
+  The database sends back every data item it received from the original sender, regardless of when it received the data item.
+
+Each shard adds its own entry to the [change vector](../server/clustering/replication/change-vector.mdx) of every data item it receives
+by external replication. When the sharded database replicates data onward to another database, the sharded database uses the shards'
+entries to send the destination every data item from every shard, so no data item is lost.  
+The original sender's [global change vector](../server/clustering/replication/change-vector.mdx#database-global-change-vector) does not
+include the shards' entries, so the sharded database sends every data item received from the original sender back to the original sender.  
+
+For example:
+
+* A non-sharded database replicates 1,000 documents to a sharded database.
+* You then create a replication task from the sharded database back to the non-sharded database.
+* The sharded database will send all 1,000 documents back to the non-sharded database
+  (whereas a non-sharded target database would send back none of the 1,000 documents).
+
+<Admonition type="note" title="">
+
+Take the additional replication traffic into account in your performance planning and tests.
+
+</Admonition>
 
 
 
