@@ -85,7 +85,7 @@ The client uses the following logic (from top to bottom) to determine which node
   so the node may be placed anywhere in each list.  
   As a result, the preferred-node role of the node's databases will be spread among the cluster's nodes,  
   instead of remaining with the nodes that stayed up.  
-  * If you set a __fixed__ order for the topology list, the cluster will restore the fixed order instead,  
+  * If you set a [fixed order](../../../client-api/operations/server-wide/reorder-database-members.mdx) for the topology list, the cluster will restore the fixed order instead,  
     and the recovered node will return to its position in the fixed order.  
 * If all the nodes in the topology list are in a failure state then the first node in the list will be the 'preferred'.  
   The user would get an error, or recover if the error was transient.

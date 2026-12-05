@@ -7,6 +7,10 @@ import ContentFrame from "@site/src/components/ContentFrame";
 * `ReorderDatabaseMembersOperation` allows you to change the order of nodes in the
   [Database Group Topology](../../../../studio/database/settings/manage-database-group.mdx).
 
+* To make the [Cluster Observer](../../../../server/clustering/distribution/cluster-observer.mdx) keep the order you set,
+  set `fixedTopology` to `true`. Otherwise, the observer may later
+  [randomly reorder the nodes](../../../../server/clustering/distribution/distributed-database.mdx#nodes-order), for example when a node recovers.
+
 * In this article:
    * [Examples](../../../../client-api/operations/server-wide/reorder-database-members.mdx#examples)
    * [Syntax](../../../../client-api/operations/server-wide/reorder-database-members.mdx#syntax)
@@ -48,12 +52,31 @@ store.Maintenance.Server.Send(new ReorderDatabaseMembersOperation("Northwind", t
 
 </ContentFrame>
 
+<ContentFrame>
+
+#### Example: Set a fixed order
+
+```csharp
+// Set the order of database group nodes to ["C", "A", "B"],
+// and keep this order when the Cluster Observer reorders the nodes
+store.Maintenance.Server.Send(new ReorderDatabaseMembersOperation("Northwind", 
+    new List<string>
+    {
+        "C", "A", "B"
+    },
+    fixedTopology: true));
+```
+
+</ContentFrame>
+
 </Panel>
 
 <Panel heading="Syntax">
 
 ```csharp
 public ReorderDatabaseMembersOperation(string database, List<string> order)
+
+public ReorderDatabaseMembersOperation(string database, List<string> order, bool fixedTopology)
 ```
 <br />
 
@@ -61,5 +84,6 @@ public ReorderDatabaseMembersOperation(string database, List<string> order)
 | --------- | ---- | ----------- |
 | **database** | `string` | Name of a database to operate on |
 | **order** | `List<string>` | List of node tags of all existing nodes in the database group, listed in the exact order that you wish to have. <br/> Throws `ArgumentException` if the reordered list doesn't correspond to the existing nodes of the database group |
+| **fixedTopology** | `bool` | `true`: the Cluster Observer keeps the order in `order`. Whenever the observer reorders the nodes (for example, when it promotes a recovered node back to `Member`), the observer restores the order in `order`. <br/> `false` (the first constructor's value): the order may change later, and the server clears any fixed order set earlier. |
 
 </Panel>
