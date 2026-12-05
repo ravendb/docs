@@ -87,6 +87,12 @@ Each **Database Node** can be in one of the following states:
   (see [Load balancing client requests](../../../client-api/configuration/load-balance/overview.mdx)).  
 * The order can be modified using the [Client-API](../../../client-api/operations/server-wide/reorder-database-members.mdx)
   or via the [Studio](../../../studio/database/settings/manage-database-group.mdx#database-group-topology---actions).  
+  When you modify the order, you can set the new order as fixed.  
+* When the Cluster Observer promotes a database node to `Member` (a newly added node, or a node that has recovered from `Rehab`),  
+  the observer randomly reorders the `Member` nodes in the database's topology list.  
+  A recovered node is promoted in every database the node hosts, so the [preferred node](../../../client-api/configuration/load-balance/overview.mdx#the-preferred-node)
+  role of these databases is spread among the cluster's nodes instead of remaining with the nodes that stayed up.  
+  * If you set the order as fixed, the observer restores the fixed order after the random reorder.  
 
 </Admonition>
 

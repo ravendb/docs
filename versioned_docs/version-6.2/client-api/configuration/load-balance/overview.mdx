@@ -81,7 +81,12 @@ The client uses the following logic (from top to bottom) to determine which node
 * When the preferred node is in a failure state,  
   the cluster will update the topology, assigning another node to be the preferred one.  
 * Once the preferred node is back up and has caught up with all data,  
-  it will be placed __last__ in the topology list.  
+  the cluster will [randomly reorder](../../../server/clustering/distribution/distributed-database.mdx#nodes-order) the topology list of every database the recovered node hosts,  
+  so the node may be placed anywhere in each list.  
+  As a result, the preferred-node role of the node's databases will be spread among the cluster's nodes,  
+  instead of remaining with the nodes that stayed up.  
+  * If you set a __fixed__ order for the topology list, the cluster will restore the fixed order instead,  
+    and the recovered node will return to its position in the fixed order.  
 * If all the nodes in the topology list are in a failure state then the first node in the list will be the 'preferred'.  
   The user would get an error, or recover if the error was transient.
 * The preferred node can be explicitly set by:  
