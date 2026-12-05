@@ -85,8 +85,8 @@ Each **Database Node** can be in one of the following states:
   then `Rehabs` and `Promotables` are last. 
 * The order is important since it defines the client's order of access into the Database Group,  
   (see [Load balancing client requests](../../../client-api/configuration/load-balance/overview.mdx)).  
-* The order can be modified using the [Client-API](../../../client-api/operations/server-wide/reorder-database-members.mdx)
-  or via the [Studio](../../../studio/database/settings/manage-database-group.mdx#database-group-topology---actions).  
+* You can modify the order using the [client API](../../../client-api/operations/server-wide/reorder-database-members.mdx)
+  or [Studio](../../../studio/database/settings/manage-database-group.mdx#reordering-nodes).  
   When you modify the order, you can set the new order as fixed.  
 * When the Cluster Observer promotes a database node to `Member` (a newly added node, or a node that has recovered from `Rehab`),  
   the observer randomly reorders the `Member` nodes in the database's topology list.  

@@ -18,7 +18,7 @@ import LanguageContent from "@site/src/components/LanguageContent";
 * A database can have multiple instances, each one residing on a different cluster node.  
   Each instance is a complete replica of the database.  
 
-* The [database-group-topology](../../../studio/database/settings/manage-database-group.mdx#database-group-topology---view) is the list of nodes that contain those database replicas.  
+* The [database group topology](../../../studio/database/settings/manage-database-group.mdx#the-database-group-view) is the list of nodes that contain the database's replicas.  
   The first node in this list is called the [preferred node](../../../client-api/configuration/load-balance/overview.mdx#the-preferred-node).
 
 * The client is kept up-to-date with this topology list.  
@@ -76,7 +76,7 @@ The client uses the following logic (from top to bottom) to determine which node
 
 ## The preferred node
 
-* The preferred node is simply the __first__ node in the [topology nodes list](../../../studio/database/settings/manage-database-group.mdx#database-group-topology---view).  
+* The preferred node is the **first** node in the [topology list](../../../studio/database/settings/manage-database-group.mdx#the-database-group-view).  
 * __By default__, when no load balancing strategy is defined,  
   the client will send all `Read & Write` requests to this node.  
 * When the preferred node is in a failure state,  
@@ -91,7 +91,7 @@ The client uses the following logic (from top to bottom) to determine which node
 * If all the nodes in the topology list are in a failure state then the first node in the list will be the 'preferred'.  
   The user would get an error, or recover if the error was transient.
 * The preferred node can be explicitly set by:  
-  * Reordering the topology list from the [Database Group view](../../../studio/database/settings/manage-database-group.mdx#database-group-topology---actions).  
+  * Reordering the topology list from the [Database Group view](../../../studio/database/settings/manage-database-group.mdx#reordering-nodes).  
   * Sending [ReorderDatabaseMembersOperation](../../../client-api/operations/server-wide/reorder-database-members.mdx) from the client code.  
 * The cluster may assign a different preferred node when removing/adding new nodes to the database-group.  
 

@@ -31,7 +31,7 @@ import CodeBlock from '@theme/CodeBlock';
     No read balancing will occur.  
     The client will always send _Read_ requests to the [preferred node](../../../../client-api/configuration/load-balance/overview.mdx#the-preferred-node).
   * **Failover**  
-    The client will failover nodes in the order they appear in the [topology nodes list](../../../../studio/database/settings/manage-database-group.mdx#database-group-topology---actions).
+    The client will fail over to the nodes in the order of the [topology list](../../../../studio/database/settings/manage-database-group.mdx#the-database-group-view).
 ### `RoundRobin`
 
 * **Read-balance**

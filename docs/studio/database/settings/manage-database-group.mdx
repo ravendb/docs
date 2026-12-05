@@ -6,139 +6,258 @@ sidebar_position: 9
 ---
 
 import Admonition from '@theme/Admonition';
-import Tabs from '@theme/Tabs';
-import TabItem from '@theme/TabItem';
-import CodeBlock from '@theme/CodeBlock';
-import LanguageSwitcher from "@site/src/components/LanguageSwitcher";
-import LanguageContent from "@site/src/components/LanguageContent";
+import Panel from "@site/src/components/Panel";
+import ContentFrame from "@site/src/components/ContentFrame";
 
 # Manage Database Group
 <Admonition type="note" title="">
 
-* A **Database instance** can reside on a single node, on a number of nodes, or on all cluster nodes,  
-  depending on the replication factor defined when [creating the database](../../../studio/database/create-new-database/general-flow.mdx).  
-  The replication factor determines the number of copies we hold for that database in the cluster,  
-  so we still have a copy of the data when a node goes down.  
+* A **database instance** can reside on a single node, on a number of nodes, or on all cluster nodes,  
+  depending on the [replication factor](../../../server/clustering/distribution/distributed-database.mdx#replication-factor) defined when [creating the database](../../../studio/database/create-new-database/general-flow.mdx).  
+  The replication factor determines the number of copies of the database the cluster keeps,  
+  so a copy of the data remains available when a node goes down.  
 
-* The **Database Group** refers to all the database instances in the cluster.  
-  Every node in a Database Group will have a _full copy_ of all the data,  
-  including documents, indexes, [tombstones](../../../monitoring/tombstones/overview.mdx) (which is how we replicate deletes), 
-  attachments and revisions,  
-  and is able to serve all queries, operations and write requests.  
+* The **database group** refers to all the database instances in the cluster.  
+  Every [member node](../../../studio/database/settings/manage-database-group.mdx#node-states) in a database group holds a _full copy_ of all database data,  
+  including documents, indexes, [tombstones](../../../monitoring/tombstones/overview.mdx) (the records RavenDB uses to replicate deletions),
+  attachments, and revisions, and is able to serve all queries, operations and write requests.  
 
-* The **Database Group Topology** is the specification of nodes that contain the database in the cluster in a particular point in time.  
+* The **database group topology** is the specification of nodes that contain the database in the cluster at a specific point in time.  
 
-* At the **Database Group Level**, all the nodes are working cooperatively together.  
+  Although not all nodes in the cluster belong to the database group, each node in the cluster holds a full copy of all database group topologies.  
+
+* At the **database group level**, all nodes work together.  
   The connections between the databases on the different nodes do not go through any consensus protocol.  
-  Instead of selecting a leader, as in the [Cluster Level](../../../studio/cluster/cluster-view.mdx), 
-  there is a direct TCP connection among the various nodes that hold a particular database. 
-  Whenever there is a write on one of the databases instances, it will immediately be recorded and replicated (sent) to all the other nodes in the Database Group.  
+  Instead of selecting a leader, as at the [cluster level](../../../studio/cluster/cluster-view.mdx),
+  there is a direct TCP connection between the nodes that hold a particular database.
+  Whenever there is a write on one of the database instances, it will immediately be recorded and replicated to all other nodes in the database group.  
 
-* Note 1: If the database instance is unable to replicate the data for some reason, it will still accept that data and send it later.  
+  If a database instance is unable to replicate the data for some reason, it will still accept the data and send it later.  
 
-* Note 2: Although not all nodes in the cluster belong to the Database Group, each node in the cluster _has_ a full copy of _all_ Database Group Topologies.  
+* To open the Database Group view, select the database and go to **`Settings` > `Manage Database Group`**.  
 
-* In this page:  
-  * [Database Group Topology - View](../../../studio/database/settings/manage-database-group.mdx#database-group-topology---view)  
-  * [Database Group Topology - Actions](../../../studio/database/settings/manage-database-group.mdx#database-group-topology---actions)  
-  * [Database Group Topology - Add New Node](../../../studio/database/settings/manage-database-group.mdx#database-group-topology---add-new-node)  
-  * [Database Group Topology - Members Duties](../../../studio/database/settings/manage-database-group.mdx#database-group-topology---members-duties)  
-</Admonition>
-## Database Group Topology - View
+* In this article:
+   * [The Database Group view](../../../studio/database/settings/manage-database-group.mdx#the-database-group-view)
+   * [Node states](../../../studio/database/settings/manage-database-group.mdx#node-states)
+      * [Promotable node](../../../studio/database/settings/manage-database-group.mdx#promotable-node)
+      * [Node in rehab](../../../studio/database/settings/manage-database-group.mdx#node-in-rehab)
+   * [Database group actions](../../../studio/database/settings/manage-database-group.mdx#database-group-actions)
+      * [Reordering nodes](../../../studio/database/settings/manage-database-group.mdx#reordering-nodes)
+      * [Adding a node](../../../studio/database/settings/manage-database-group.mdx#adding-a-node)
+      * [Deleting a node from the group](../../../studio/database/settings/manage-database-group.mdx#deleting-a-node-from-the-group)
+      * [Dynamic database distribution](../../../studio/database/settings/manage-database-group.mdx#dynamic-database-distribution)
+   * [Member node duties](../../../studio/database/settings/manage-database-group.mdx#member-node-duties)
 
-![Figure 1. Database Group Topology View](./assets/database-group-1.png)
-
-1. **List of nodes** that are in the Database Group Topology.  
-   In this example, database _db1_ exists on nodes: A, B, C, D, and E as well.  
-   Note: There are other nodes defined in the cluster but they do not belong to this database group.  
-
-2. **Tasks** for which a node is responsible for.  
-   i.e. Node 'A' is responsible for an 'External Replication Task'.  
-   See more about the database tasks in [Ongoing Tasks](../../../studio/database/tasks/ongoing-tasks/general-info.mdx)  
-
-3. A node is marked as ***Rehab*** if it is down or unreachable.  
-   i.e. Node 'E'  
-
-4. This is the **responsible node** that will update the _Rehabed_ node once its up again.  
-   Once Node 'E' will be up again, Node 'A' will update the database instance on 'E' with all changes that occurred while it was down.  
-
-
-
-
-## Database Group Topology - Actions
-
-![Figure 2. Database Group Topology Actions](./assets/database-group-2.png)
-
-1. **Reorder Nodes**  
-   The order of the nodes is relevant for the client, as it selects which node to contact from this list.  
-   Click this button to reorder the nodes order.  
-
-2. **Add a Node to the database group** - See [below](../../../studio/database/settings/manage-database-group.mdx#database-group-topology---add-new-node)  
-
-3. **Settings**  
-   Open settings to set ***Dynamic Database Distribution***  
-   When _Dynamic Database Distribution_ is turned on, then once a node is down,  
-   the cluster observer will handle finding a replacement node in order to maintain database replication factor.
-   See [States Flow](../../../server/clustering/distribution/cluster-observer.mdx#states-flow)  
-
-4. **Delete From Database Group**  
-   Deleting the database from the group will:  
-   1. Remove the node from the database group topology  
-   2. Delete the database from that node, by either:  
-      **Soft** Delete:  The physical file will be kept on the removed node's disk.  
-      **Hard** Delete:  All database files are deleted on this removed node.  
-   3. No more replication will occur from the other nodes to this node that is removed.  
-
-5. **Full Screen**  
-   Click to view graph in a full-screen mode. (Esc to exit)  
-
-
-
-## Database Group Topology - Add New Node 
-
-![Figure 3. Database Group Topology - Add New Node](./assets/database-group-3.png)
-
-1. **Node:**  
-   Select the cluster Node to add to the Database Group Topology  
-   Note: Node should be already part of the Cluster Topology. See [Adding a node to the Cluster](../../../studio/cluster/setting-a-cluster.mdx#add-another-node-to-the-cluster)  
-
-2. **Preferred Mentor:**  
-   Check the 'Choose preferred mentor node manually' checkbox in order to specify which node will be the preferred mentor for the newly added node.  
-   If not checked, then any one of the already existing Member nodes in the group will become the mentor node.  
-   The preferred mentor will be responsible for updating the new node with all the database data and its state. 
-   See [Members Duties](../../../studio/database/settings/manage-database-group.mdx#database-group-topology---members-duties)  
-
-
-
-![Figure 4. Database Group Topology - Node was added](./assets/database-group-4.png)
-
-**Note**:  
-
-* The new node is added as a `Promotable`  
-* Once the new node is fully updated and has finished indexing the last data that was sent to it,  
-  it will be promoted to a full `Member`.  
-
-
-
-## Database Group Topology - Members Duties 
-
-#### Members Duties Are:
-
-* Replication of the database data to all other nodes in Database Group (Done by ***all*** nodes)  
-
-* Becoming a mentor for newly added nodes or nodes that came back from _Rehab_ state  
-
-* Be responsible for tasks defined on the database  
-  i.e. external replication, subscriptions, ETL Replication, Backups, etc.
-
-<Admonition type="note" title="Who's Duty is it ?" id="who-s-duty-is-it" href="#who-s-duty-is-it">
-
-* Topology changes (i.e. new node in the database group, delete node from Database Group), 
-as well as tasks that are defined on the database, are written to the [Database Record](../../../studio/database/settings/database-record.mdx). 
-The database record exists in each node in the cluster.  
-
-* When a new node is added and a mentor is needed for the new node, or when a new task is added,  
-  each node in the Database Group checks the Database Record and determines (based on a pre-defined algorithm) if it is the task owner.  
 </Admonition>
 
+<Panel heading="The Database Group view">
 
+To manage the database group, open the Database Group view from the database's Settings menu.
+
+![Opening the Database Group view](./assets/manage-database-group_navigation.png)
+
+1. **Settings**  
+   Click the gear icon in the left rail to open the Settings menu.
+2. **Manage Database Group**  
+   Click to open the Database Group view.
+
+The Database Group view shows the nodes of the database group and the actions you can take on the group.
+
+![The Database Group view](./assets/manage-database-group_view.png)
+
+1. **Settings**  
+   Click to turn [dynamic database distribution](../../../studio/database/settings/manage-database-group.mdx#dynamic-database-distribution) on or off.
+2. **Reorder nodes**  
+   Click to [change the order](../../../studio/database/settings/manage-database-group.mdx#reordering-nodes) of the nodes in the database group topology.  
+   The order matters to clients: by default, a client sends all its requests to the first node in the list,
+   the [preferred node](../../../client-api/configuration/load-balance/overview.mdx#the-preferred-node) (node `C` in the above image).
+3. **Add node**  
+   Click to [add a cluster node](../../../studio/database/settings/manage-database-group.mdx#adding-a-node) to the database group.  
+   The **Add node** button is disabled when all cluster nodes already belong to the database group.
+4. **Node state and promotion status**  
+   Each node card shows the node's tag, state, and promotion status.  
+   The node cards appear in the order of the database group topology.  
+   Learn about node states and promotion statuses in [Node states](../../../studio/database/settings/manage-database-group.mdx#node-states).
+5. **Delete from group**  
+   Click to [remove the node](../../../studio/database/settings/manage-database-group.mdx#deleting-a-node-from-the-group) from the database group.
+
+</Panel>
+
+<Panel heading="Node states">
+
+Each node of the database group is in one of these [states](../../../server/clustering/distribution/distributed-database.mdx#database-topology):
+`Member`, `Promotable`, or `Rehab`.  
+A `Member` node is fully updated and functional, and the node card shows the **Active** promotion status.  
+`Promotable` and `Rehab` node cards show additional details, explained below.
+
+<ContentFrame>
+
+### Promotable node
+
+When you add a node to the database group, the node joins the group in `Promotable` state.  
+Once the node has caught up with the database's data and indexed the data it received,
+the [Cluster Observer](../../../server/clustering/distribution/cluster-observer.mdx) will promote the node to `Member` state.
+
+![A Promotable node](./assets/manage-database-group_promotable.png)
+
+1. **Promotable**  
+   The node's state, and its promotion status (**Catching up**).  
+   The node tag next to the promotion status names the node's mentor, the member node that sends the node the database's data
+   (**Catching up** `A` in the above image).
+2. **Promote**  
+   Click to promote the node to `Member` state immediately, without waiting for the node to catch up.  
+   Studio shows this button to users with [Operator](../../../server/security/authorization/security-clearance-and-permissions.mdx#operator)
+   security clearance or higher.
+3. **Error**  
+   The latest status message the cluster reported for the node.  
+   Studio shows this message under an **Error** label even when the message reports no failure, as in the above image.  
+   Click **Error Details** to see the full message.
+
+</ContentFrame>
+
+<ContentFrame>
+
+### Node in rehab
+
+When a member node is down or unreachable for longer than
+[Cluster.TimeBeforeMovingToRehabInSec](../../../server/configuration/cluster-configuration.mdx#clustertimebeforemovingtorehabinsec)
+(60 seconds by default), the Cluster Observer will change the node's state to `Rehab`.  
+The node card will then appear after the member node cards.  
+Once the node is reachable again and has caught up with the database group, the observer will promote the node back to `Member` state
+and [randomly reorder](../../../server/clustering/distribution/distributed-database.mdx#nodes-order) the topology list.
+
+![A node in rehab](./assets/manage-database-group_rehab.png)
+
+1. **Rehab**  
+   The node's state, and its promotion status (**Error**).  
+   The node tag next to the promotion status names the node's mentor, the member node that will update the node with the changes made while the node was down
+   (**Error** `B` in the above image).
+2. **Error**  
+   The reason the node's state was changed to `Rehab`.  
+   Click **Error Details** to see the full message.
+
+</ContentFrame>
+
+</Panel>
+
+<Panel heading="Database group actions">
+
+<ContentFrame>
+
+### Reordering nodes
+
+To change the order of the nodes in the database group topology, click **Reorder nodes** in the Database Group view.  
+The view switches to reorder mode.
+
+![Reordering nodes](./assets/manage-database-group_reorder.png)
+
+1. **Order toggle**  
+   Select what happens to the order when the Cluster Observer promotes a node to `Member` state,
+   for example after a node recovers from `Rehab` state:
+   * **Shuffle nodes order after failure recovery**  
+     The observer [randomly reorders](../../../server/clustering/distribution/distributed-database.mdx#nodes-order) the nodes.
+   * **Try to maintain nodes order**  
+     The observer puts the member nodes back in the order you set (a [fixed order](../../../client-api/operations/server-wide/reorder-database-members.mdx)).  
+     A node that is not a member at the time of the reorder (for example, a node in `Rehab` state) is skipped,
+     and will return to its position once the observer promotes the node back to `Member` state.  
+     A member node you did not place in the order (for example, a node added later) is placed after the ordered nodes.
+2. **Node cards**  
+   Drag a node card to change the node's position in the topology list.
+3. **Save reorder**  
+   Click to save the new order and the selected toggle option.
+4. **Cancel**  
+   Click to leave reorder mode without saving.
+
+</ContentFrame>
+
+<ContentFrame>
+
+### Adding a node
+
+To add a node to the database group, click **Add node** in the Database Group view.  
+The node must already belong to the cluster.  
+To learn how to add a node to the cluster, see [Add Another Node to the Cluster](../../../studio/cluster/setting-a-cluster.mdx#add-another-node-to-the-cluster).
+
+![Adding a node](./assets/manage-database-group_add-node.png)
+
+1. **Node tag**  
+   Select the cluster node to add to the database group.
+2. **Set preferred mentor node**  
+   Turn on to select the new node's mentor from the existing member nodes, under **Preferred Mentor**.  
+   The mentor sends the new node the database's data and state.  
+   When the toggle is off, any existing member node can become the mentor.  
+   See [Member node duties](../../../studio/database/settings/manage-database-group.mdx#member-node-duties).
+
+Click **Add node** at the bottom of the dialog to add the node.  
+The node joins the database group in `Promotable` state (see [Promotable node](../../../studio/database/settings/manage-database-group.mdx#promotable-node)).
+
+</ContentFrame>
+
+<ContentFrame>
+
+### Deleting a node from the group
+
+To remove a node from the database group, click **Delete from group** on the node card and select a deletion mode.
+
+![Deleting a node from the group](./assets/manage-database-group_delete-from-group.png)
+
+Deleting a node from the group will:
+
+* Remove the node from the database group topology.
+* Delete the database from the node, by either:
+  * **Soft Delete**: The database files are kept on the node's disk.
+  * **Hard Delete**: All database files are deleted from the node.
+* Stop replication from the other nodes to the node.
+
+The **Delete from group** button is disabled when the database's delete lock mode prevents deletion
+(see **Delete lock mode** in [Database actions](../../../studio/database/databases-list-view.mdx#database-actions)).
+
+</ContentFrame>
+
+<ContentFrame>
+
+### Dynamic database distribution
+
+To turn dynamic database distribution on or off, click **Settings** in the Database Group view
+and set the **Dynamic database distribution** toggle.
+
+![Dynamic database distribution](./assets/manage-database-group_settings.png)
+
+When dynamic database distribution is on and a node in `Rehab` state has been unavailable for longer than
+[Cluster.TimeBeforeAddingReplicaInSec](../../../server/configuration/cluster-configuration.mdx#clustertimebeforeaddingreplicainsec)
+(15 minutes by default), the Cluster Observer will add another cluster node to the database group, if one is available,
+to maintain the [replication factor](../../../server/clustering/distribution/distributed-database.mdx#replication-factor).  
+Learn more in [States flow](../../../server/clustering/distribution/cluster-observer.mdx#states-flow).
+
+</ContentFrame>
+
+</Panel>
+
+<Panel heading="Member node duties">
+
+Member nodes of the database group carry out these duties:
+
+* **Replicating the database's data**  
+  Every member node replicates the database's data to all other member nodes of the group.
+* **Mentoring nodes**  
+  Each node in `Promotable` or `Rehab` state gets a member node as its mentor.  
+  The mentor sends the node the database's data until the Cluster Observer promotes the node to `Member` state.
+* **Running ongoing tasks**  
+  Each [ongoing task](../../../studio/database/tasks/ongoing-tasks/general-info.mdx) defined on the database
+  (e.g., an external replication task, a data subscription, an ETL task, or a periodic backup task)
+  runs on one member node, the task's **responsible node**.
+
+<Admonition type="note" title="Assigning mentors and responsible nodes">
+
+* Every cluster node keeps a copy of the database group topology and of the definitions of the database's ongoing tasks.  
+  The cluster updates every copy whenever the topology changes (e.g., when you add a node to the database group
+  or delete a node from the group) or a task definition changes.
+* When you do not select a mentor node as you add a node, or a responsible node as you define a task,
+  each node of the database group runs a predefined algorithm on the node's copy of the topology
+  to pick the mentor or the responsible node from the member nodes.  
+  Since all nodes run the same algorithm over the same topology, they all pick the same member node
+  without communicating with each other.
+
+</Admonition>
+
+</Panel>
