@@ -263,7 +263,7 @@ try (IDocumentStore store = new DocumentStore(
     // this example leaves temperature unset.
     openAiSettings.setReasoningEffort("low");
 
-    // Optionally, enable or disable prompt prefix caching
+    // Optionally, enable the prompt cache key
     openAiSettings.setEnablePromptCache(true);
 
     connectionString.setOpenAiSettings(openAiSettings);

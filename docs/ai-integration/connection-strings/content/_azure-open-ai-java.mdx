@@ -237,7 +237,7 @@ try (IDocumentStore store = new DocumentStore(
 
     azureOpenAiSettings.setDeploymentName("your-deployment-name");
 
-    // Optionally, enable or disable prompt prefix caching
+    // Optionally, enable the prompt cache key
     azureOpenAiSettings.setEnablePromptCache(true);
 
     connectionString.setAzureOpenAiSettings(azureOpenAiSettings);
