@@ -8,9 +8,8 @@ sidebar_position: 5
 import Admonition from '@theme/Admonition';
 import Tabs from '@theme/Tabs';
 import TabItem from '@theme/TabItem';
-import CodeBlock from '@theme/CodeBlock';
-import LanguageSwitcher from "@site/src/components/LanguageSwitcher";
-import LanguageContent from "@site/src/components/LanguageContent";
+import Panel from "@site/src/components/Panel";
+import ContentFrame from "@site/src/components/ContentFrame";
 
 <Admonition type="note" title="">
 
@@ -21,23 +20,23 @@ import LanguageContent from "@site/src/components/LanguageContent";
   or your [client](../../../client-api/operations/maintenance/etl/add-etl.mdx#example---add-elasticsearch-etl-task).  
 
 * In this article:  
-  * [Elasticsearch ETL](../../../server/ongoing-tasks/etl/elasticsearch.mdx#elasticsearch-etl)  
-  * [Transformation Script](../../../server/ongoing-tasks/etl/elasticsearch.mdx#transformation-script)  
-     * [Alternative Syntax](../../../server/ongoing-tasks/etl/elasticsearch.mdx#alternative-syntax)  
-  * [Data Delivery](../../../server/ongoing-tasks/etl/elasticsearch.mdx#data-delivery)  
-     * [What is Transferred](../../../server/ongoing-tasks/etl/elasticsearch.mdx#what-is-transferred)  
-     * [Document Identifiers](../../../server/ongoing-tasks/etl/elasticsearch.mdx#document-identifiers)  
-     * [Transactions](../../../server/ongoing-tasks/etl/elasticsearch.mdx#transactions)  
-     * [Insert Only Mode](../../../server/ongoing-tasks/etl/elasticsearch.mdx#insert-only-mode)  
-  * [Elasticsearch Index Definition](../../../server/ongoing-tasks/etl/elasticsearch.mdx#elasticsearch-index-definition)  
-  * [Client API](../../../server/ongoing-tasks/etl/elasticsearch.mdx#client-api)  
-     * [Add an Elasticsearch ETL Task](../../../server/ongoing-tasks/etl/elasticsearch.mdx#add-an-elasticsearch-etl-task)  
-     * [Add an Elasticsearch Connection String](../../../server/ongoing-tasks/etl/elasticsearch.mdx#add-an-elasticsearch-connection-string)  
-  * [Supported Elasticsearch Versions](../../../server/ongoing-tasks/etl/elasticsearch.mdx#supported-elasticsearch-versions)  
+   * [Elasticsearch ETL](../../../server/ongoing-tasks/etl/elasticsearch.mdx#elasticsearch-etl)  
+   * [Transformation Script](../../../server/ongoing-tasks/etl/elasticsearch.mdx#transformation-script)  
+      * [Alternative Syntax](../../../server/ongoing-tasks/etl/elasticsearch.mdx#alternative-syntax)  
+   * [Data Delivery](../../../server/ongoing-tasks/etl/elasticsearch.mdx#data-delivery)  
+      * [What is Transferred](../../../server/ongoing-tasks/etl/elasticsearch.mdx#what-is-transferred)  
+      * [Document Identifiers](../../../server/ongoing-tasks/etl/elasticsearch.mdx#document-identifiers)  
+      * [Transactions](../../../server/ongoing-tasks/etl/elasticsearch.mdx#transactions)  
+      * [Insert Only Mode](../../../server/ongoing-tasks/etl/elasticsearch.mdx#insert-only-mode)  
+   * [Elasticsearch Index Definition](../../../server/ongoing-tasks/etl/elasticsearch.mdx#elasticsearch-index-definition)  
+   * [Client API](../../../server/ongoing-tasks/etl/elasticsearch.mdx#client-api)  
+      * [Add an Elasticsearch ETL Task](../../../server/ongoing-tasks/etl/elasticsearch.mdx#add-an-elasticsearch-etl-task)  
+      * [Add an Elasticsearch Connection String](../../../server/ongoing-tasks/etl/elasticsearch.mdx#add-an-elasticsearch-connection-string)  
+   * [Supported Elasticsearch Versions](../../../server/ongoing-tasks/etl/elasticsearch.mdx#supported-elasticsearch-versions)  
 
 </Admonition>
 
-## Elasticsearch ETL
+<Panel heading="Elasticsearch ETL">
 
 * The following steps are required when creating an Elasticsearch ETL task:  
    * Define a [connection string](../../../server/ongoing-tasks/etl/elasticsearch.mdx#add-an-elasticsearch-connection-string) which includes:  
@@ -59,9 +58,9 @@ import LanguageContent from "@site/src/components/LanguageContent";
    * Learn [here](../../../studio/database/tasks/ongoing-tasks/elasticsearch-etl-task.mdx) 
      to define an Elasticsearch ETL task using **Studio**.  
 
+</Panel>
 
-
-## Transformation Script
+<Panel heading="Transformation Script">
 
 * The structure and syntax of an Elasticsearch ETL transformation script are similar to 
   those of all other ETL types ([RavenDB ETL](../../../server/ongoing-tasks/etl/raven.mdx), 
@@ -84,17 +83,19 @@ import LanguageContent from "@site/src/components/LanguageContent";
    * `obj` is an object defined by the script, that will be loaded to Elasticsearch.  
      It determines the shape and contents of the document that will be created on the Elasticsearch Index.  
      E.g., the following script defines the `orderData` object and loads it to the `orders` index:  
-<TabItem value="javascript" label="javascript">
-<CodeBlock language="javascript">
-{`var orderData = \{ DocId: id(this),
-             OrderLinesCount: this.Lines.length,
-             TotalCost: 0 \};
 
-oOrders(orderData);
-`}
-</CodeBlock>
-</TabItem>
-<Admonition type="note" title="">
+     ```javascript
+     var orderData = { DocId: id(this),
+                  OrderLinesCount: this.Lines.length,
+                  TotalCost: 0 };
+
+     loadToOrders(orderData);
+     ```
+
+     <br />
+
+<ContentFrame>
+
 ### Alternative Syntax
 
 The target index name can be passed to the `loadTo` command separately, as a string argument, 
@@ -113,19 +114,28 @@ using this syntax: `loadTo('Target', obj)`
    `-` and `.` in target names. This is not possible when the standard `loadToOrders` syntax is 
    used because including special characters in the name of a JS function turns it invalid.  
 </Admonition>
-</Admonition>
 
+</ContentFrame>
 
+</Panel>
 
-## Data Delivery
+<Panel heading="Data Delivery">
+
+<ContentFrame>
+
 ### What is Transferred
 
 An Elasticsearch ETL task transfers **documents only**.  
 Document extensions like attachments, counters, or time series, will not be transferred.  
+
+</ContentFrame>
+
+<ContentFrame>
+
 ### Document Identifiers
 
 * When Elasticsearch stores RavenDB documents, it provides each of them 
-  with an automatically-generated iD.  
+  with an automatically-generated ID.  
 * RavenDB needs to delete and replace documents, but cannot do it 
   using Elasticsearch's arbitrarily generated IDs.  
   Instead, one of the transferred document's properties is used as ID.  
@@ -136,21 +146,27 @@ Document extensions like attachments, counters, or time series, will not be tran
      The property's Name can be any name of your choice.  
      The property's Value must be: `id(this)`  
    * E.g., the **DocId** property below is used to hold the RavenDB document ID in the transferred document.  
-<TabItem value="javascript" label="javascript">
-<CodeBlock language="javascript">
-{`var orderData = \{
-               DocId: id(this), // document ID property
-               OrderLinesCount: this.Lines.length,
-               TotalCost: 0
-                \};
 
-adToOrders(orderData);
-`}
-</CodeBlock>
-</TabItem>
+     ```javascript
+     var orderData = {
+                    DocId: id(this), // document ID property
+                    OrderLinesCount: this.Lines.length,
+                    TotalCost: 0
+                     };
+
+     loadToOrders(orderData);
+     ```
+
+     <br />
+
 * In addition to specifying this document property in the script, it must be defined for the ETL task:  
    * Either set `DocumentIdProperty` through code (see [code sample](../../../server/ongoing-tasks/etl/elasticsearch.mdx#add-an-elasticsearch-etl-task)),  
-   * or Set the [Document ID Property Name](../../../studio/database/tasks/ongoing-tasks/elasticsearch-etl-task.mdx#elasticsearch-indexes) field via Studio.  
+   * or set the [Document ID Property Name](../../../studio/database/tasks/ongoing-tasks/elasticsearch-etl-task.mdx#elasticsearch-indexes) field via Studio.  
+
+</ContentFrame>
+
+<ContentFrame>
+
 ### Transactions
 
 The task delivers the data to the Elasticsearch destination in one or two calls per index.  
@@ -158,23 +174,27 @@ The task delivers the data to the Elasticsearch destination in one or two calls 
 1. [_delete_by_query](https://www.elastic.co/guide/en/elasticsearch/reference/current/docs-delete-by-query.html):  
    An optional command, to delete existing versions of RavenDB documents from Elasticsearch 
    before appending new ones.  
-<TabItem value="javascript" label="javascript">
-<CodeBlock language="javascript">
-{`POST orders/_delete_by_query?refresh=true
-query":\{"terms":\{"DocID":["orders/1-a"]\}\}\}
-`}
-</CodeBlock>
-</TabItem>
-2. [_bulk ](https://www.elastic.co/guide/en/elasticsearch/reference/current/docs-bulk.html):  
+
+   ```javascript
+   POST orders/_delete_by_query?refresh=true
+   {"query":{"terms":{"DocId":["orders/1-a"]}}}
+   ```
+
+   <br />
+
+2. [_bulk](https://www.elastic.co/guide/en/elasticsearch/reference/current/docs-bulk.html):  
    Append RavenDB documents to the Elasticsearch destination.  
-<TabItem value="javascript" label="javascript">
-<CodeBlock language="javascript">
-{`POST orders/_bulk?refresh=wait_for
-index":\{"_id":null\}\}
-OrderLinesCount":3,"TotalCost":0,"DocID":"orders/1-a"\}
-`}
-</CodeBlock>
-</TabItem>
+
+   ```javascript
+   POST orders/_bulk?refresh=wait_for
+   {"index":{"_id":null}}
+   {"OrderLinesCount":3,"TotalCost":0,"DocId":"orders/1-a"}
+   ```
+
+</ContentFrame>
+
+<ContentFrame>
+
 ### Insert Only Mode
 
 You can enable the task's **Insert Only** mode using [code](../../../server/ongoing-tasks/etl/elasticsearch.mdx#add-an-elasticsearch-etl-task) 
@@ -189,9 +209,11 @@ to **omit** _delete_by_query commands and so refrain from deleting documents bef
  needed accumulate and storage space is a concern, keep Insert Only disabled.  
 </Admonition>
 
+</ContentFrame>
 
+</Panel>
 
-## Elasticsearch Index Definition
+<Panel heading="Elasticsearch Index Definition">
 
 * When the Elasticsearch ETL task runs for the very first time, it will create any Elasticsearch index defined in 
   the task that doesn't exist yet.  
@@ -202,21 +224,20 @@ to **omit** _delete_by_query commands and so refrain from deleting documents bef
   full-text-search on it.  
   This way the RavenDB document identifiers won't be analyzed and the task will be able to `_delete_by_query` using exact match on those IDs.  
   I.e.  
-<TabItem value="javascript" label="javascript">
-<CodeBlock language="javascript">
-{`PUT /newIndexName
 
-"mappings": \{
-    "properties": \{
-        "DocId": \{   // the DocumentIdProperty
-            "type": "keyword"
-        \}
-    \}
- \}
+  ```javascript
+  PUT /newIndexName
 
-`}
-</CodeBlock>
-</TabItem>
+  "mappings": {
+      "properties": {
+          "DocId": {   // the DocumentIdProperty
+              "type": "keyword"
+          }
+      }
+   }
+  ```
+
+  <br />
 
 <Admonition type="warning" title="">
 If you choose to create the Elasticsearch Index on your own (before running the 
@@ -224,16 +245,18 @@ Elasticsearch ETL task), you must define the `DocumentIdProperty` **type** prope
 as **"keyword"** in your index definition.  
 </Admonition>
 
+</Panel>
 
+<Panel heading="Client API">
 
-## Client API
+<ContentFrame>
 
 ### Add an Elasticsearch ETL Task  
 
 * To define an Elasticsearch ETL task through the client, use the 
   [AddEtlOperation](../../../client-api/operations/maintenance/etl/add-etl.mdx) API method 
   as shown below.  
-  Pass it an `ElasticSearchEtlConfiguration`instance with -  
+  Pass it an `ElasticSearchEtlConfiguration` instance with -  
    * The name of a defined **Connection String**.  
      You can define a connection string 
      [using code](../../../server/ongoing-tasks/etl/elasticsearch.mdx#add-an-elasticsearch-connection-string) 
@@ -242,58 +265,58 @@ as **"keyword"** in your index definition.
    * A list of **Transformation Scripts**.  
 
 **Code Sample**:  
-<TabItem value="add_elasticsearch_etl" label="add_elasticsearch_etl">
-<CodeBlock language="csharp">
-{`// Create an Elasticsearch ETL task
+
+```csharp
+// Create an Elasticsearch ETL task
 AddEtlOperation<ElasticSearchConnectionString> operation = new AddEtlOperation<ElasticSearchConnectionString>(
 new ElasticSearchEtlConfiguration()
-\{
+{
     ConnectionStringName = elasticSearchConnectionString.Name, // Connection String name
     Name = "ElasticsearchEtlTask", // ETL Task name
-        
+
     ElasticIndexes =
-    \{
+    {
         // Define Elasticsearch Indexes
-        new ElasticSearchIndex \{ // Elasticsearch Index name
+        new ElasticSearchIndex { // Elasticsearch Index name
                                  IndexName = "orders", 
                                  // The Elasticsearch document property that will contain
                                  // the source RavenDB document id.
                                  // Make sure this property is also defined inside the
                                  // transform script.
                                  DocumentIdProperty = "DocId", 
-                                 InsertOnlyMode = false \}, 
-        new ElasticSearchIndex \{ IndexName = "lines",
+                                 InsertOnlyMode = false }, 
+        new ElasticSearchIndex { IndexName = "lines",
                                  DocumentIdProperty = "OrderLinesCount", 
                                  // If true, don't send _delete_by_query before appending docs
                                  InsertOnlyMode = true 
-                               \}
-    \},
+                               }
+    },
     Transforms =
-    \{   // Transformation script configuration
+    {   // Transformation script configuration
         new Transformation()
-        \{
+        {
             // RavenDB collections that the script uses
-            Collections = \{ "Orders" \}, 
+            Collections = { "Orders" }, 
 
-            Script = @"var orderData = \{
+            Script = @"var orderData = {
                        DocId: id(this),
                        OrderLinesCount: this.Lines.length,
                        TotalCost: 0
-                       \};
+                       };
 
-                       // Write the \`orderData\` as a document to the Elasticsearch 'orders' index
+                       // Write the `orderData` as a document to the Elasticsearch 'orders' index
                        loadToOrders(orderData);", 
-            
+
             // Transformation script Name
             Name = "TransformIDsAndLinesCount" 
-        \}
-    \}
-\});
+        }
+    }
+});
 
 store.Maintenance.Send(operation);
-`}
-</CodeBlock>
-</TabItem>
+```
+
+<br />
 
 <Admonition type="note" title="Task Properties" id="task-properties" href="#task-properties">
 
@@ -315,6 +338,10 @@ store.Maintenance.Send(operation);
     | **InsertOnlyMode** | `bool` | `true` - Do not delete existing documents before appending new ones. <br/>  `false` - Delete existing document versions before appending documents.|
 
 </Admonition>
+
+</ContentFrame>
+
+<ContentFrame>
 
 ### Add an Elasticsearch Connection String
 
@@ -442,10 +469,17 @@ PutConnectionStringResult connectionStringResult =
 |---|---|---|
 | **CertificatesBase64** | `string[]` | One or more certificates encoded as Base64 strings. |
 
-## Supported Elasticsearch Versions
+</ContentFrame>
+
+</Panel>
+
+<Panel heading="Supported Elasticsearch Versions">
+
 - RavenDB `6.2`, `7.0`, and `7.1` use `Elastic.Clients.Elasticsearch 8.x`, that supports Elasticsearch server `8.x` and `9.x`.  
 - RavenDB `7.2` and up use `Elastic.Clients.Elasticsearch 9.x`, that supports Elasticsearch server `9.x` and `10.x`.  
 
 <Admonition type="note" title="">
 Please make sure that the RavenDB and Elasticsearch servers you use are compatible to prevent any transfer issues.
 </Admonition>
+
+</Panel>
