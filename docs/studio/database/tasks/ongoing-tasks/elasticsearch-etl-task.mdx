@@ -103,10 +103,13 @@ Indexes the ETL task will access.
 
 #### 3. Document ID Property Name
 
-* Enter the name of the transformation script property that contains `id(this)`.  
+* Enter the name of the property that will hold the original RavenDB document ID.  
   This property will be created in each generated Elasticsearch document, and 
   allow the ETL task to recognize the documents by their original RavenDB IDs 
   when they are hosted in Elasticsearch.  
+
+* The transformation script can add this property, giving it the value `id(this)`.  
+  If the script does not add the property, the ETL task will add it.  
 
 * E.g. -  
    * The transformation script property: `OrderId: id(this)`  
@@ -177,10 +180,11 @@ Elasticsearch destination per RavenDB document from the selected collections.
      each RavenDB document processed by the ETL task and appended as 
      a document to the Elasticsearch destination.  
      E.g., `var orderData` in the above example.  
-   * Make sure that one of the properties of the document object 
-     is given the value `id(this)`.  
+   * Optionally, give one of the properties of the document object the value `id(this)`, 
+     using the name set in [Document ID Property Name](../../../../studio/database/tasks/ongoing-tasks/elasticsearch-etl-task.mdx#3-document-id-property-name).  
+     If the script does not add this property, the ETL task will add it.  
      <Admonition type="note" title="">
-     The ETL task will use this property [to identify](../../../../studio/database/tasks/ongoing-tasks/elasticsearch-etl-task.mdx#document-id-property-name) 
+     The ETL task will use this property [to identify](../../../../studio/database/tasks/ongoing-tasks/elasticsearch-etl-task.mdx#3-document-id-property-name) 
      documents that reside on the Elasticsearch destination by their source 
      RavenDB document ID.  
      </Admonition>

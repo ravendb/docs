@@ -138,13 +138,13 @@ Document extensions like attachments, counters, or time series, will not be tran
 * RavenDB needs to delete and replace documents, but cannot do it 
   using Elasticsearch's arbitrarily generated IDs.  
   Instead, one of the transferred document's properties is used as ID.  
-* The identifier must be a property that the transformation script passes to Elasticsearch.  
-  To achieve this:  
-   * Add a dedicated property to the transferred data structure in your script, 
+* The identifier property can be added to the transferred document either by the transformation script or by the ETL task:  
+   * **By the transformation script**:  
+     Add a dedicated property to the transferred data structure in your script, 
      that will hold the original RavenDB document ID.  
      The property's Name can be any name of your choice.  
      The property's Value must be: `id(this)`  
-   * E.g., the **DocId** property below is used to hold the RavenDB document ID in the transferred document.  
+     E.g., the **DocId** property below is used to hold the RavenDB document ID in the transferred document.  
 
      ```javascript
      var orderData = {
@@ -158,7 +158,11 @@ Document extensions like attachments, counters, or time series, will not be tran
 
      <br />
 
-* In addition to specifying this document property in the script, it must be defined for the ETL task:  
+   * **By the ETL task**:  
+     Leave the property out of the script.  
+     The ETL task will add the property to each document it transfers, holding the RavenDB document ID.  
+
+* In both cases, the property's name must be defined for the ETL task:  
    * Either set `DocumentIdProperty` through code (see [code sample](../../../server/ongoing-tasks/etl/elasticsearch.mdx#add-an-elasticsearch-etl-task)),  
    * or set the [Document ID Property Name](../../../studio/database/tasks/ongoing-tasks/elasticsearch-etl-task.mdx#elasticsearch-indexes) field via Studio.  
 
@@ -280,8 +284,8 @@ new ElasticSearchEtlConfiguration()
                                  IndexName = "orders", 
                                  // The Elasticsearch document property that will contain
                                  // the source RavenDB document id.
-                                 // Make sure this property is also defined inside the
-                                 // transform script.
+                                 // If the transform script does not add this property,
+                                 // the ETL task will add it.
                                  DocumentIdProperty = "DocId", 
                                  InsertOnlyMode = false }, 
         new ElasticSearchIndex { IndexName = "lines",
@@ -333,7 +337,7 @@ store.Maintenance.Send(operation);
     | Property | Type | Description |
     |:-------------|:-------------|:-------------|
     | **IndexName** | `string` | Elasticsearch Index name. <br/> Name indexes **using lower-case characters only**, e.g. `orders`. |
-    | **DocumentIdProperty** | `string` | The [document ID property](../../../server/ongoing-tasks/etl/elasticsearch.mdx#document-identifiers) defined on the transferred document object inside the transformation script. |
+    | **DocumentIdProperty** | `string` | The name of the [document ID property](../../../server/ongoing-tasks/etl/elasticsearch.mdx#document-identifiers) that holds the RavenDB document ID in each transferred document. <br/> If the transformation script does not add this property, the ETL task will add it. |
     | **InsertOnlyMode** | `bool` | `true` - Do not delete existing documents before appending new ones. <br/>  `false` - Delete existing document versions before appending documents.|
 
 </Admonition>
