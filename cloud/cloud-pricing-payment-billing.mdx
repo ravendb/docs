@@ -70,18 +70,19 @@ and cannot be revoked, halted or changed.
 
 * Terminating a product you've been paying for yearly, will **not** stop your monthly payments.  
   
-* Upscaling or downscaling a product you're paying for yearly, will **not** revoke the yearly agreement.  
-  Expenses for the new product will be calculated according to its on-demand fee and charged-for separately.  
+* The instance type and storage of a product you're paying for yearly cannot be changed in the Portal.  
+  Contact Support if you need to change them.  
 
-* **Adding nodes to an existing cluster** with a yearly contract, however, does **not** incur additional expenses 
-  beyond the cost of running the new nodes.  
+* **Adding nodes to an existing cluster** with a **Yearly No Upfront** contract does **not** incur additional
+  expenses beyond the cost of running the new nodes. Nodes cannot be added to a **Yearly All Upfront** product.  
 
 </Admonition>
 #### Yearly with NO upfront payment  
-Committing for a year and **paying monthly**, grants you a **5% discount** off the running cost.  
+Committing for a year and **paying monthly**, grants you a **5% discount** off the instance (compute) cost.  
 ![Yearly No Upfront](./assets/portal-product-create-plan-payment-model-yearly-no-upfront.png)
 #### Yearly WITH an upfront payment  
-Committing for a year and **paying for it all in advance**, grants you a **10% discount** off the running cost.  
+Committing for a year and **paying for it all in advance**, grants you a **10% discount** off the instance (compute)
+cost.  
 ![Yearly Upfront](./assets/portal-product-create-plan-payment-model-yearly-all-upfront.png)
 
 <Admonition type="note" title="">
@@ -89,8 +90,10 @@ Yearly contracts are relevant only for [production products](../cloud/cloud-inst
 [Development products](../cloud/cloud-instances.mdx#a-development-cloud-server) can only use the on-demand model.  
 </Admonition>
 #### Viewing current configuration price  
-While [provisioning or editing](../cloud/portal/cloud-portal-products-tab.mdx) your product, 
+While [provisioning](../cloud/portal/cloud-portal-products-tab.mdx#provisioning-a-new-product) your product, 
 costs are shown in the **Your Order** slot.  
+When you [change the instance type or storage](../cloud/portal/cloud-portal-products-tab.mdx#change-instance-type-and-storage)
+of an existing product, or migrate it to a data disk, a **New price** badge shows the monthly price after the change.  
 
 The overall price is an outcome of your hardware configuration and pricing model, 
 with possible [additional expenses](../cloud/cloud-pricing-payment-billing.mdx#additional-expenses).  
@@ -112,8 +115,11 @@ Your pricing model does **not** cover incidental expenses over -
   Charges over traffic to and from your instances will be added to your basic pricing plan.  
 
 * **Expanding your Disk Storage**  
-  When the disk space allocated for your product is 90% full, we will expand it to avoid running out of storage.  
-  Your payment plan will be updated to reflect the new storage size.  
+  If the [Automatic Storage Extension](../cloud/cloud-features.mdx#automatic-storage-extension) feature is enabled,
+  we expand your storage when its usage reaches the configured threshold (90% by default), to avoid running out of
+  storage. Your payment plan will be updated to reflect the new storage size.  
+  The feature is not available for yearly contracts, and the storage of a product with a custom setup is never
+  expanded automatically.  
     <Admonition type="note" title="">
      Deleting files to reduce storage usage after the storage has been expanded will **not** revoke the expansion.  
     </Admonition>
@@ -134,7 +140,7 @@ You can currently pay by credit card or wire transfer.
 You can provide your credit card details while creating your account, or skip this stage and return to it later.  
 To provide your credit card details at any time, enter your [Account tab](../cloud/portal/cloud-portal-account-tab.mdx) 
 and click the Add Credit Card button.  
-Select your main credit card using the **Active** button, so we know which card to try first.  
+Select your main credit card using its **Set as Active** button, so we know which card to try first.  
 If charging your active card fails, we'll try to charge other cards you may have provided.  
 ![Payment](./assets/payment.png)
 #### Wire Transfer / Purchase Order
@@ -146,7 +152,7 @@ Approach our Support personnel to use wire transfer or purchase order.
 
 Your Portal's [Billing & Costs tab](../cloud/portal/cloud-portal-billing-tab.mdx) summarizes your 
 outstanding charges and past invoices. Additional data you can see there includes Daily cost, Total 
-cost, and the expected charge at the end of this month.  
+cost, and the expected charge at the end of the current billing period.  
 
 To see how a given period's costs split across your products, and which cost categories drive them, open its
 [Cost details](../cloud/portal/cloud-portal-billing-tab.mdx#cost-details) view. Costs for the period still in progress
@@ -155,7 +161,7 @@ are a **prediction** and may change before the period closes.
 
 Each billing period runs from the **26th of one calendar month** to the **25th of the following month**.  
 Your account is charged on the **27th** — two days after the period closes.  
-For example, the April billing period covers April 26th through May 25th, and the charge is made on May 27th.
+For example, the May billing period covers April 26th through May 25th, and the charge is made on May 27th.
 
 <Admonition type="note" title="">
 Daily costs appear in your billing view with a **two-day delay**.  
@@ -165,7 +171,8 @@ Usage incurred on a given day is processed and reflected approximately two days 
 #### Charging failures  
 If we fail to charge your account using the payment method you provided, we'll notify
 you and retry for 5 days. Failure to pay after that period may result in account closure.
-Here's an example of the notification sent to the owner and all cloud account managers:
+Here's an example of the notification, sent to the invoice recipient (the account owner, unless a custom recipient is
+set) and to all account members with the **Billing** role:
 
 ![Email notifying of a failed payment](./assets/email-payment-failed.png)
 #### Retry a failed payment {#pay-now}

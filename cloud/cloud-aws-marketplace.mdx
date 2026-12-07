@@ -22,6 +22,7 @@ Access to *RavenDB Cloud* services is available through the *AWS Marketplace*.
     * [Supported countries](../cloud/cloud-aws-marketplace.mdx#supported-countries)
     * [Registration process](../cloud/cloud-aws-marketplace.mdx#registration-process)
     * [Subscription cancellation process](../cloud/cloud-aws-marketplace.mdx#subscription-cancellation-process)
+    * [Conversion from a regular Cloud Account to an AWS Marketplace Account](../cloud/cloud-aws-marketplace.mdx#conversion-from-a-regular-cloud-account-to-an-aws-marketplace-account)
 
 </Admonition>
 ## Overview
@@ -32,6 +33,8 @@ If you want to pay for *RavenDB Cloud* services using a credit card associated w
 
 - Monthly invoices are issued by *AWS*, not by *RavenDB Cloud*.
 - *AWS Cloud Account* offering is limited to *AWS* products.
+- Free tier products are not available.
+- Products can use only the On-Demand contract term.
 - Billing and contact information are fully managed by *AWS*. Changing the parameters is not possible via Cloud Portal.
 
 
@@ -72,30 +75,33 @@ At the top you will see:
 
 Please click **Set up your account**.
 
-You'll be redirected to RavenDB Cloud, once you have subscribed, the next step is to configure the account in the *RavenDB Cloud*.
-Provide the necessary information required to end the registration process:
+You are redirected to the RavenDB Cloud registration page, *Continue your AWS Marketplace registration*, which walks
+you through three steps. If your subscription is already connected to a RavenDB Cloud account, you are taken to the
+login page instead.
 
-![RavenDB Cloud AWS Marketplace Landing Page](./assets/cloud-ravendb-aws-marketplace-landing-page.png)
+![RavenDB Cloud AWS Marketplace registration - Email address step with Already have a RavenDB Cloud account? expanded](./assets/cloud-ravendb-aws-marketplace-landing-page.png)
 
-The **Customer Identifier** and **AWS Account ID** at the top of the page are filled in from your *AWS* subscription.
-You only need them to [convert an existing Cloud account](../cloud/cloud-aws-marketplace.mdx#conversion-from-a-regular-cloud-account-to-an-aws-marketplace-account) to this subscription.
+1. **Email address**  
+   Enter the email address you will use to sign in to RavenDB Cloud, and click **Continue**. By continuing, you agree
+   to the **Terms & Conditions** and confirm that you have read the **Privacy Policy**.  
+   Use an address that does not already own a RavenDB Cloud account. To pay for an existing account through
+   *AWS Marketplace*, expand **Already have a RavenDB Cloud account?** and follow the
+   [conversion](../cloud/cloud-aws-marketplace.mdx#conversion-from-a-regular-cloud-account-to-an-aws-marketplace-account)
+   steps instead. You don't need to finish the registration.
 
-1. **Email Address**  
-   Provide an email address that you will use in RavenDB Cloud.
+2. **Account information**  
+   Under *Configure your account domain name*, enter an unoccupied domain name for the account. If the name is already
+   in use, the page shows *Domain name is taken.* Under *Select account type*, select **Regular** or **HIPAA**, and
+   click **Continue**.
 
-2. **Domain Name**  
-   Provide a Domain Name for the account.    
+3. **Summary**  
+   Check your account information and the **Subscription details** - the **Customer Identifier** and
+   **AWS Account ID** of your *AWS* subscription. Confirm you're not a robot, and click **Create account**.
 
-3. **Account Type**  
-    Provide an Account Type for the account.
+The *Success! You're all set up* page confirms that your account is ready to use. To sign in to the account, click
+**Continue to sign in**.
 
-4. **T&C and privacy policy**  
-    Accept Terms & Conditions and the privacy policy.
-
-After providing the information, please click **Sign up**.
-Your account is now ready to use. To sign in to the account, click **Continue to sign in**.
-
-![RavenDB Cloud AWS Marketplace Landing Page - successfully registration](./assets/cloud-ravendb-aws-marketplace-landing-page-thank-you.png)
+![RavenDB Cloud AWS Marketplace registration - Success! You're all set up page](./assets/cloud-ravendb-aws-marketplace-landing-page-thank-you.png)
 
 <Admonition type="info" title="">
 Successful registration process is also confirmed by an email from *AWS Marketplace*.
@@ -128,5 +134,7 @@ Successful cancellation process is also confirmed by an email from *AWS Marketpl
 ## Conversion from a regular Cloud Account to an AWS Marketplace Account
 
 If you would like to convert your existing *Cloud Account* to an *AWS Marketplace Account* to pay for your services using a credit card associated with your *AWS* account, please submit a support request from Cloud Account owner via the *RavenDB Cloud Portal*.  
-Include the **Customer Identifier** and **AWS Account ID** shown on the RavenDB Cloud page you reach from *AWS Marketplace* after subscribing.
+Include the **Customer Identifier** and **AWS Account ID** shown under **Already have a RavenDB Cloud account?** on the
+first step of the registration page you reach from *AWS Marketplace* after subscribing. You don't need to finish the
+registration.
 

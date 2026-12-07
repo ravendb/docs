@@ -46,14 +46,14 @@ You can filter the list by email, by account role, by product access, and by per
 
 Managing users, roles, and product permissions is limited to the **Account Owner** and users with the **Account with User Management** role.
 
-A user with the **Account with User Management** role can modify the roles of other users, with the exception of other **Account with User Management** users. They cannot assign or remove account roles that they do not possess themselves.
+A user with the **Account with User Management** role can modify the roles of other users, with the exception of other **Account with User Management** users: they can change the product access of those users, but not their roles. They cannot assign or remove account roles that they do not possess themselves.
 
 <Admonition type="note" title="Example" id="example" href="#example">
   A user with the **Account with User Management** and **Products Creation** roles can assign the **Products Creation** role to another user (provided that user does not have the **Account with User Management** role).
   A user with the **Account with User Management** and **Products Creation** roles cannot assign the **Billing** role to another user.
 </Admonition>
 
-Only the **Account Owner** can modify the roles of users who have the **Account with User Management** role, or assign/remove that specific role. The **Account Owner** can modify any role for any user.
+Only the **Account Owner** can modify the roles of users who have the **Account with User Management** role, remove these users from the account, or assign/remove that specific role. The **Account Owner** can modify any role for any user.
 The exception is [External SSO](../../cloud/cloud-sso.mdx#group-to-role-mapping) with SCIM provisioning: a member who holds **Account with User Management** can map that role to an identity provider group, and the group's members receive it.
 
 Per-product permissions follow the same principle: in the edit-user panel, product controls are **locked with a padlock** for products the acting manager cannot access. See [Product permissions](../../cloud/cloud-account.mdx#who-can-manage-product-permissions) for the full rules.
@@ -113,7 +113,7 @@ Each row in the users list has action buttons in the **Actions** column.
    * Click **Remove** (the trash icon) to remove an active user from the account.
    * Click **Cancel invitation** (the trash icon on a pending row) to withdraw a pending invitation.
 
-The **Account Owner** row and your own row have no removal button.
+The **Account Owner** row and your own row have no removal button. Unless you are the **Account Owner**, neither do the rows of users with the **Account with User Management** role.
 
 ## Managing existing users
 
@@ -121,7 +121,7 @@ Click the **Edit** button on a user's row to open the edit panel. As with the in
 
 ![Users & Access - Edit a user](./assets/portal-users-and-access-edit-user-product-permissions.png)
 
-   **1**. Adjust the user's [account roles](../../cloud/cloud-account.mdx#account-roles).
+   **1**. Adjust the user's [account roles](../../cloud/cloud-account.mdx#account-roles). If the user has the **Account with User Management** role and you are not the **Account Owner**, the roles are locked, with the note *Only the account owner can change the roles of a user with User Management privileges.*
    **2**. Adjust *per-product permissions* under **Existing products**, using each product's access-level menu. Each preset shows a short description of what it grants. Products you cannot access yourself are **locked** (see the [subset rule](#who-can-manage-users-and-permissions) above). If you are the **Account Owner**, you can also update the user's default access under **New products**.
    **3**. Click **Save changes**.
 

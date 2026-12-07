@@ -33,7 +33,7 @@ Usage of this feature is
 described [here](https://ravendb.net/docs/article-page/latest/csharp/integrations/postgresql-protocol/power-bi).
 
 <Admonition type="note" title="Permissions">
-*Power BI* is a security-related feature: **enabling or disabling** it requires the [**Manager** (or **Admin**) preset together with the **Security admin** add-on](./cloud-account.mdx#permission-presets), while the **Security admin** add-on alone is enough to *configure* it once enabled.
+*Power BI* is a security-related feature: **enabling, disabling or configuring** it requires the [**Manager** (or **Admin**) preset together with the **Security admin** add-on](./cloud-account.mdx#permission-presets).
 </Admonition>
 
 ### Configuration
@@ -103,6 +103,14 @@ Additionally, for newer server versions, enabling Data Governance grants access 
     * **Remote Attachments & Schema Validation**: Automatically included if running *RavenDB* **7.2 or higher**.
 </Admonition>
 
+<Admonition type="info" title="Pricing">
+*Data Governance* is free of charge for *Development* tier products and for *Production* tier products of **P30** or
+higher. On smaller *Production* instance types it costs 15% of the cluster hosting cost for **PS** instance types,
+10% for **PB** instance types, and 5% for **P10** and **P20**, but not less than **$25** per month.  
+The **Enable** dialog shows the cost before you confirm, and the *Billing* tab lists it as
+**Data Governance Feature**. On a yearly contract, [contact support](./cloud-support.mdx) to enable it.
+</Admonition>
+
 
 
 ## Monitoring 
@@ -117,7 +125,7 @@ seamless
 data collection and analysis by an OpenTelemetry retriever.
 
 <Admonition type="note" title="Permissions">
-*Monitoring* (SNMP / *OpenTelemetry*) is a security-related feature: **enabling or disabling** it requires the [**Manager** (or **Admin**) preset together with the **Security admin** add-on](./cloud-account.mdx#permission-presets), while the **Security admin** add-on alone is enough to *configure* it once enabled.
+*Monitoring* (SNMP / *OpenTelemetry*) is a security-related feature: **enabling, disabling or configuring** it requires the [**Manager** (or **Admin**) preset together with the **Security admin** add-on](./cloud-account.mdx#permission-presets).
 </Admonition>
 
 <Admonition type="info" title="Alerts">
@@ -131,19 +139,22 @@ Disabling *Monitoring* **discards** the product's alert rules.
 ### Configuration
 
 Click the **Configure** button in the *Monitoring* feature row to configure this feature.
-You will be taken to the *Monitoring Configuration View*, which is divided into two tabs:
+You will be taken to the *Monitoring configuration* view, which is divided into three tabs:
 
-1. SNMP Configuration Tab:
+1. **SNMP** tab:
 
    - In the first section, you can edit SNMP Monitoring IPs.
 
    - In the second section, you can view and update SNMPv3 Monitoring credentials.
 
-2. OpenTelemetry Configuration Tab:
+2. **OpenTelemetry** tab, shown for *RavenDB* **6.2 and newer**:
 
    - Select which Meters should be collected.
 
    - Specify where these Meters should be sent.
+
+3. **Alerts** tab: closes the view and opens the product's [Alerts](./cloud-maintenance-troubleshooting.mdx#alerts)
+   tab.
 
 ![Monitoring Configuration View SNMP](./assets/product-features-monitoring-configuration.png)
 ![Monitoring Configuration View OpenTelemetry](./assets/product-features-monitoring-configuration-opentelemetry.png)
@@ -200,6 +211,16 @@ You can read step by step OpenTelemetry & Grafana configuration [here](https://r
 *RavenDB Cloud* can resize your instance automatically, within a range you choose, so it follows your actual workload
 instead of being fixed to the size you provisioned.
 
+<Admonition type="info" title="Availability">
+Autoscaling is offered on [Development](./cloud-instances.mdx#a-development-cloud-server) products and on
+[Production](./cloud-instances.mdx#a-production-cloud-cluster) products with **PB** and **P** instance types. It is not
+offered for **PS** and **PN** instance types or on the [Free tier](./cloud-instances.mdx#a-free-cloud-node).
+Serverless products use [Serverless Autoscaling](#serverless-autoscaling) instead.
+
+Products with a custom setup arranged with support cannot use Autoscaling: the **Enable** and **Configure** buttons
+are disabled, and the instance is not resized automatically.
+</Admonition>
+
 Scaling is driven by three sustained signals:
 
 * **Load average** — how busy the node's CPUs are.
@@ -226,10 +247,17 @@ A grace period must be at least as long as the longest duration of its direction
 the default downscaling durations of 1800 seconds, for example, the downscaling grace period cannot be shorter than
 30 minutes. If you set a shorter one, the form tells you the minimum.
 
+Each automatic resize runs the same cluster health checks as a
+[manual instance type change](./cloud-scaling.mdx#scaling-updown---general).
+
 ### Autoscaling range
 
 **Lowest type** and **Highest type** bound the resizing. Autoscaling never moves your instance below the lowest or above
 the highest type, and both bounds are inclusive.
+
+By default, the range is **Dev10** to **Dev70** for Development products, **PB10** to **PB50** for **PB** instance
+types, and **P10** to **P50** for **P** instance types. While Autoscaling is enabled, a manual
+[instance type change](./cloud-scaling.mdx#scaling---change-instance-type) must stay within the range as well.
 
 ### Configuration
 
@@ -290,8 +318,9 @@ in two ways:
 
 * It is **always enabled**. You cannot turn it off yourself — a Serverless product that did not resize itself would not
   be serverless. Contact support if you need it disabled.
-* Its configuration exposes **only the instance range** — the lowest and highest type, set with a slider. The thresholds
-  and grace periods above are managed for you and are not editable.
+* It is managed for you and is not shown in the *Additional Features* table. By default, a Development product scales
+  between **Dev10** and **Dev40**, and a Production product between **PS10** and **PB20**. To change the range,
+  [contact support](./cloud-support.mdx).
 
 To leave Serverless autoscaling behind entirely, switch the product to a regular deployment — see
 [Switching to Regular Deployment](../cloud/cloud-instances.mdx#switching-to-regular-deployment).
@@ -356,9 +385,13 @@ Each node reports its disk usage to *RavenDB Cloud*. Once usage exceeds the conf
 extended to the **next larger size available for the current instance type** — not to the size that would merely
 clear the threshold — and the product briefly enters *Deploying changes* while the volume is resized.
 
-You are notified by email when this happens. The message states the previous size, the new size, and the
-**maximum size your instance type allows**, which is the point at which extension stops and an instance type
-upgrade becomes necessary.
+You are notified by email once the extension completes and the cluster passes its final health check. The message
+states the previous size, the new size, and the **maximum size your instance type allows**, which is the point at
+which extension stops and an instance type upgrade becomes necessary.
+
+Before a node is taken down for the resize, the cluster runs the same health checks as a
+[manual storage change](./cloud-scaling.mdx#scaling-updown---general). If they fail, the extension is skipped, and
+the skipped extension does not count toward the storage modification rate described below.
 
 <Admonition type="note" title="Azure Premium disks">
 On *Azure* **Premium** disks, disk performance follows disk size. When the new size belongs to a higher
@@ -377,10 +410,12 @@ between **70** and **95**, and **defaults to 90**.
 <Admonition type="note" title="When the threshold cannot be changed">
 * The product must be **Active**.
 * The threshold **cannot be changed on yearly contracts** — only on *On-Demand* products.
-* The feature itself must be enabled, which requires the
+* The product must not have a custom setup arranged with support.
+* The feature itself must be enabled, and you need the
   [**Manager** (or **Admin**) preset](./cloud-account.mdx#permission-presets).
 
-Where a condition is not met the **Edit** button is disabled and the reason is shown in its tooltip.
+Where a condition is not met, the **Configure** and **Edit** buttons are disabled and the reason is shown in their
+tooltip.
 </Admonition>
 
 ![Automatic Storage Extension Configuration](./assets/product-features-automatic-storage-extension-configuration.png)
@@ -393,16 +428,16 @@ You can edit the threshold by clicking the **Edit** button.
 
 The *Automatic Storage Extension* row carries a **Disable** button while the feature is active, and an **Enable**
 button once it is off. Both require the product to be **Active** and the
-[**Manager** (or **Admin**) preset](./cloud-account.mdx#permission-presets); otherwise the button is disabled and
-its tooltip gives the reason.
+[**Manager** (or **Admin**) preset](./cloud-account.mdx#permission-presets), and **Enable** is not available for
+products with a custom setup arranged with support; otherwise the button is disabled and its tooltip gives the reason.
 
 While the feature is off, the disk is never extended automatically — no matter how full it gets — and the
 **Configure** button disappears with it.
 
 ### When storage is not extended
 
-Some products cannot be extended even with the feature on. In those cases nothing is resized and you receive an
-email instead, so the condition does not pass unnoticed:
+Some products cannot be extended even with the feature on. In those cases nothing is resized and, except for
+products with a custom setup, you receive an email instead, so the condition does not pass unnoticed:
 
 | Condition | What happens |
 |---|---|
@@ -410,14 +445,16 @@ email instead, so the condition does not pass unnoticed:
 | **The cloud provider's root-disk limit is reached** | Products whose data lives on the OS disk cannot grow past **1,000 GB** on *AWS* and *GCP*, or **1,024 GB** on *Azure*. Migrate the storage to a [Data Disk](./cloud-scaling.mdx#data-disks) to grow beyond that. |
 | **The product is on a yearly contract** | Storage cannot be changed under a yearly contract. Contact [support](./cloud-support.mdx) for a tailored solution. |
 | **The product is on the Free tier** | Free tier storage is fixed. Reduce the stored data or move to a paid tier. |
+| **The product has a custom setup** | Storage is not extended automatically and no email is sent. Contact [support](./cloud-support.mdx) to change its storage. |
 
 <Admonition type="note" title="One warning per day">
-At most **one** such email is sent per product per **24 hours**, so a product sitting above its threshold does not
-produce a stream of identical messages.
+At most **one** such email is sent per product and condition per **24 hours**, so a product sitting above its
+threshold does not produce a stream of identical messages.
 </Admonition>
 
 <Admonition type="warning" title="Storage modification rate">
 Storage changes — automatic and manual alike — are rate limited per product: at least **6 hours** must pass between
-two changes on *AWS*, and **12 hours** on *Azure* **Premium** disks. An automatic extension that falls inside that
-window is skipped and retried later, so a disk filling up quickly may cross its threshold well before it grows.
+two changes on *AWS*, and **12 hours** on *Azure* **Premium** and **Premium SSD v2** disks. An automatic extension
+that falls inside that window is skipped and retried later, so a disk filling up quickly may cross its threshold well
+before it grows.
 </Admonition>

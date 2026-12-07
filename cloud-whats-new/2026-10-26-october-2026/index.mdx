@@ -1,17 +1,15 @@
 ---
 title: "October 2026 - Sign in with your own identity provider"
-description: "Sign in through your own identity provider, switch storage type at your current disk size, turn on 2FA with one switch, set product access for all products at once, and more."
+description: "Sign in through your own identity provider, turn on 2FA with one switch, set product access for all products at once, and more."
 slug: october-2026
+image: ./cover-oct2026.jpg
 ---
 
 ![Sign in with Google, GitHub, Microsoft or your own identity provider](./cover-oct2026.webp)
 
 - **External SSO & User Management:** Your team signs in with the work accounts it already has, through your own identity provider.
-- **Change storage without losing what you've tuned:** Switch between Standard and Premium at your current disk size, and keep your IOPS and performance tier when you resize.
 - **A simpler profile:** Organizations, Invitations and Security each have their own page, and two-factor authentication is now a single switch.
 - **Set product access faster:** Search the product list and give a user one access level on all of it at once, right where you invite or edit them.
-- **Daily summaries focused on the day:** The suggestions in the daily summary email now come from that day's events alone.
-- **Newer Azure machines:** New Azure P10 to P70 products run on current-generation v5 virtual machines.
 
 {/* truncate */}
 
@@ -42,24 +40,6 @@ External SSO** on the login page and enters your account domain.
 
 [Set up External SSO](/cloud/cloud-sso)
 
-## Change storage without losing what you've tuned
-
-Moving between **Standard** and **Premium** storage is no longer a fresh start. The switch keeps your disk at its
-current size, even when that is more than your instance type offers for a new disk. The other type starts at its
-default performance for that size. If you switch back before you save, the form restores your current IOPS, throughput
-and Azure performance tier.
-
-![Editing storage with a raised Azure performance tier](./portal-product-details-edit-storage-with-azure-performance-tier.webp)
-
-- **Resizing keeps your settings:** your IOPS stay within what the new size allows, and a raised Azure performance tier
-  stays as long as the new size offers it.
-- **No downtime for a tier change:** changing only the Azure performance tier no longer stops the node, so even a
-  single-node Development product stays up.
-- **Where switching type applies:** AWS and Azure products whose data is on the main disk. Products with a separate
-  data disk, and Serverless products, cannot switch storage type.
-
-[Change storage](/cloud/cloud-scaling#scaling---change-storage)
-
 ## A simpler profile
 
 The profile menu at the bottom of the Portal sidebar now opens three pages:
@@ -89,24 +69,3 @@ Admin or no access. You no longer have to set them one by one:
 ![Setting product permissions while inviting a user](./portal-users-and-access-invite-user-product-permissions.webp)
 
 [Product permissions](/cloud/cloud-account#product-permissions)
-
-## Daily summaries focused on the day
-
-The daily summary email used to repeat the 30-day suggestions from the Cluster Health page. Its suggestions now come
-from the reported day only, so each one points at something that happened in those 24 hours. A node gets a suggestion
-when, during that day, it had:
-
-- *High CPU usage* for at least 5% of the time,
-- *High IO usage* for at least 3% of the time,
-- *Low memory mode* for at least 2% of the time, or
-- any *Low CPU credits*, *Not responding* or *Server restarted due to Out of Memory* event.
-
-Only the part of an event that falls within the day counts, and an event still in progress when the email is sent is
-marked as ongoing.
-
-[Daily summary](/cloud/cloud-maintenance-troubleshooting#daily-summary)
-
-## Newer Azure machines
-
-New Azure Production products from P10 to P70 are created on current-generation v5 virtual machines, wherever the
-region offers them. Products still on the older Dsv3 machines move to v5 at their next resize or rebuild.

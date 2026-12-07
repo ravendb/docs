@@ -16,9 +16,10 @@ The docs list page shows every entry, newest first, and for each one:
 
 The Cloud Portal shows only the newest entry, the same way; the history stays here. It opens a **What's new** window
 when an entry newer than the one the customer saw last is published, and **What's new** in the side menu opens the
-newest entry again. A customer who opens the portal for the first time sees no window: the newest entry is just recorded
-as seen. The portal refreshes the feed about every 15 minutes, so an entry shows up there within that time after the
-docs site is deployed with it.
+newest entry again; the item is highlighted for 10 days after the entry's date. The portal remembers the last entry
+seen in each browser. Until a browser has seen one, the login's creation date stands in for it: a login created after
+the newest entry gets no window, while an older login gets the newest entry. The portal refreshes the feed about every
+15 minutes, so an entry shows up there within that time after the docs site is deployed with it.
 
 Everything below the `{/* truncate */}` marker appears only on the entry's own page here, never in the portal.
 
@@ -59,6 +60,7 @@ deployment named February 2026 that reached PROD on 12 March 2026 goes to `2026-
 title: "October 2026 - Sign in with your own identity provider"
 description: "Sign in through your own identity provider, switch storage type without losing your tuning, and more."
 slug: october-2026
+image: ./cover-oct2026.jpg
 ---
 ```
 
@@ -67,8 +69,10 @@ slug: october-2026
 | `title`       | `<deployment> - <the headline change>`. Shown on the list, on the entry page, in the side list of all updates and in the Cloud Portal.                                                         |
 | `description` | One sentence summing up the deployment. Used by search engines and as the feed item's `summary`; the portal shows the excerpt instead.                                                          |
 | `slug`        | The URL: `/cloud/whats-new/<slug>`, the deployment's name in lowercase with dashes. Without it the URL would carry the date. It must be unique: a repeated slug puts two entries on one URL. |
+| `image`       | The JPEG copy of the cover (see [Cover](#cover)). It becomes the page's `og:image`, the picture of a link preview; without it a shared link shows the generic docs card.                       |
 
 Don't set `date`, `authors` or `tags`. The date comes from the folder name, and the entries have no authors or tags.
+
 
 ### Excerpt
 
@@ -107,6 +111,25 @@ Add a `##` section for each feature, named like its bold line, with the details:
   directly: an entry records one deployment and must not change when the docs re-shoot a figure.
 - Give each image alt text that says what it shows.
 - An image in the excerpt also appears in the portal. Put an image below the marker if it should appear only here.
+
+### Cover
+
+The lead image is the entry's cover: it opens the entry here and in the portal, and its JPEG copy is the link preview.
+Make it with [Cawmera](https://github.com/mateuszbartosik/cawmera), so every cover has the same frame and background:
+
+1. Take a screenshot of the headline feature at 2x (a Retina screen, or the browser zoomed to 200%).
+2. In Cawmera, set **Fill** to **Image** with the house background image, and **Captured at** to how the screenshot was
+   taken.
+3. In **Export**, pick **Article (OG)**, 1200 x 630 - the Open Graph size link previews expect.
+4. Choose the **Edge** and **UI zoom** so the feature reads well, and export a WebP.
+5. Re-encode it as `cover-<month><year>.webp` (quality ~80) for the excerpt and as `cover-<month><year>.jpg`
+   (quality ~85) for `image`. Link previews get the JPEG, because LinkedIn does not reliably show a WebP `og:image`.
+
+The portal shows the cover 320 px high, cut to fit from the middle, so keep the feature away from the top and bottom
+edges.
+
+Frame the other images of the entry in Cawmera too, at its default 1600 x 1000 size and on its gradient fill, not the
+house background: the background is what makes the cover stand out.
 
 ### Links
 
