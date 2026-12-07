@@ -81,6 +81,8 @@ Here you can filter the data you want to import, select configuration and apply 
     - [Include Counters](../../../../document-extensions/counters/overview.mdx)  
     - [Include Legacy Files](../../../../studio/database/create-new-database/from-legacy-files.mdx)  
     - [Include Artificial Documents](../../../../studio/database/indexes/create-map-reduce-index.mdx#artificial-documents--vs--regular-documents)  
+     If the file also contains the map-reduce index that created the artificial documents, RavenDB will import the documents but fail to create the index,
+     because a map-reduce index cannot save its results to a collection that already holds documents.  
     - [Include Expired Documents](../../../../server/extensions/expiration.mdx)  
     - [Include Revisions](../../../../document-extensions/revisions/overview.mdx)  
     - [Include Conflicts](../../../../client-api/cluster/document-conflicts-in-client-side.mdx)  
