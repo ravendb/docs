@@ -16,25 +16,30 @@ import ContentFrame from "@site/src/components/ContentFrame";
   An import reads exported data from a `.ravendbdump` file into a database.  
 
 * You can limit a transfer to specific collections and item types,  
-  and use a [transform script](../../../client-api/smuggler/what-is-smuggler.mdx#transformscript) to modify or skip documents.  
+  and use a [transform script](../../../client-api/smuggler/what-is-smuggler.mdx#modify-or-skip-documents-during-export-or-import) to modify or skip documents.  
 
 * In this article:
-   * [ForDatabase](../../../client-api/smuggler/what-is-smuggler.mdx#fordatabase)
+   * [Run Smuggler on another database](../../../client-api/smuggler/what-is-smuggler.mdx#run-smuggler-on-another-database)
    * [Export](../../../client-api/smuggler/what-is-smuggler.mdx#export)
       * [Export specific collections](../../../client-api/smuggler/what-is-smuggler.mdx#export-specific-collections)
    * [Import](../../../client-api/smuggler/what-is-smuggler.mdx#import)
       * [Import specific collections](../../../client-api/smuggler/what-is-smuggler.mdx#import-specific-collections)
-   * [TransformScript](../../../client-api/smuggler/what-is-smuggler.mdx#transformscript)
+   * [Modify or skip documents during export or import](../../../client-api/smuggler/what-is-smuggler.mdx#modify-or-skip-documents-during-export-or-import)
    * [Syntax](../../../client-api/smuggler/what-is-smuggler.mdx#syntax)
       * [Methods](../../../client-api/smuggler/what-is-smuggler.mdx#methods)
       * [Classes](../../../client-api/smuggler/what-is-smuggler.mdx#classes)
 
 </Admonition>
 
-<Panel heading="ForDatabase">
+<Panel heading="Run Smuggler on another database">
 
-By default, the smuggler works on the database set in the `documentStore.database` property.  
-To run the smuggler against a different database, switch to it with the `forDatabase` method.  
+A document store has a default database, set in its `documentStore.database` property.  
+`documentStore.smuggler` exports from and imports into this default database.  
+You may need Smuggler to work on a database other than the default database, e.g., to import an export file
+into a new database.  
+To run Smuggler on another database, call the `forDatabase` method with the database name.  
+The method returns a `DatabaseSmuggler` object that works on the named database.  
+This way, you do not need to create a separate document store for each database that Smuggler works on.  
 
 ```js
 const northwindSmuggler = store
@@ -46,15 +51,14 @@ const northwindSmuggler = store
 
 <Panel heading="Export">
 
-Export writes the selected data to a `.ravendbdump` file.  
-Use `DatabaseSmugglerExportOptions` to choose what to include.  
-
-<a id="example"/>
+To keep a copy of a database's data, or to move the data into another database, export the data.  
+An export writes the selected data to a `.ravendbdump` file.  
+To choose what the export includes, use `DatabaseSmugglerExportOptions`.  
 
 #### Example: export indexes and documents to a file
 
 ```js
-// export only Indexes and Documents to a given file
+// Export only indexes and documents to a file
 const options = new DatabaseSmugglerExportOptions();
 options.operateOnTypes = ["Indexes", "Documents"];
 
@@ -90,21 +94,20 @@ await operation.waitForCompletion();
 
 <br />
 
-See [export](../../../client-api/smuggler/what-is-smuggler.mdx#methods) and [DatabaseSmugglerExportOptions](../../../client-api/smuggler/what-is-smuggler.mdx#databasesmugglerexportoptions-class) in the [Syntax](../../../client-api/smuggler/what-is-smuggler.mdx#syntax) section.  
+See [export](../../../client-api/smuggler/what-is-smuggler.mdx#export-method) and [DatabaseSmugglerExportOptions](../../../client-api/smuggler/what-is-smuggler.mdx#databasesmugglerexportoptions-class) in the [Syntax](../../../client-api/smuggler/what-is-smuggler.mdx#syntax) section.  
 
 </Panel>
 
 <Panel heading="Import">
 
-Import reads data from a `.ravendbdump` file and writes it into the database.  
-Use `DatabaseSmugglerImportOptions` to choose what to include.  
-
-<a id="example-1"/>
+To load exported data into a database, import the data.  
+An import reads the data from a `.ravendbdump` file and writes it into the database that Smuggler works on.  
+To choose what the import includes, use `DatabaseSmugglerImportOptions`.  
 
 #### Example: import documents from a file
 
 ```js
-// import only Documents from a given file
+// Import only documents from a file
 const options = new DatabaseSmugglerImportOptions();
 options.operateOnTypes = ["Documents"];
 
@@ -141,20 +144,28 @@ await operation.waitForCompletion();
 
 <br />
 
-See [import](../../../client-api/smuggler/what-is-smuggler.mdx#methods) and [DatabaseSmugglerImportOptions](../../../client-api/smuggler/what-is-smuggler.mdx#databasesmugglerimportoptions-class) in the [Syntax](../../../client-api/smuggler/what-is-smuggler.mdx#syntax) section.  
+See [import](../../../client-api/smuggler/what-is-smuggler.mdx#import-method) and [DatabaseSmugglerImportOptions](../../../client-api/smuggler/what-is-smuggler.mdx#databasesmugglerimportoptions-class) in the [Syntax](../../../client-api/smuggler/what-is-smuggler.mdx#syntax) section.  
 
 </Panel>
 
-<Panel heading="TransformScript">
+<Panel heading="Modify or skip documents during export or import">
 
-`TransformScript` lets you modify or filter out each document during an export or import, using JavaScript that you provide.  
+You may need to change documents while exporting or importing them, e.g., to remove a property that holds sensitive data,
+or to leave out specific documents.  
+To do this, write a transform script in JavaScript and pass it in the `transformScript` property of
+[DatabaseSmugglerExportOptions](../../../client-api/smuggler/what-is-smuggler.mdx#databasesmugglerexportoptions-class)
+or [DatabaseSmugglerImportOptions](../../../client-api/smuggler/what-is-smuggler.mdx#databasesmugglerimportoptions-class).  
+The server runs the transform script on each document. In the script, `this` is the current document.  
+To skip a document, throw a `skip` exception, and the server will leave the document out of the export or import.  
 
-The JavaScript engine is the same one used for [patching operations](../../../documents/patching-documents/patch-a-single-document/api-overview.mdx), so you have identical syntax and capabilities, plus the ability to filter out a document by throwing a `skip` exception.  
+Transform scripts run on the same JavaScript engine as [patching operations](../../../documents/patching-documents/patch-a-single-document/api-overview.mdx)
+and use the same syntax.  
 
 ```javascript
 var id = this['@metadata']['@id'];
 if (id === 'orders/999-A')
-    throw 'skip'; // filter-out
+    // Skip this document
+    throw 'skip';
 
 this.Freight = 15.3;
 ```
@@ -174,7 +185,7 @@ this.Freight = 15.3;
 
 #### `forDatabase` method
 
-Switches the smuggler to operate on a database other than the document store's default database.
+Returns a `DatabaseSmuggler` object that works on a database other than the document store's default database.
 
 ```ts
 forDatabase(databaseName: string): DatabaseSmuggler;
@@ -192,11 +203,11 @@ const northwindSmuggler = store.smuggler.forDatabase("Northwind");
 
 | Parameter | Type | Description |
 |-----------|------|-------------|
-| **databaseName** | `string` | The database that the smuggler will operate on. |
+| **databaseName** | `string` | The database that Smuggler will operate on. |
 
 | Return value | |
 |-----------|-------------|
-| `DatabaseSmuggler` | A smuggler instance scoped to the specified database. |
+| `DatabaseSmuggler` | A Smuggler instance scoped to the specified database. |
 
 </TabItem>
 <TabItem value="export" label="export">
@@ -309,11 +320,11 @@ class DatabaseSmugglerExportOptions
 | **includeArtificial** | `boolean` | Should [artificial documents](../../../indexes/map-reduce-indexes.mdx#reduce-results-as-artificial-documents) be exported. <br/> Default: `false` |
 | **includeArchived** | `boolean` | Should archived documents be exported. <br/> Default: `true` |
 | **removeAnalyzers** | `boolean` | Should analyzers be removed from indexes. <br/> Default: `false` |
-| **transformScript** | `string` | JavaScript applied to every exported document. See [TransformScript](../../../client-api/smuggler/what-is-smuggler.mdx#transformscript). |
+| **transformScript** | `string` | JavaScript applied to every exported document. See [Modify or skip documents during export or import](../../../client-api/smuggler/what-is-smuggler.mdx#modify-or-skip-documents-during-export-or-import). |
 | **maxStepsForTransformScript** | `number` | Maximum number of steps the transform script can run before failing. <br/> Default: `10000` |
-| **skipRevisionCreation** | `boolean` | When `true`, revisions are not created for the processed documents. <br/> Default: `false` |
+| **skipRevisionCreation** | `boolean` | Takes effect on imports only. See [DatabaseSmugglerImportOptions](../../../client-api/smuggler/what-is-smuggler.mdx#databasesmugglerimportoptions-class). <br/> Default: `false` |
 | **encryptionKey** | `string` | Encryption key used to encrypt the exported file. <br/> Default: `null` |
-| **maxReadOpsPerSecond** | `number` | Maximum number of read operations per second during the export. <br/> Default: `null` (no limit) |
+| **maxReadOpsPerSecond** | `number` | Limits the read-operation rate during the export, to throttle the load placed on the database. <br/> Default: `null` (no limit) |
 | **skipCorruptedData** | `boolean` | When `true`, the export continues if corrupted data is encountered (for example, lost compression dictionaries), recording an error entry in the result report instead of stopping. <br/> Default: `false` |
 | **compressionAlgorithm** | `ExportCompressionAlgorithm` | Compression algorithm used for the exported file: `Zstd` or `Gzip`. <br/> Default: `null` |
 
@@ -354,11 +365,11 @@ class DatabaseSmugglerImportOptions
 | **includeArtificial** | `boolean` | Should artificial documents be imported. <br/> Default: `false` <br/> If the imported data also contains the map-reduce index that created the artificial documents, RavenDB will import the documents but [fail to create the index](../../../studio/database/tasks/import-data/import-data-file.mdx#artificial-documents-are-not-imported-by-default). |
 | **includeArchived** | `boolean` | Should archived documents be imported. <br/> Default: `true` |
 | **removeAnalyzers** | `boolean` | Should analyzers be removed from indexes. <br/> Default: `false` |
-| **transformScript** | `string` | JavaScript applied to every imported document. See [TransformScript](../../../client-api/smuggler/what-is-smuggler.mdx#transformscript). |
+| **transformScript** | `string` | JavaScript applied to every imported document. See [Modify or skip documents during export or import](../../../client-api/smuggler/what-is-smuggler.mdx#modify-or-skip-documents-during-export-or-import). |
 | **maxStepsForTransformScript** | `number` | Maximum number of steps the transform script can run before failing. <br/> Default: `10000` |
 | **skipRevisionCreation** | `boolean` | When `true`, revisions are not created for the imported documents. <br/> Default: `false` |
 | **encryptionKey** | `string` | Encryption key used to read an encrypted `.ravendbdump` file. <br/> Default: `null` |
-| **maxReadOpsPerSecond** | `number` | Maximum number of read operations per second during the import. <br/> Default: `null` (no limit) |
+| **maxReadOpsPerSecond** | `number` | Limits the read-operation rate during the import, to throttle the load placed on the database. <br/> Default: `null` (no limit) |
 | **skipCorruptedData** | `boolean` | When `true`, the import continues if corrupted data is encountered, recording an error entry in the result report instead of stopping. <br/> Default: `false` |
 
 </TabItem>

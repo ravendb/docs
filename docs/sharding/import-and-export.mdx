@@ -22,7 +22,7 @@ import LanguageContent from "@site/src/components/LanguageContent";
 * Smuggler is operated using the same API when the database 
   is sharded and when it isn't, and the same set of features 
   is available in both cases.  
-  E.g., a [transform script](../client-api/smuggler/what-is-smuggler.mdx#transformscript) 
+  E.g., a [transform script](../client-api/smuggler/what-is-smuggler.mdx#modify-or-skip-documents-during-export-or-import) 
   can be used to filter and structure the transferred data 
   when the database is sharded and when it is non-sharded.  
 
@@ -55,7 +55,7 @@ a sharded database:
   the user-defined transform script.  
   </Admonition>
 
-See a code example [here](../client-api/smuggler/what-is-smuggler.mdx#example).  
+See a code example [here](../client-api/smuggler/what-is-smuggler.mdx#example-export-indexes-and-documents-to-a-file).  
 
 <Admonition type="warning" title="Casting Smuggler Results" id="casting-smuggler-results" href="#casting-smuggler-results">
 In a sharded database, results are returned by Smuggler, Import, and Export
@@ -89,7 +89,7 @@ or contents of the database the data is imported to.
   In case the shard has [several nodes](../sharding/overview.mdx#shard-replication), 
   each shard database will be replicated to all the nodes of this shard.  
 
-See a code example [here](../client-api/smuggler/what-is-smuggler.mdx#example-1).
+See a code example [here](../client-api/smuggler/what-is-smuggler.mdx#example-import-documents-from-a-file).
 <Admonition type="warning" title="Casting Smuggler Results" id="casting-smuggler-results" href="#casting-smuggler-results">
 In a sharded database, results are returned by Smuggler, Import, and Export
 in a `ShardedSmugglerResult` type. This type is specific to a sharded database,
