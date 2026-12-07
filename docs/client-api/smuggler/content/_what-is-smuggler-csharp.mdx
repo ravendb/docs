@@ -6,17 +6,21 @@ import ContentFrame from "@site/src/components/ContentFrame";
 
 <Admonition type="note" title="">
 
-* **Smuggler** is a tool for moving data between databases.  
-  Use it to export documents, indexes, and other items from a database as JSON,  
-  and to import that data into another database.  
+* **Smuggler** moves data between databases.  
+  Use Smuggler to export documents, indexes, and other items from a database,  
+  and to import the exported data into a database.  
 
-* Smuggler is exposed through the `DocumentStore.Smuggler` property.  
+* Access Smuggler through the `Smuggler` property of your document store.  
 
-* An export can write to a `.ravendbdump` file or stream directly into another database.  
-  An import reads that data back into a database.  
+* An export writes the selected data to a `.ravendbdump` file (a compressed JSON dump) or to a stream,  
+  or [copies the data into another database](../../../client-api/smuggler/what-is-smuggler.mdx#exportasync-method).  
+  An import reads exported data from a `.ravendbdump` file or a stream into a database.  
 
-* You can narrow what is transferred by collection, by item type,  
-  and by applying a transform script to each document.  
+* You can limit a transfer to specific collections and item types,  
+  and use a [transform script](../../../client-api/smuggler/what-is-smuggler.mdx#transformscript) to modify or skip documents.  
+
+* To import all the files of a backup folder in a single call,
+  use [ImportIncrementalAsync](../../../client-api/smuggler/what-is-smuggler.mdx#importincrementalasync).  
 
 * In this article:
    * [ForDatabase](../../../client-api/smuggler/what-is-smuggler.mdx#fordatabase)
@@ -99,7 +103,7 @@ await exportOperation.WaitForCompletionAsync();
 <br />
 
 See [ExportAsync](../../../client-api/smuggler/what-is-smuggler.mdx#methods)
-and [DatabaseSmugglerExportOptions](../../../client-api/smuggler/what-is-smuggler.mdx#databasesmugglerexportoptions)
+and [DatabaseSmugglerExportOptions](../../../client-api/smuggler/what-is-smuggler.mdx#databasesmugglerexportoptions-class)
 in the [Syntax](../../../client-api/smuggler/what-is-smuggler.mdx#syntax) section.  
 
 </Panel>
@@ -122,7 +126,7 @@ var importOperation = await store
         {
             OperateOnTypes = DatabaseItemType.Documents
         },
-        // import the .ravendbdump file that you exported (i.e. in the export example above)
+        // import the .ravendbdump file that you exported in the export example above
         @"C:\ravendb-exports\Northwind.ravendbdump",
         token);
 
@@ -158,7 +162,7 @@ await importOperation.WaitForCompletionAsync();
 <br />
 
 See [ImportAsync](../../../client-api/smuggler/what-is-smuggler.mdx#methods) and
-[DatabaseSmugglerImportOptions](../../../client-api/smuggler/what-is-smuggler.mdx#databasesmugglerimportoptions)
+[DatabaseSmugglerImportOptions](../../../client-api/smuggler/what-is-smuggler.mdx#databasesmugglerimportoptions-class)
 in the [Syntax](../../../client-api/smuggler/what-is-smuggler.mdx#syntax) section.  
 
 </Panel>
@@ -180,7 +184,7 @@ To create a **new** database from backup, use [`RestoreBackupOperation`](../../.
 
 <ContentFrame>
 
-### Example
+### Example: import a backup folder into an existing database
 
 ```csharp
 // Import all backup files from a backup folder into an existing database
@@ -194,7 +198,7 @@ await store.Smuggler.ImportIncrementalAsync(
 <br />
 
 See [ImportIncrementalAsync](../../../client-api/smuggler/what-is-smuggler.mdx#methods) and
-[DatabaseSmugglerImportOptions](../../../client-api/smuggler/what-is-smuggler.mdx#databasesmugglerimportoptions)
+[DatabaseSmugglerImportOptions](../../../client-api/smuggler/what-is-smuggler.mdx#databasesmugglerimportoptions-class)
 in the [Syntax](../../../client-api/smuggler/what-is-smuggler.mdx#syntax) section.  
 
 </Panel>
@@ -227,6 +231,8 @@ this.Freight = 15.3;
 <Tabs groupId='smuggler-methods'>
 <TabItem value="ForDatabase" label="ForDatabase">
 
+#### `ForDatabase` method
+
 Switches Smuggler to operate on a database other than the document store's default database.
 
 ```csharp
@@ -253,6 +259,8 @@ var northwindSmuggler = store.Smuggler.ForDatabase("Northwind");
 
 </TabItem>
 <TabItem value="ExportAsync" label="ExportAsync">
+
+#### `ExportAsync` method
 
 Exports the selected data to a file, to a stream, or to another database.
 
@@ -285,7 +293,7 @@ var exportOperation = await store.Smuggler.ExportAsync(options, toFile, token);
 
 | Parameter | Type | Description |
 |-----------|------|-------------|
-| **options** | `DatabaseSmugglerExportOptions` | Options used during the export. See [DatabaseSmugglerExportOptions](../../../client-api/smuggler/what-is-smuggler.mdx#databasesmugglerexportoptions). |
+| **options** | `DatabaseSmugglerExportOptions` | Options used during the export. See [DatabaseSmugglerExportOptions](../../../client-api/smuggler/what-is-smuggler.mdx#databasesmugglerexportoptions-class). |
 | **toFile** | `string` | Path to the file where exported data is written. |
 | **toStream** | `Stream` | Stream that exported data is written to. |
 | **toDatabase** | `DatabaseSmuggler` | A `DatabaseSmuggler` instance used as the destination. |
@@ -297,6 +305,8 @@ var exportOperation = await store.Smuggler.ExportAsync(options, toFile, token);
 
 </TabItem>
 <TabItem value="ImportAsync" label="ImportAsync">
+
+#### `ImportAsync` method
 
 Imports data from a file or a stream into the database.
 
@@ -324,7 +334,7 @@ var importOperation = await store.Smuggler.ImportAsync(options, fromFile, token)
 
 | Parameter | Type | Description |
 |-----------|------|-------------|
-| **options** | `DatabaseSmugglerImportOptions` | Options used during the import. See [DatabaseSmugglerImportOptions](../../../client-api/smuggler/what-is-smuggler.mdx#databasesmugglerimportoptions). |
+| **options** | `DatabaseSmugglerImportOptions` | Options used during the import. See [DatabaseSmugglerImportOptions](../../../client-api/smuggler/what-is-smuggler.mdx#databasesmugglerimportoptions-class). |
 | **fromFile** | `string` | Path to the file the data is imported from. |
 | **stream** | `Stream` | Stream with the data to import. |
 | **cancellationToken** | `CancellationToken` | Token used to cancel the operation, in the overload that imports from a file. |
@@ -336,6 +346,8 @@ var importOperation = await store.Smuggler.ImportAsync(options, fromFile, token)
 
 </TabItem>
 <TabItem value="ImportIncrementalAsync" label="ImportIncrementalAsync">
+
+#### `ImportIncrementalAsync` method
 
 Imports the logical-backup files found in a backup folder, in chronological order.
 
@@ -377,11 +389,10 @@ await store.Smuggler.ImportIncrementalAsync(options, fromDirectory, token);
 
 ### Smuggler options classes
 
-<a id="databasesmugglerexportoptions"/>
-<a id="databasesmugglerimportoptions"/>
-
 <Tabs groupId='smuggler-options-classes'>
 <TabItem value="DatabaseSmugglerExportOptions" label="DatabaseSmugglerExportOptions">
+
+#### `DatabaseSmugglerExportOptions` class
 
 **Options that control what an export includes.**
 
@@ -424,6 +435,8 @@ class DatabaseSmugglerExportOptions
 
 </TabItem>
 <TabItem value="DatabaseSmugglerImportOptions" label="DatabaseSmugglerImportOptions">
+
+#### `DatabaseSmugglerImportOptions` class
 
 **Options that control what an import includes.**
 

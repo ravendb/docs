@@ -6,17 +6,18 @@ import ContentFrame from "@site/src/components/ContentFrame";
 
 <Admonition type="note" title="">
 
-* **Smuggler** is a tool for moving data between databases.  
-  Use it to export documents, indexes, and other items from a database as JSON,  
-  and to import that data into another database.  
+* **Smuggler** moves data between databases.  
+  Use Smuggler to export documents, indexes, and other items from a database,  
+  and to import the exported data into a database.  
 
-* Smuggler is exposed through the `DocumentStore.smuggler()` method.  
+* Access Smuggler through the `smuggler()` method of your document store.  
 
-* An export can write to a `.ravendbdump` file or stream directly into another database.  
-  An import reads that data back into a database.  
+* An export writes the selected data to a `.ravendbdump` file (a compressed JSON dump),  
+  or [copies the data into another database](../../../client-api/smuggler/what-is-smuggler.mdx#exportasync-method).  
+  An import reads exported data from a `.ravendbdump` file or a stream into a database.  
 
-* You can narrow what is transferred by collection, by item type,  
-  and by applying a transform script to each document.  
+* You can limit a transfer to specific collections and item types,  
+  and use a [transform script](../../../client-api/smuggler/what-is-smuggler.mdx#transformscript) to modify or skip documents.  
 
 * In this article:
    * [ForDatabase](../../../client-api/smuggler/what-is-smuggler.mdx#fordatabase)
@@ -92,7 +93,7 @@ exportOperation.waitForCompletion();
 
 <br />
 
-See [exportAsync](../../../client-api/smuggler/what-is-smuggler.mdx#methods) and [DatabaseSmugglerExportOptions](../../../client-api/smuggler/what-is-smuggler.mdx#databasesmugglerexportoptions) in the [Syntax](../../../client-api/smuggler/what-is-smuggler.mdx#syntax) section.  
+See [exportAsync](../../../client-api/smuggler/what-is-smuggler.mdx#methods) and [DatabaseSmugglerExportOptions](../../../client-api/smuggler/what-is-smuggler.mdx#databasesmugglerexportoptions-class) in the [Syntax](../../../client-api/smuggler/what-is-smuggler.mdx#syntax) section.  
 
 </Panel>
 
@@ -110,7 +111,7 @@ Use `DatabaseSmugglerImportOptions` to choose what to include.
 DatabaseSmugglerImportOptions options = new DatabaseSmugglerImportOptions();
 options.setOperateOnTypes(EnumSet.of(DatabaseItemType.DOCUMENTS));
 
-// import the .ravendbdump file that you exported (i.e. in the export example above)
+// import the .ravendbdump file that you exported in the export example above
 Operation importOperation = store
     .smuggler()
     .importAsync(options, "C:\\ravendb-exports\\Northwind.ravendbdump");
@@ -143,7 +144,7 @@ importOperation.waitForCompletion();
 
 <br />
 
-See [importAsync](../../../client-api/smuggler/what-is-smuggler.mdx#methods) and [DatabaseSmugglerImportOptions](../../../client-api/smuggler/what-is-smuggler.mdx#databasesmugglerimportoptions) in the [Syntax](../../../client-api/smuggler/what-is-smuggler.mdx#syntax) section.  
+See [importAsync](../../../client-api/smuggler/what-is-smuggler.mdx#methods) and [DatabaseSmugglerImportOptions](../../../client-api/smuggler/what-is-smuggler.mdx#databasesmugglerimportoptions-class) in the [Syntax](../../../client-api/smuggler/what-is-smuggler.mdx#syntax) section.  
 
 </Panel>
 
@@ -174,6 +175,8 @@ this.Freight = 15.3;
 <Tabs groupId='smuggler-methods'>
 <TabItem value="forDatabase" label="forDatabase">
 
+#### `forDatabase` method
+
 Switches the smuggler to operate on a database other than the document store's default database.
 
 ```java
@@ -201,6 +204,8 @@ DatabaseSmuggler northwindSmuggler = store.smuggler().forDatabase("Northwind");
 </TabItem>
 <TabItem value="exportAsync" label="exportAsync">
 
+#### `exportAsync` method
+
 Exports the selected data to a file or to another database.
 
 ```java
@@ -221,7 +226,7 @@ Operation exportOperation = store.smuggler().exportAsync(options, toFile);
 
 | Parameter | Type | Description |
 |-----------|------|-------------|
-| **options** | `DatabaseSmugglerExportOptions` | Options used during the export. See [DatabaseSmugglerExportOptions](../../../client-api/smuggler/what-is-smuggler.mdx#databasesmugglerexportoptions). |
+| **options** | `DatabaseSmugglerExportOptions` | Options used during the export. See [DatabaseSmugglerExportOptions](../../../client-api/smuggler/what-is-smuggler.mdx#databasesmugglerexportoptions-class). |
 | **toFile** | `String` | Path to the file where exported data is written. |
 | **toDatabase** | `DatabaseSmuggler` | A `DatabaseSmuggler` instance used as the destination. |
 
@@ -231,6 +236,8 @@ Operation exportOperation = store.smuggler().exportAsync(options, toFile);
 
 </TabItem>
 <TabItem value="importAsync" label="importAsync">
+
+#### `importAsync` method
 
 Imports data from a file or a stream into the database.
 
@@ -252,7 +259,7 @@ Operation importOperation = store.smuggler().importAsync(options, fromFile);
 
 | Parameter | Type | Description |
 |-----------|------|-------------|
-| **options** | `DatabaseSmugglerImportOptions` | Options used during the import. See [DatabaseSmugglerImportOptions](../../../client-api/smuggler/what-is-smuggler.mdx#databasesmugglerimportoptions). |
+| **options** | `DatabaseSmugglerImportOptions` | Options used during the import. See [DatabaseSmugglerImportOptions](../../../client-api/smuggler/what-is-smuggler.mdx#databasesmugglerimportoptions-class). |
 | **fromFile** | `String` | Path to the file the data is imported from. |
 | **stream** | `InputStream` | Stream with the data to import. |
 
@@ -271,11 +278,10 @@ Operation importOperation = store.smuggler().importAsync(options, fromFile);
 
 ### Smuggler options classes
 
-<a id="databasesmugglerexportoptions"/>
-<a id="databasesmugglerimportoptions"/>
-
 <Tabs groupId='smuggler-options-classes'>
 <TabItem value="DatabaseSmugglerExportOptions" label="DatabaseSmugglerExportOptions">
+
+#### `DatabaseSmugglerExportOptions` class
 
 **Options that control what an export includes.**
 
@@ -318,6 +324,8 @@ class DatabaseSmugglerExportOptions
 
 </TabItem>
 <TabItem value="DatabaseSmugglerImportOptions" label="DatabaseSmugglerImportOptions">
+
+#### `DatabaseSmugglerImportOptions` class
 
 **Options that control what an import includes.**
 
