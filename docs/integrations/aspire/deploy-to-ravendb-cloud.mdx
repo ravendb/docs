@@ -78,13 +78,16 @@ import ContentFrame from "@site/src/components/ContentFrame";
 
 ### Install the package
 
-Add the package to the AppHost.  
-The package ships only prerelease versions, so name the latest prerelease version listed on
-[NuGet](https://www.nuget.org/packages/CommunityToolkit.Aspire.Hosting.RavenDB.Cloud):
+Add the package to the AppHost:
 
 ```shell
-aspire add CommunityToolkit.Aspire.Hosting.RavenDB.Cloud --version <prerelease-version>
+aspire add CommunityToolkit.Aspire.Hosting.RavenDB.Cloud
 ```
+<br/>
+
+The package ships only prerelease versions. `aspire add` finds them; a `PackageReference` added by hand
+has to name a prerelease version listed on
+[NuGet](https://www.nuget.org/packages/CommunityToolkit.Aspire.Hosting.RavenDB.Cloud).
 
 </ContentFrame>
 <ContentFrame>
