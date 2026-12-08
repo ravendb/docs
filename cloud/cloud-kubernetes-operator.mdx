@@ -1,0 +1,648 @@
+---
+title: "Cloud: Kubernetes Operator"
+sidebar_label: "Kubernetes Operator"
+description: "Manage RavenDB Cloud clusters as Kubernetes objects with the RavenDB Cloud Operator: it creates a cluster from a manifest or takes over an existing one, and publishes its node URLs and client certificate in a Secret."
+sidebar_position: 9
+see_also:
+     - title: "Cloud: API"
+       link: "/cloud/cloud-api"
+       source: "cloud"
+       path: "Cloud"
+     - title: "Cloud: Tiers and Instances"
+       link: "/cloud/cloud-instances"
+       source: "cloud"
+       path: "Cloud"
+     - title: "Cloud: Security"
+       link: "/cloud/cloud-security"
+       source: "cloud"
+       path: "Cloud"
+     - title: "Kubernetes Operator"
+       link: "start/containers/kubernetes-operator"
+       source: "docs"
+       path: "Start > Containers"
+     - title: "RavenDB Cloud Operator (GitHub)"
+       link: "https://github.com/ravendb/ravendb-cloud-operator"
+       source: "external"
+---
+
+import Admonition from '@theme/Admonition';
+import Tabs from '@theme/Tabs';
+import TabItem from '@theme/TabItem';
+import Panel from "@site/src/components/Panel";
+import ContentFrame from "@site/src/components/ContentFrame";
+
+# Cloud: Kubernetes Operator
+<Admonition type="note" title="">
+
+* The **RavenDB Cloud Operator** manages [RavenDB Cloud](https://cloud.ravendb.net) clusters as Kubernetes objects.  
+  A `CloudCluster` object describes one cluster, which the portal calls a *product*:
+   * The operator creates the cluster, or takes over a cluster that already exists.
+   * It keeps the cluster's instance type, node count, and storage to the manifest.
+   * It publishes the cluster's node URLs and client certificate in a Secret that the applications mount.
+
+* Nothing is changed or terminated by default.  
+  A cluster that the operator finds already running is only observed until the manifest claims it,
+  and deleting an object keeps its cluster.
+
+* The clusters run in RavenDB Cloud, not in your Kubernetes cluster.  
+  To run RavenDB on your own Kubernetes nodes, see the
+  [Kubernetes RavenDB Operator](../7.2/start/containers/kubernetes-operator).
+
+* In this article:
+   * [Prerequisites](#prerequisites)
+   * [Installing the operator](#installing-the-operator)
+   * [Declaring an account and a cluster](#declaring-an-account-and-a-cluster)
+   * [The cluster](#the-cluster)
+   * [Taking over existing clusters](#taking-over-existing-clusters)
+   * [Status and changes](#status-and-changes)
+   * [Connecting an application](#connecting-an-application)
+   * [Allowed IPs](#allowed-ips)
+   * [Restarting a node](#restarting-a-node)
+   * [Deleting a cluster](#deleting-a-cluster)
+
+</Admonition>
+
+<Panel heading="Prerequisites">
+
+* **A Kubernetes cluster**  
+  With `kubectl`, and Helm for the recommended installation.  
+  The operator calls the [Cloud API](./cloud-api.mdx) at `api.cloud.ravendb.net`, so it needs outbound HTTPS access to it.  
+  Unlike the Kubernetes RavenDB Operator, it does not need `cert-manager`.
+
+* **A RavenDB Cloud API key**  
+  Create a key in the [API tab](./portal/cloud-portal-api-tab.mdx#create-api-key) of the RavenDB Cloud portal.  
+  The key acts as the account owner on every product of the account: keep it in a Kubernetes Secret,
+  and never in source control.  
+  A key expires after at most 12 months, and RavenDB Cloud sends no reminder.
+
+* **Allowed IP ranges**  
+  The addresses that your applications connect from must be in a cluster's allowed IP ranges.  
+  See [Allowed IPs](#allowed-ips).
+
+</Panel>
+
+<Panel heading="Installing the operator">
+
+Install the operator with Helm:
+
+```bash
+helm repo add ravendb-cloud-operator https://ravendb.github.io/ravendb-cloud-operator/helm
+helm repo update
+
+helm install ravendb-cloud-operator ravendb-cloud-operator/ravendb-cloud-operator \
+  -n ravendb-cloud-operator-system \
+  --create-namespace
+```
+<br />
+
+This installs the operator in the `ravendb-cloud-operator-system` namespace, and creates nothing in RavenDB Cloud.  
+To install a specific version, add `--version` with a version from the
+[releases page](https://github.com/ravendb/ravendb-cloud-operator/releases).
+
+* **Keep the operator to one namespace**  
+  By default the operator watches every namespace, and can read and write Secrets in all of them.  
+  When one namespace holds the accounts and the clusters, add `--set watchNamespace=apps`:
+  the operator's permissions are then limited to that namespace.
+
+* **Install without Helm**  
+  Every release carries `install.yaml`, which installs the operator with permissions in every namespace:
+
+  ```bash
+  kubectl apply --server-side \
+    -f https://github.com/ravendb/ravendb-cloud-operator/releases/latest/download/install.yaml
+  ```
+
+For the chart's values, verifying a release, upgrading, and uninstalling, see
+[Installing](https://github.com/ravendb/ravendb-cloud-operator/blob/main/docs/how-to-use/install.md)
+in the operator's repository.
+
+</Panel>
+
+<Panel heading="Declaring an account and a cluster">
+
+The operator adds three kinds of objects:
+
+| Kind                  | Description                                                                             |
+|-----------------------|-----------------------------------------------------------------------------------------|
+| `CloudAccount`        | Holds an API key, through a Secret, and the defaults that its clusters inherit.         |
+| `CloudCluster`        | One RavenDB Cloud cluster. Names a `CloudAccount` in its own namespace.                 |
+| `CloudClusterRestart` | Restarts one node of a cluster, once.                                                   |
+
+<ContentFrame>
+
+### Store the API key
+
+Type the key at a prompt, so that it stays out of the shell history:
+
+```bash
+kubectl create namespace apps
+
+read -rsp 'RavenDB Cloud API key: ' key && echo
+printf 'apiVersion: v1\nkind: Secret\nmetadata: {name: ravendb-cloud-api-key, namespace: apps}\nstringData: {apiKey: "%s"}\n' "$key" |
+  kubectl create -f -
+unset key
+```
+
+</ContentFrame>
+<ContentFrame>
+
+### Declare the account
+
+```yaml
+apiVersion: cloud.ravendb.net/v1
+kind: CloudAccount
+metadata:
+  name: ravendb-cloud
+  namespace: apps
+spec:
+  apiKeySecretRef:
+    name: ravendb-cloud-api-key
+  defaults:
+    provider: AWS
+    region: eu-central-1
+    allowedIPs: ["203.0.113.0/24"]
+```
+<br />
+
+Once the operator has verified the key, the account's status is `Verified`,
+and `kubectl describe cloudaccount` lists the regions and release channels that the account can order.
+
+To replace a key, write the new key into the same Secret.  
+The new key must belong to the same RavenDB Cloud account.
+
+<Admonition type="warning" title="">
+An API key reaches every cluster of its RavenDB Cloud account.  
+Whoever may create or edit a `CloudCluster` next to a `CloudAccount` can therefore take over any cluster
+of that account, and receive its client certificate.  
+Put an account only in a namespace where everyone who can write `CloudCluster` objects may manage
+every cluster of the account.
+</Admonition>
+
+</ContentFrame>
+<ContentFrame>
+
+### Declare a cluster
+
+The smallest manifest is a name, the account, and a tier:
+
+```yaml
+apiVersion: cloud.ravendb.net/v1
+kind: CloudCluster
+metadata:
+  name: orders-dev
+  namespace: apps
+spec:
+  accountRef:
+    name: ravendb-cloud
+  tier: Development
+```
+<br />
+
+The account has no cluster named `orders-dev`, so the operator creates one, which takes a few minutes:
+
+```
+$ kubectl -n apps get cloudcluster
+NAME         STATUS    CHANGES   TIER          REGION         NODES   AGE
+orders-dev   Running   Applied   Development   eu-central-1   1       6m
+```
+<br />
+
+The cluster is a regular RavenDB Cloud product, and it is [billed](./cloud-pricing-payment-billing.mdx)
+until it is terminated.
+
+</ContentFrame>
+<ContentFrame>
+
+### Choose a spec
+
+```yaml
+spec:
+  accountRef:
+    name: ravendb-cloud
+  tier: Production
+  instanceType: PB40
+  nodes: 3
+  storage:
+    sizeGB: 200
+    type: SsdPremium
+  networking:
+    allowedIPs: ["10.0.0.0/8"]
+```
+<br />
+
+| Field                   | Description                                                                                                                 |
+|-------------------------|-----------------------------------------------------------------------------------------------------------------------------|
+| `tier`                  | `Development` (one node) or `Production` (three to six nodes). A `Free` cluster is created only in the portal.              |
+| `provider`, `region`    | `AWS`, `Azure`, or `GCP`, and the provider's own region code, such as `eu-central-1` or `westeurope`.                       |
+| `instanceType`          | A RavenDB Cloud [instance type](./cloud-instances.mdx), such as `Dev10` or `PB40`.                                          |
+| `nodes`                 | The number of nodes of a Production cluster.                                                                                |
+| `storage`               | The data disk: `sizeGB`, `type` (`SsdStandard` or `SsdPremium`), and optionally `iops` and `throughputMBps`.                |
+| `releaseChannel`        | The RavenDB version line that the cluster follows, such as `Stable72`.                                                      |
+| `networking.allowedIPs` | The IP ranges that may connect to the cluster. See [Allowed IPs](#allowed-ips).                                             |
+
+* A value that the manifest leaves out gets a default when the operator creates the cluster:
+  the account's, or the smallest that the tier offers.  
+  The object's status reports what the cluster got.
+* A value that RavenDB Cloud does not offer is reported as `InvalidSpec`, with the values it does offer,
+  and nothing is created.
+* `kubectl explain cloudcluster.spec` describes every field.
+
+</ContentFrame>
+
+</Panel>
+
+<Panel heading="The cluster">
+
+<ContentFrame>
+
+### The name is the cluster's identity
+
+An object finds its cluster by the display name, which is the object's name unless `displayName` sets another.  
+The same manifests applied to a new Kubernetes cluster therefore find the same RavenDB Cloud clusters, so:
+
+* Give every environment a name of its own, such as `orders-staging` and `orders-prod`.  
+  A staging manifest that says `orders-prod` finds the production cluster.
+* The name cannot change once the object has its cluster.  
+  An object with another name is another cluster, and the old cluster keeps running until it is terminated.
+* A cluster of another tier than the manifest's, a cluster that another `CloudCluster` holds,
+  and two clusters with the same name are reported as `NameTaken`, and the object takes over nothing.
+
+</ContentFrame>
+<ContentFrame>
+
+### Create or take over
+
+`creationMode` says what the object may do with the name:
+
+| `creationMode`     | Behavior                                                                                                                  |
+|--------------------|---------------------------------------------------------------------------------------------------------------------------|
+| `TakeOverOrCreate` | The default. Takes over the cluster that has the name, or creates one when there is none.                                 |
+| `CreateOnly`       | Creates a cluster. A cluster that already has the name is reported as `NameTaken`, and left alone.                        |
+| `TakeOverOnly`     | Takes over the cluster that has the name, and never creates one. A missing cluster is reported as `ClusterNotFound`.      |
+
+</ContentFrame>
+<ContentFrame>
+
+### Full or Observe
+
+`managementPolicy` says what the operator may change:
+
+* **`Full`**  
+  The operator creates the cluster when there is none, and applies the manifest's changes to it.
+
+* **`Observe`**  
+  The operator changes nothing in RavenDB Cloud.  
+  It reads the cluster, publishes its connection Secret, and reports how the manifest differs from it.
+
+When the manifest does not set the policy, it is `Full` for a cluster that the object created,
+and `Observe` for a cluster that it took over. Taking a cluster over therefore never changes it.
+
+A written `managementPolicy: Full` needs `creationMode` to be `CreateOnly` or `TakeOverOnly`,
+and so does `deletionPolicy: Terminate`.  
+Under the default `creationMode` the manifest does not say whether the cluster is its own
+or one that only shares the name, so Kubernetes refuses the manifest.
+
+</ContentFrame>
+<ContentFrame>
+
+### Manifests kept in git
+
+That an object created its cluster is recorded only in the object's status.  
+A manifest applied again after a restore, or to a new Kubernetes cluster, finds its cluster already running,
+and only observes it.
+
+Once the cluster exists, say in the manifest that the cluster is its own:
+
+```yaml
+spec:
+  creationMode: TakeOverOnly
+  managementPolicy: Full
+```
+
+</ContentFrame>
+<ContentFrame>
+
+### What can change
+
+| Field                                       | On a cluster that already exists                                                                             |
+|---------------------------------------------|--------------------------------------------------------------------------------------------------------------|
+| `instanceType`, `nodes`, `storage`          | Applied under `Full`. Nodes are added or removed one at a time, and a disk never shrinks.                    |
+| `releaseChannel`, `networking.allowedIPs`   | Set only when the cluster is created. A later edit is reported, not applied: change them in the portal.      |
+| `tier`, `provider`, `region`, `displayName` | Fixed for the cluster's life.                                                                                |
+
+* A field that the manifest leaves out is not compared: the cluster keeps what it has.
+* To move to another tier, provider, or region, create a cluster under a new name and
+  [migrate the data](./cloud-migration.mdx).
+
+</ContentFrame>
+
+</Panel>
+
+<Panel heading="Taking over existing clusters">
+
+A cluster that already runs in RavenDB Cloud is brought under the operator with the same kind of object.
+
+<ContentFrame>
+
+### Export the manifests
+
+The operator's `kubectl` plugin writes the manifests from the clusters:
+
+```bash
+kubectl ravendb-cloud export --account ravendb-cloud -n apps --all > clusters.yaml
+kubectl apply -f clusters.yaml
+```
+<br />
+
+Each manifest describes its cluster exactly as it runs, with `creationMode: TakeOverOnly` and
+`managementPolicy: Full`, so applying it changes nothing.  
+From then on, editing the manifest is how the cluster changes.
+
+The plugin is a binary on the [releases page](https://github.com/ravendb/ravendb-cloud-operator/releases).
+Put it on the `PATH` as `kubectl-ravendb_cloud`.  
+It reads the API key from the account's Secret with your own Kubernetes permissions,
+so the key does not have to be on your machine.
+
+</ContentFrame>
+<ContentFrame>
+
+### Write a manifest by hand
+
+The smallest manifest is the cluster's name and its tier:
+
+```yaml
+apiVersion: cloud.ravendb.net/v1
+kind: CloudCluster
+metadata:
+  name: legacy-prod
+  namespace: apps
+spec:
+  accountRef:
+    name: ravendb-cloud
+  tier: Production
+  creationMode: TakeOverOnly
+```
+<br />
+
+The object takes the cluster over under `Observe`: a field that differs from the cluster is reported, and nothing changes.  
+Writing `managementPolicy: Full` is the step that hands over control.
+
+</ContentFrame>
+<ContentFrame>
+
+### Use a cluster that is managed elsewhere
+
+A cluster can stay managed in the portal, or with another tool, and still be used from Kubernetes.  
+With `managementPolicy: Observe` the operator never changes the cluster,
+and still keeps its connection Secret current and reports its status.
+
+</ContentFrame>
+
+</Panel>
+
+<Panel heading="Status and changes">
+
+A `CloudCluster` answers two questions, one column each:
+
+```
+$ kubectl -n apps get cloudcluster
+NAME          STATUS    CHANGES      TIER          REGION         NODES   AGE
+orders-dev    Running   Applied      Development   eu-central-1   1       6m
+legacy-prod   Running   Applied      Production    eu-central-1   3       5m
+legacy-dr     Running   NotApplied   Production    eu-west-1      3       1m
+```
+<br />
+
+Every value comes with a message that says what happened and what to change, shown by `kubectl describe cloudcluster`.
+
+<ContentFrame>
+
+### STATUS: can the cluster be used?
+
+| STATUS                                 | Meaning                                                                                                              |
+|----------------------------------------|----------------------------------------------------------------------------------------------------------------------|
+| `Running`                              | The cluster is active, and its connection Secret is published.                                                       |
+| `Creating`, `Updating`                 | RavenDB Cloud is creating the cluster, or applying a change.                                                         |
+| `WaitingForCertificate`                | The cluster is active, and RavenDB Cloud has not issued its client certificate yet.                                  |
+| `WaitingForAccount`                    | The `CloudAccount` is not usable, or its key belongs to another RavenDB Cloud account.                               |
+| `InvalidSpec`                          | The manifest asks for something that RavenDB Cloud does not offer. Nothing was sent.                                 |
+| `Refused`                              | RavenDB Cloud refused to create the cluster. Nothing was created.                                                    |
+| `QuotaReached`                         | The account has as many products as the [Cloud API creates](./cloud-api.mdx#api-limitations).                        |
+| `NameTaken`                            | A cluster has the name, and the object may not take it over.                                                         |
+| `ClusterNotFound`                      | No cluster has the name, and the object may not create one.                                                          |
+| `DeletedInCloud`                       | The cluster was terminated outside the operator.                                                                     |
+| `AwaitingPayment`, `CreationFailed`    | RavenDB Cloud waits for a payment, or could not set the cluster up. See the portal.                                  |
+| `SecretNotWritten`                     | The cluster is active, and Kubernetes refused the connection Secret.                                                 |
+| `Deleting`                             | The object is being deleted. The message says what it waits for.                                                     |
+| `KeyRejected`                          | RavenDB Cloud rejected the API key: put a new key in the account's Secret.                                           |
+| `CloudUnreachable`                     | RavenDB Cloud did not answer. The operator tries again.                                                              |
+| `UnexpectedResponse`                   | RavenDB Cloud answered in a way this version of the operator cannot read: upgrade the operator.                      |
+
+</ContentFrame>
+<ContentFrame>
+
+### CHANGES: did the manifest reach RavenDB Cloud?
+
+| CHANGES      | Meaning                                                                                                                |
+|--------------|------------------------------------------------------------------------------------------------------------------------|
+| `Applied`    | Everything that the manifest sets matches the cluster.                                                                 |
+| `Applying`   | A change was sent, and RavenDB Cloud is applying it.                                                                   |
+| `Waiting`    | RavenDB Cloud takes the change later. The operator sends it when it is allowed.                                        |
+| `Refused`    | RavenDB Cloud refused the change. The operator does not ask again until the manifest changes.                          |
+| `NotApplied` | The manifest differs from the cluster in something that the operator may not change, or that the Cloud API cannot.     |
+
+After a storage change, RavenDB Cloud refuses the next one for six hours on AWS, and for twelve on Azure premium disks.  
+The object shows `Waiting` for that time.
+
+</ContentFrame>
+
+<Admonition type="note" title="">
+#### A disk that RavenDB Cloud grew:
+RavenDB Cloud grows a cluster's disk when it fills up, and a disk never shrinks.  
+A manifest that sets a smaller `storage.sizeGB` then shows `NotApplied`: set it to the size that the message shows.
+</Admonition>
+
+</Panel>
+
+<Panel heading="Connecting an application">
+
+For every `CloudCluster` the operator writes a Secret in the same namespace, named `<object name>-connection`
+unless `connectionSecret.name` sets another name:
+
+| Key                                                | Contents                                                        |
+|----------------------------------------------------|-----------------------------------------------------------------|
+| `url`, `urls`                                      | The first node's URL, and all of them, comma separated.         |
+| `nodeTags`                                         | The node tags, such as `A,B,C`, in the order of `urls`.         |
+| `studioURL`                                        | The URL of the cluster's Studio.                                |
+| `productID`                                        | The RavenDB Cloud product ID.                                   |
+| `tls.crt`, `tls.key`                               | The client certificate and its key, PEM.                        |
+| `client.pem`                                       | The certificate and the key in one PEM file.                    |
+| `client.pfx`                                       | The certificate as PKCS#12, without a password.                 |
+| `client.with-password.pfx`, `certificate.password` | The certificate as PKCS#12 with a password, and that password.  |
+
+<ContentFrame>
+
+### Mount the Secret
+
+Mount the whole Secret as a volume.  
+Mounted files follow the Secret, so a new node or a renewed certificate reaches the pod without redeploying it,
+while a value copied into an environment variable is read only when the container starts.
+
+```yaml
+spec:
+  securityContext:
+    fsGroup: 1000          # lets a non-root container read the files
+  containers:
+    - name: api
+      volumeMounts:
+        - name: ravendb
+          mountPath: /etc/ravendb
+          readOnly: true
+  volumes:
+    - name: ravendb
+      secret:
+        secretName: orders-prod-connection
+        defaultMode: 0440
+```
+
+</ContentFrame>
+<ContentFrame>
+
+### Open a document store
+
+<Tabs groupId='languageSyntax'>
+<TabItem value="csharp" label="C#">
+
+```csharp
+var store = new DocumentStore
+{
+    Urls = File.ReadAllText("/etc/ravendb/urls").Split(','),
+    Database = "orders",
+    Certificate = new X509Certificate2("/etc/ravendb/client.pfx"),
+}.Initialize();
+```
+
+</TabItem>
+<TabItem value="nodejs" label="Node.js">
+
+```js
+import { readFileSync } from "node:fs";
+import { DocumentStore } from "ravendb";
+
+const store = new DocumentStore(
+  readFileSync("/etc/ravendb/urls", "utf8").split(","),
+  "orders",
+  { type: "pem", certificate: readFileSync("/etc/ravendb/client.pem", "utf8") },
+);
+store.initialize();
+```
+
+</TabItem>
+</Tabs>
+
+</ContentFrame>
+<ContentFrame>
+
+### Databases
+
+The operator does not create databases or manage backups: the Cloud API has no methods for them.  
+A new cluster has no databases. Create the first one with the
+[client API](../7.2/client-api/operations/server-wide/create-database), or in the Studio at `studioURL`.
+
+</ContentFrame>
+<ContentFrame>
+
+### The cluster's certificate
+
+The certificate in the Secret is the cluster's own client certificate, which RavenDB Cloud issues with
+[Operator](../7.2/server/security/authorization/security-clearance-and-permissions#operator) clearance:
+it can create and delete databases, and administer everything in them.
+
+* Every pod that can read the Secret has that access.  
+  For an application that should reach one database only, create a certificate with that access in the Studio,
+  and distribute it yourself.
+* `connectionSecret.includeCertificate: false` keeps the certificate out of the Secret.
+* RavenDB Cloud replaces the certificate before it expires, and the operator puts the new one in the Secret
+  three weeks before the old one runs out.  
+  Most applications read the certificate only when they open the store, so restart them to pick it up.
+* Regenerating the certificate in the portal leaves the old certificate valid.  
+  To cut the old one off, delete it in the Studio, then delete the connection Secret:
+  the operator writes the Secret again with the new certificate.
+
+</ContentFrame>
+
+</Panel>
+
+<Panel heading="Allowed IPs">
+
+RavenDB Cloud accepts connections only from a cluster's allowed IP ranges,
+and the Cloud API sets these ranges only when it creates the cluster.  
+A cluster that the operator creates gets the ranges of `networking.allowedIPs` in its manifest,
+or of `defaults.allowedIPs` in its account.
+
+* To change the ranges of a running cluster, use the RavenDB Cloud
+  [portal](./cloud-security.mdx#managing-allowed-ips).
+* The operator itself calls only the Cloud API, so it does not have to be in the ranges. The applications do.
+* Keep the ranges narrow: an address within the allowed ranges is stopped only by the certificates.  
+  `0.0.0.0/0` opens a cluster to the whole internet, and the operator records a warning when it creates such a cluster.
+
+</Panel>
+
+<Panel heading="Restarting a node">
+
+A `CloudClusterRestart` restarts one node, once:
+
+```yaml
+apiVersion: cloud.ravendb.net/v1
+kind: CloudClusterRestart
+metadata:
+  generateName: orders-prod-a-
+  namespace: apps
+spec:
+  clusterRef:
+    name: orders-prod
+  nodeTag: A
+```
+<br />
+
+* Create it with `kubectl create -f`, which gives every restart a name of its own.  
+  To restart again, create another object.
+* The node is down while it restarts. On a Development cluster, which has one node, that is an outage.
+* Keep restarts out of the repository that a GitOps tool syncs: a restart that is applied again restarts the node again.
+
+</Panel>
+
+<Panel heading="Deleting a cluster">
+
+`kubectl delete cloudcluster` deletes a Kubernetes object.  
+It terminates the cluster only when the manifest sets `deletionPolicy: Terminate`:
+
+```bash
+kubectl -n apps patch cloudcluster orders-dev --type=merge \
+  -p '{"spec":{"creationMode":"TakeOverOnly","deletionPolicy":"Terminate"}}'
+kubectl -n apps delete cloudcluster orders-dev
+```
+<br />
+
+* With the default `deletionPolicy: Retain`, the cluster keeps running and is still billed.  
+  Applying the manifest again finds the same cluster.
+* Terminating a cluster deletes its data, whether the object created the cluster or took it over,
+  and cannot be undone.
+* A terminated cluster is also hidden in the portal, which frees its name:
+  applying a manifest with that name later creates a new, empty cluster.
+* Before uninstalling the operator, delete the `CloudCluster` and `CloudAccount` objects while it still runs.  
+  An object that is deleted afterwards waits for an operator that is no longer there.
+
+<Admonition type="warning" title="">
+Deleting a namespace deletes its `CloudCluster` objects, and every one of them with `deletionPolicy: Terminate`
+terminates its cluster.  
+So does a GitOps tool that prunes the namespace.
+</Admonition>
+
+</Panel>
+
+<Admonition type="note" title="">
+The full reference, including events, metrics, health checks for Flux and Argo CD, and labs that run the operator
+against a simulator of RavenDB Cloud, is available in the operator's
+[documentation](https://github.com/ravendb/ravendb-cloud-operator/tree/main/docs/how-to-use).
+</Admonition>

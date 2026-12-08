@@ -63,6 +63,11 @@ export default {
                 },
                 {
                     type: "doc",
+                    id: "cloud-kubernetes-operator",
+                    label: "Kubernetes Operator",
+                },
+                {
+                    type: "doc",
                     id: "cloud-settings",
                     label: "Settings",
                 },
