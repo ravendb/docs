@@ -25,6 +25,10 @@ related_resources:
     documentation_type: docs
     subtitle: "Documents Compression"
     article_key: "server/storage/documents-compression"
+  - type: documentation
+    documentation_type: docs
+    subtitle: "Query Timings"
+    article_key: "client-api/session/querying/debugging/query-timings"
   - type: guide
     subtitle: "Diacritic-Sensitive Search in RavenDB"
     article_key: "diacritic-sensitive-search-in-ravendb"
@@ -47,19 +51,29 @@ For teams building edge, field, kiosk, or offline experiences, the point is simp
     description="Keeps millions of Q&As searchable locally on Raspberry Pi-class hardware."
     icon="full-text-search"
 >
-    Hugin defines a JavaScript static index for questions and marks the combined title/tag field with RavenDB's full-text search mode. The index uses Corax, so the appliance can provide keyword search locally without a separate search service or a network connection.
+    Hugin defines a JavaScript static index for questions and marks the combined title/tag field with RavenDB's full-text search mode. Tags can arrive as pipe-separated strings, so the map splits them into individual terms before indexing. The index uses Corax, so the appliance can provide keyword search locally without a separate search service or a network connection.
 
     ```javascript
-    this.map('Questions', q => ({
-      Community: q.Community,
-      Tags: q.Tags,
-      CreationDate: q.CreationDate,
-      ViewCount: q.ViewCount,
-      Query: [q.Title, q.Tags]
-    }));
+    this.map("Questions", q => {
+      const tokens = [];
+      for (const entry of (q.Tags || [])) {
+        for (const part of String(entry).split("|")) {
+          const tag = (part || "").trim();
+          if (tag) tokens.push(tag);
+        }
+      }
+      return {
+        Query: [q.Title].concat(tokens),
+        Community: q.Community,
+        Tags: tokens,
+        CreationDate: q.CreationDate,
+        ViewCount: q.ViewCount,
+        Score: q.Score
+      };
+    });
 
-    this.index('Query', 'Search');
-    this.searchEngineType = 'Corax';
+    this.index("Query", "Search");
+    this.searchEngineType = "Corax";
     ```
 </FeatureAccordion>
 
@@ -68,19 +82,33 @@ For teams building edge, field, kiosk, or offline experiences, the point is simp
     description="Maintains tag statistics for the corpus inside RavenDB instead of building a separate cache."
     icon="map-reduce"
 >
-    Hugin uses a map-reduce index to count tags across the imported question corpus and split those counts by community. That turns the tag browser into a maintained RavenDB projection instead of a hand-built cache.
+    Hugin uses a map-reduce index to count tags across the imported question corpus and split those counts by community. The map emits one entry per tag, and the reduce groups by tag, sums the counts, and merges the per-community counts.
 
     ```javascript
-    this.map("Questions", q => q.Tags.map(t => {
-      const communities = {};
-      communities[q.Community] = 1;
-      return { Tag: t, Count: 1, Communities: communities };
-    }));
+    this.map("Questions", q => {
+      const tokens = [];
+      for (const entry of (q.Tags || [])) {
+        for (const part of String(entry).split("|")) {
+          const tag = (part || "").trim();
+          if (tag) tokens.push(tag);
+        }
+      }
+      return tokens.map(tag => ({
+        Tag: tag,
+        Count: 1,
+        Communities: { [q.Community]: 1 }
+      }));
+    });
+    ```
 
-    this.reduce(g => g.groupBy(x => x.Tag).aggregate(g => ({
-      Tag: g.key,
-      Count: g.values.reduce((count, val) => val.Count + count, 0)
-    })));
+    Every search result page queries the index for its related tags. That turns the related tags panel into a maintained RavenDB projection instead of a hand-built cache.
+
+    ```javascript
+    const relatedTags = await session.query({ indexName: "QuestionsTags" })
+      .whereIn("Tag", tags)
+      .orderByDescending("Count", "Long")
+      .take(10)
+      .all();
     ```
 </FeatureAccordion>
 
@@ -106,7 +134,7 @@ For teams building edge, field, kiosk, or offline experiences, the point is simp
       .include("Answers[].Comments[].User")
       .load(req.query.id);
 
-    const users = await session.load(userIds);
+    const users = await session.load([...new Set(userIds)]);
     ```
 </FeatureAccordion>
 
@@ -115,16 +143,14 @@ For teams building edge, field, kiosk, or offline experiences, the point is simp
     description="Runs RavenDB, the application, and the data set on the same 512MB edge appliance."
     icon="database"
 >
-    The appliance runs RavenDB locally, stores the Stack Exchange data on the device, and serves the React application through the same offline environment. Hugin warms common RavenDB queries after startup because cold microSD I/O is expensive, then keeps the user experience fast enough to make the hardware constraints visible in the best possible way.
+    The appliance runs RavenDB locally, stores the Stack Exchange data on the device, and serves the React application through the same offline environment. Cold microSD I/O is expensive, so Hugin runs one search at a time and drops a waiting search when a newer one arrives. Every search also asks RavenDB for its statistics and timings, and the application shows that breakdown next to the results, which makes the hardware constraints visible in the best possible way.
 
     ```javascript
-    for (const community of communities) {
-      await session.query({ indexName: QuestionsSearch.name })
-        .whereEquals("Community", community.id)
-        .orderByDescending("CreationDate")
-        .take(15)
-        .all();
-    }
+    const results = await query
+      .statistics((value) => { stats = value; })
+      .timings((value) => { rawTimings = value; })
+      .include("Owner")
+      .all();
     ```
 </FeatureAccordion>
 
