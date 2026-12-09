@@ -37,7 +37,7 @@ import ContentFrame from "@site/src/components/ContentFrame";
 * The **RavenDB Cloud Operator** manages [RavenDB Cloud](https://cloud.ravendb.net) clusters as Kubernetes objects.  
   A `CloudCluster` object describes one cluster, which the portal calls a *product*:
    * The operator creates the cluster, or takes over a cluster that already exists.
-   * It keeps the cluster's instance type, node count, and storage to the manifest.
+   * It applies the manifest's instance type, node count, and storage to the cluster.
    * It publishes the cluster's node URLs and client certificate in a Secret that the applications mount.
 
 * Nothing is changed or terminated by default.  
@@ -47,6 +47,10 @@ import ContentFrame from "@site/src/components/ContentFrame";
 * The clusters run in RavenDB Cloud, not in your Kubernetes cluster.  
   To run RavenDB on your own Kubernetes nodes, see the
   [Kubernetes RavenDB Operator](../7.2/start/containers/kubernetes-operator).
+
+* The full reference, including events, metrics, health checks for Flux and Argo CD, and labs that run the operator
+  against a simulator of RavenDB Cloud, is available in the operator's
+  [documentation](https://github.com/ravendb/ravendb-cloud-operator/tree/main/docs/how-to-use).
 
 * In this article:
    * [Prerequisites](#prerequisites)
@@ -264,7 +268,7 @@ The same manifests applied to a new Kubernetes cluster therefore find the same R
   A staging manifest that says `orders-prod` finds the production cluster.
 * The name cannot change once the object has its cluster.  
   An object with another name is another cluster, and the old cluster keeps running until it is terminated.
-* A cluster of another tier than the manifest's, a cluster that another `CloudCluster` holds,
+* A cluster whose tier, provider, or region differs from the manifest's, a cluster that another `CloudCluster` holds,
   and two clusters with the same name are reported as `NameTaken`, and the object takes over nothing.
 
 </ContentFrame>
@@ -292,7 +296,8 @@ The same manifests applied to a new Kubernetes cluster therefore find the same R
 
 * **`Observe`**  
   The operator changes nothing in RavenDB Cloud.  
-  It reads the cluster, publishes its connection Secret, and reports how the manifest differs from it.
+  It reads the cluster, publishes its connection Secret, and reports how the manifest differs from it.  
+  Deleting the object is not covered by the policy: `deletionPolicy: Terminate` terminates the cluster under `Observe` too.
 
 When the manifest does not set the policy, it is `Full` for a cluster that the object created,
 and `Observe` for a cluster that it took over. Taking a cluster over therefore never changes it.
@@ -307,11 +312,17 @@ or one that only shares the name, so Kubernetes refuses the manifest.
 
 ### Manifests kept in git
 
-That an object created its cluster is recorded only in the object's status.  
-A manifest applied again after a restore, or to a new Kubernetes cluster, finds its cluster already running,
-and only observes it.
+A manifest does not record that its object created the cluster.  
+Only the object's status does, and a manifest kept in git has no status.
 
-Once the cluster exists, say in the manifest that the cluster is its own:
+When the manifest is applied again, after a restore or on a new Kubernetes cluster,
+Kubernetes creates a new object, which finds the cluster already running:
+
+* With `managementPolicy` unset, the new object treats the cluster as one that it took over, and only observes it:
+  changes to the manifest are no longer applied.
+* With `creationMode: CreateOnly`, the new object reports `NameTaken` instead.
+
+So once the cluster exists, say in the manifest that the cluster is its own:
 
 ```yaml
 spec:
@@ -396,6 +407,9 @@ A cluster can stay managed in the portal, or with another tool, and still be use
 With `managementPolicy: Observe` the operator never changes the cluster,
 and still keeps its connection Secret current and reports its status.
 
+Keep the default `deletionPolicy: Retain` on such an object,
+so that deleting it never terminates a cluster that is managed elsewhere.
+
 </ContentFrame>
 
 </Panel>
@@ -427,7 +441,7 @@ Every value comes with a message that says what happened and what to change, sho
 | `WaitingForAccount`                    | The `CloudAccount` is not usable, or its key belongs to another RavenDB Cloud account.                               |
 | `InvalidSpec`                          | The manifest asks for something that RavenDB Cloud does not offer. Nothing was sent.                                 |
 | `Refused`                              | RavenDB Cloud refused to create the cluster. Nothing was created.                                                    |
-| `QuotaReached`                         | The account has as many products as the [Cloud API creates](./cloud-api.mdx#api-limitations).                        |
+| `QuotaReached`                         | The account is at its [product quota](./cloud-api.mdx#api-limitations), so the Cloud API creates no more products.   |
 | `NameTaken`                            | A cluster has the name, and the object may not take it over.                                                         |
 | `ClusterNotFound`                      | No cluster has the name, and the object may not create one.                                                          |
 | `DeletedInCloud`                       | The cluster was terminated outside the operator.                                                                     |
@@ -547,7 +561,7 @@ store.initialize();
 
 The operator does not create databases or manage backups: the Cloud API has no methods for them.  
 A new cluster has no databases. Create the first one with the
-[client API](../7.2/client-api/operations/server-wide/create-database), or in the Studio at `studioURL`.
+[client API](../7.2/client-api/operations/server-wide/create-database), or in Studio at `studioURL`.
 
 </ContentFrame>
 <ContentFrame>
@@ -559,14 +573,14 @@ The certificate in the Secret is the cluster's own client certificate, which Rav
 it can create and delete databases, and administer everything in them.
 
 * Every pod that can read the Secret has that access.  
-  For an application that should reach one database only, create a certificate with that access in the Studio,
+  For an application that should reach one database only, create a certificate with that access in Studio,
   and distribute it yourself.
 * `connectionSecret.includeCertificate: false` keeps the certificate out of the Secret.
 * RavenDB Cloud replaces the certificate before it expires, and the operator puts the new one in the Secret
   three weeks before the old one runs out.  
   Most applications read the certificate only when they open the store, so restart them to pick it up.
 * Regenerating the certificate in the portal leaves the old certificate valid.  
-  To cut the old one off, delete it in the Studio, then delete the connection Secret:
+  To cut the old one off, delete it in Studio, then delete the connection Secret:
   the operator writes the Secret again with the new certificate.
 
 </ContentFrame>
@@ -607,6 +621,8 @@ spec:
 
 * Create it with `kubectl create -f`, which gives every restart a name of its own.  
   To restart again, create another object.
+* The restart waits, and says why, while its cluster is not `Running` yet or is under `Observe`,
+  which is the default for a cluster that was taken over.
 * The node is down while it restarts. On a Development cluster, which has one node, that is an outage.
 * Keep restarts out of the repository that a GitOps tool syncs: a restart that is applied again restarts the node again.
 
@@ -640,9 +656,3 @@ So does a GitOps tool that prunes the namespace.
 </Admonition>
 
 </Panel>
-
-<Admonition type="note" title="">
-The full reference, including events, metrics, health checks for Flux and Argo CD, and labs that run the operator
-against a simulator of RavenDB Cloud, is available in the operator's
-[documentation](https://github.com/ravendb/ravendb-cloud-operator/tree/main/docs/how-to-use).
-</Admonition>
