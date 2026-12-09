@@ -55,7 +55,7 @@ The RavenDB Kubernetes Operator is designed to take the day-to-day operational n
 
 <Admonition type="note" title="Operator 2.x guide">
 
-This guide follows the RavenDB Kubernetes Operator 2.x deployment model.
+This guide follows the RavenDB Kubernetes Operator 2.x deployment model and is current as of operator 2.2.
 
 </Admonition>
 
@@ -350,7 +350,7 @@ You can install cert-manager either via the official Helm chart or by applying t
 To install using the upstream manifests:
 
 ```bash showLineNumbers
-$ kubectl apply -f https://github.com/cert-manager/cert-manager/releases/download/v1.16.0/cert-manager.yaml
+$ kubectl apply -f https://github.com/cert-manager/cert-manager/releases/download/v1.21.3/cert-manager.yaml
 $ kubectl -n cert-manager rollout status deployment/cert-manager
 $ kubectl -n cert-manager rollout status deployment/cert-manager-cainjector
 $ kubectl -n cert-manager rollout status deployment/cert-manager-webhook
@@ -411,6 +411,17 @@ NAMESPACE                 NAME                                                  
 ravendb-operator-system   ravendb-operator-controller-manager-5cc75fcdb7-2nq2k   1/1     Running     0          103s
 
 ```
+
+Both charts are also published as OCI artifacts. Registries, GitOps tools, and air-gapped mirrors consume this form, and it needs no `helm repo add`:
+
+```bash showLineNumbers
+$ helm install ravendb-operator \
+  oci://ghcr.io/ravendb/charts/ravendb-operator \
+  --version <version> \
+  -n ravendb-operator-system \
+  --create-namespace
+```
+
 </TabItem>
 <TabItem value="deploy" label="Make deploy">
 
@@ -461,7 +472,7 @@ More about OLM and OperatorHub:
 
 ```bash showLineNumbers
 # install olm
-$ curl -sL https://github.com/operator-framework/operator-lifecycle-manager/releases/download/v0.38.0/install.sh | bash -s v0.38.0
+$ curl -sL https://github.com/operator-framework/operator-lifecycle-manager/releases/download/v0.46.0/install.sh | bash -s v0.46.0
 
 # install from your curated catalog source, then verify the deployed CSV/image
 $ kubectl get csv -A | grep ravendb-operator
@@ -479,6 +490,11 @@ Whatever installation path you choose, the end result is identical:
 
 Nothing cluster-specific happens yet \-  no Secrets, no RavenDB nodes.
 This is just the operator itself, waiting for a `RavenDBCluster` definition.
+
+Two properties of the operator Pod are worth knowing before you move on:
+
+* It runs under the `restricted` Pod Security Standard: non-root, no privilege escalation, all capabilities dropped, and the `RuntimeDefault` seccomp profile. The RavenDB Pods and the bootstrap Job it creates later meet the same standard, so you can enforce `restricted` on both namespaces.
+* It serves its controller metrics over HTTPS, with authentication and authorization, behind a Service. If the Prometheus Operator is installed, `--set metrics.serviceMonitor.enabled=true` adds a ServiceMonitor, and `--set metrics.enabled=false` turns the endpoint off.
 
 <Image img={require("./assets/fromzero3.webp")} alt="Architecture diagram showing the RavenDB Operator installed with namespace, controller, webhooks, and CRD registered" />
 With the operator installed and the baseline environment ready, you can now continue to **Part 2**, where we introduce the `RavenDBCluster` CRD \- the contract that defines what the Operator builds, validates, and enforces, and the foundation we’ll extend step by step throughout the rest of the series.
@@ -587,6 +603,38 @@ Changes here are intentional, explicit, and version-controlled as part of the cl
 
 The full list of available configuration options and naming rules is documented here:
  [https://docs.ravendb.net/server/configuration/configuration-options/](https://docs.ravendb.net/server/configuration/configuration-options/)
+
+### Resources and Scheduling
+
+Two more parts of the contract describe the Pods themselves rather than RavenDB: how much CPU and memory each node gets, and which Kubernetes nodes it may run on. Both are optional, and we leave them out of the values file we build in this series.
+
+```yaml showLineNumbers
+spec:
+  resources:
+    requests:
+      cpu: "2"
+      memory: 4Gi
+    limits:
+      memory: 4Gi
+  scheduling:
+    nodeSelector:
+      node-pool: databases
+    tolerations:
+      - key: dedicated
+        operator: Equal
+        value: ravendb
+        effect: NoSchedule
+    topologySpreadConstraints:
+      - maxSkew: 1
+        topologyKey: topology.kubernetes.io/zone
+        whenUnsatisfiable: DoNotSchedule
+```
+
+`spec.resources` is applied to every RavenDB Pod. Namespaces with a ResourceQuota reject Pods that declare no requests, so on shared platforms this field is effectively required.
+
+`spec.scheduling` covers dedicated node pools (`nodeSelector`, `tolerations`) and placement rules (`topologySpreadConstraints`). You rarely need the last one: without it, the Operator already spreads the RavenDB nodes across hosts and zones as evenly as the scheduler can, so losing one worker or one zone takes down as few nodes as possible. Declare your own constraints when "as evenly as possible" is not strict enough, for example `whenUnsatisfiable: DoNotSchedule` to refuse two RavenDB nodes on the same host. A constraint without a `labelSelector` selects the RavenDB Pods of this cluster.
+
+The Operator also creates a PodDisruptionBudget named `ravendb-nodes` for every cluster. It lets voluntary disruptions, such as node drains during a platform upgrade, take down one RavenDB node at a time.
 
 At this point, we’ve deliberately resisted the temptation to define a full cluster.
 We haven’t talked about nodes, storage, certificates, or networking yet \- and that’s intentional. What we *have* done is establish the first, non-negotiable pieces of the contract between you and the Operator:
@@ -1579,6 +1627,8 @@ At a minimum, a self-signed setup requires:
 * A **Certificate Authority (CA)** is used to sign both server and client certificates
 * A **client certificate** for administrative access
 
+The server certificate needs the Server Authentication usage only. The Operator’s bootstrap authenticates with the admin client certificate, so the server certificate is never presented as a client certificate, and a plain server certificate from your CA is enough.
+
 Unlike Let’s Encrypt, nothing here is automated. You own the full lifecycle: issuance, distribution, renewal, and rotation.
 
 With self-signed certificates, we still need to express our intent in the `RavenDBCluster` spec. Just like with Let’s Encrypt, we declare what certificates the cluster expects, not how they are created:
@@ -1674,6 +1724,12 @@ $ helm upgrade my-cluster ravendb-operator/ravendb-cluster \
 ```
 
 Use the matching slot for the material you are rotating, for example `secrets.clientCert.file`, `secrets.clusterCert.file`, or `secrets.caCert.file`.
+
+<Admonition type="note" title="Replacing the admin client certificate">
+
+RavenDB nodes trust the admin client certificate by its thumbprint from their first start. Before you put a different certificate into the `secrets.clientCert` slot, register the new certificate in RavenDB, then update the Secret.
+
+</Admonition>
 
 <Tabs>
 <TabItem value="lets-encrypt" label="Let’s Encrypt Mode">
@@ -1803,6 +1859,21 @@ What each field means:
 * **`storageClassName -`** References an existing Kubernetes StorageClass
 
 Once this is applied, the Operator creates **one PVC per node**, binds it to the chosen StorageClass, and mounts it into the RavenDB container. From that point on, the node’s data is no longer tied to the lifecycle of the Pod \- only to the volume itself.
+
+### Keeping or Deleting Volumes with the Cluster
+
+What happens to those volumes when the `RavenDBCluster` itself is deleted is your decision, expressed with `deletionPolicy`:
+
+```yaml showLineNumbers
+storage:
+  deletionPolicy: Retain
+  data:
+    size: 10Gi
+    storageClassName: gp3
+```
+
+* **`Retain`** (the default) keeps the PVCs. Installing the cluster again in the same namespace picks up the same data, and the bootstrap recognizes the existing RavenDB cluster instead of forming a new one.
+* **`Delete`** removes the PVCs together with the cluster. Use it for disposable environments.
 
 ### Persisting Logs
 
@@ -2193,7 +2264,7 @@ There’s no setup wizard to click through and no manual cluster formation step.
 You can watch the full layout by listing all resources under the ravendb namespace:
 
 ```bash showLineNumbers
-$ kubectl get pods,deploy,sts,svc,ingress,job,cm,secret,pvc,certificate,certificaterequest -n ravendb
+$ kubectl get pods,deploy,sts,svc,ingress,job,cm,secret,pvc,pdb,certificate,certificaterequest -n ravendb
 
 NAME                             READY   STATUS      RESTARTS   AGE
 pod/ravendb-a-0                  1/1     Running     0          4m40s
@@ -2234,26 +2305,63 @@ persistentvolumeclaim/ravendb-data-ravendb-a-0   Bound    pvc-34c3d1c8-1a2f-4b6a
 persistentvolumeclaim/ravendb-data-ravendb-b-0   Bound    pvc-bb80b1f0-448d-4acc-b1c9-2cd4df0af593   10Gi       RWO            local-path     <unset>                 4m40s
 persistentvolumeclaim/ravendb-data-ravendb-c-0   Bound    pvc-46a6ff68-ea92-43e5-a33b-5068d8cf099e   10Gi       RWO            local-path     <unset>                 4m40s
 
+NAME                                       MIN AVAILABLE   MAX UNAVAILABLE   ALLOWED DISRUPTIONS   AGE
+poddisruptionbudget.policy/ravendb-nodes   N/A             1                 1                     4m40s
+
 ```
+
+The pods show `1/1` only once RavenDB itself answers over HTTPS: the operator gives every RavenDB pod a readiness probe, so `Ready` describes the server and not just the container. The `ravendb-nodes` PodDisruptionBudget at the end of the list is what keeps a node drain from taking down more than one RavenDB node at a time.
 
 ### Watching the cluster form: the init job
 
 The real creation of the **RavenDB cluster** happens inside the **bootstrap job** created by the operator. This job is responsible for forming the initial RavenDB cluster, and it does so by actively validating that every node is reachable using the public URLs you defined in the RavenDBCluster spec. Concretely, it:
 
-* Waits until all RavenDB pods are running
-* Resolves each `publicServerUrl` and `publicServerUrlTcp`
-* Verifies HTTPS connectivity using the issued certificates
-* Register the admin client certificate you provided for you
-* Adds each node to the cluster in a controlled sequence
+* Waits until every node answers over HTTPS on its `publicServerUrl`
+* Authenticates with the admin client certificate you provided, which the nodes trust from their first start
+* Turns the first node into the cluster leader
+* Adds each remaining node to the cluster in a controlled sequence
+
+The job talks to RavenDB over REST only. It downloads nothing at runtime, so it works in clusters without internet access.
 
 You can watch this process in real time:
 
 ```bash showLineNumbers
 $ kubectl logs job/ravendb-cluster-init -n ravendb
->> Starting RavenDB cluster bootstrapper... [11:55:08] === Starting Discoverability Checks === [11:55:08] Checking if kubectl is already installed... [11:55:08] Downloading and installing kubectl... [11:55:42] kubectl installed successfully. [11:55:42] Waiting for all RavenDB pods to be in 'Running' state... [11:55:42] Pod readiness check: attempt 1/30 [11:55:42] All RavenDB pods are running. [11:55:42] Checking HTTPS (Studio) reachability of RavenDB nodes... [11:55:42] [a] curl -k https://a.ravendb-operator-e2e.ravendb.run:443 [11:55:42] [a] Studio redirect detected - looks good [11:55:42] [b] curl -k https://b.ravendb-operator-e2e.ravendb.run:443 [11:55:42] [b] Studio redirect detected - looks good [11:55:42] [c] curl -k https://c.ravendb-operator-e2e.ravendb.run:443 [11:55:42] [c] Studio redirect detected - looks good [11:55:42] === Discoverability Checks Completed === [11:55:42] === Starting Cluster Initialization === [11:55:53] Registering Admin client certificate... [11:55:53] Registering client cert via rvn on first node... [11:55:53] Client cert registered on the first node. [11:55:54] [B] added as Member [11:55:58] [C] added as Member [11:56:01] Cluster topology: {   "Leader": "A",   "CurrentState": "Leader",   "CurrentTerm": 1,   "TopologyId": "76d152b9-f968-499d-af74-2307ca8c37ac",   "Members": "A B C" } [11:56:01] === Cluster Initialization Complete ===
+>> Starting RavenDB cluster bootstrapper...
+[03:41:47] === Starting Discoverability Checks ===
+[03:41:47] [a] https://a.ravendb-operator-e2e.ravendb.run:443 is not reachable yet (1/60)
+[03:41:52] [a] https://a.ravendb-operator-e2e.ravendb.run:443 is not reachable yet (2/60)
+[03:41:57] [a] https://a.ravendb-operator-e2e.ravendb.run:443 is not reachable yet (3/60)
+[03:42:06] [a] https://a.ravendb-operator-e2e.ravendb.run:443 is reachable
+[03:42:11] [b] https://b.ravendb-operator-e2e.ravendb.run:443 is not reachable yet (1/60)
+[03:42:16] [b] https://b.ravendb-operator-e2e.ravendb.run:443 is reachable
+[03:42:16] [c] https://c.ravendb-operator-e2e.ravendb.run:443 is reachable
+[03:42:16] === Discoverability Checks Completed ===
+[03:42:16] === Starting Cluster Initialization ===
+[03:42:16] Converting /ravendb/client-certs/client.pfx to PEM and KEY...
+[03:42:16] Bootstrapping leader with tag [A]...
+[03:42:18] Leader bootstrapped with tag [A].
+[03:42:18] Cluster leader: https://a.ravendb-operator-e2e.ravendb.run:443
+[03:42:19] [B] added as Member
+[03:42:23] [C] added as Member
+[03:42:26] Cluster topology:
+{
+  "Leader": "A",
+  "CurrentState": "Leader",
+  "CurrentTerm": 1,
+  "TopologyId": "7f210f1c-deb3-43e4-98ec-647acc851780",
+  "Members": "A B C"
+}
+[03:42:26] === Cluster Initialization Complete ===
 ```
 
-The logs are intentionally explicit. You’ll see DNS resolution, connectivity checks, and node additions logged step by step. When this job completes successfully, the cluster is fully formed \- no manual setup, no UI-driven registration, no follow-up actions required.
+The logs are intentionally explicit. You’ll see the reachability checks, the leader bootstrap, and the node additions logged step by step. The "not reachable yet" lines are normal: the job starts together with the RavenDB pods and waits for them. When this job completes successfully, the cluster is fully formed \- no manual setup, no UI-driven registration, no follow-up actions required.
+
+The job is safe to rerun. If you install the cluster again over volumes that were kept from an earlier installation, it finds the existing RavenDB cluster, skips the nodes that already belong to it, and rejoins a node that lost its data. And when an attempt fails, its pod stays in the namespace with its logs, so you can read what went wrong:
+
+```bash showLineNumbers
+$ kubectl logs -l job-name=ravendb-cluster-init -n ravendb
+```
 
 <Image img={require("./assets/fromzero13.webp")} alt="Architecture diagram showing completed cluster initialization with all nodes registered and cluster fully formed" />
 ### Accessing RavenDB Studio from your browser

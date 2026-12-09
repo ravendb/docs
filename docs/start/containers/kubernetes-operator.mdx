@@ -66,6 +66,7 @@ In practice, the operator manages work such as:
 - Wiring certificates and TLS
 - Configuring external access
 - Provisioning persistent storage
+- Spreading the RavenDB nodes across hosts and zones, and limiting node drains to one RavenDB node at a time
 - Reporting health and status
 - Carrying out rolling upgrades
 
@@ -125,6 +126,7 @@ Before setting up the operator, make sure the Kubernetes environment can support
    - You need a running Kubernetes cluster, `kubectl`, Helm, and `cert-manager`.
    - The operator uses admission webhooks to validate and mutate resources during creation and updates; these webhooks require TLS certificates managed by `cert-manager`.  
 `cert-manager` is used to issue and manage those certificates.
+   - The operator Pod, the RavenDB Pods, and the bootstrap Job all satisfy the `restricted` Pod Security Standard, so namespaces that enforce it need no exceptions.
 
 * For the full environment setup, `cert-manager`, and operator installation, see [Part 1: Setup & Operator Installation](../../../guides/the-ravendb-kubernetes-operator-way#part-1-setup--operator-installation).
 
@@ -148,6 +150,17 @@ This installs the operator itself in the `ravendb-operator-system` namespace,
 it does not create a RavenDB cluster yet.
 
 The operator starts managing RavenDB only after you install the separate `ravendb-cluster` chart. That chart renders the `RavenDBCluster` resource and creates or references the Secrets it needs.
+
+Both charts are also published as OCI artifacts, which is what registries, GitOps tools, and air-gapped mirrors consume:
+
+```bash
+helm install ravendb-operator oci://ghcr.io/ravendb/charts/ravendb-operator \
+  --version <version> \
+  -n ravendb-operator-system \
+  --create-namespace
+```
+<br />
+The `ravendb-cluster` chart is published the same way, as `oci://ghcr.io/ravendb/charts/ravendb-cluster`.
 
 For the full installation flow, including Helm, `make deploy`, and OLM, see [Part 1: Setup & Operator Installation](../../../guides/the-ravendb-kubernetes-operator-way#part-1-setup--operator-installation).
 
@@ -173,7 +186,7 @@ At a minimum, you need:
 
 Each input has a different role.
 - The **license file** makes the RavenDB license available to the cluster.
-- The **client certificate** contains the `ClusterAdmin` certificate used by the bootstrap job when it calls RavenDB management APIs during the initial cluster formation.
+- The **client certificate** contains the `ClusterAdmin` certificate used by the bootstrap job when it calls RavenDB management APIs during the initial cluster formation. The RavenDB nodes trust this certificate from their first start.
 - The **server certificates** contain the certificates used by the RavenDB nodes themselves.
 
 </ContentFrame>
@@ -195,7 +208,8 @@ If these Secrets already exist, keep the `name` values and omit the matching `--
 The exact certificate files depend on the TLS mode you choose.
 - In **Let’s Encrypt mode**, the operator workflow uses the certificate files generated earlier by the secure RavenDB setup flow and stored in the RavenDB setup package.
 - In **self-signed mode**, you provide the certificate files yourself.  
-  In this case, the CA certificate is also needed, because it tells RavenDB and its clients which certificate authority issued the server certificates.
+  In this case, the CA certificate is also needed, because it tells RavenDB and its clients which certificate authority issued the server certificates.  
+  The server certificate needs the Server Authentication usage only.
 
 For the detailed certificate flows and the exact prerequisites they produce, see [Part 4: TLS](../../../guides/the-ravendb-kubernetes-operator-way#part-4-tls).  
 The full chart install sequence is shown in [Part 6: Bringing the Cluster to Life](../../../guides/the-ravendb-kubernetes-operator-way#part-6-bringing-the-cluster-to-life).
@@ -218,6 +232,7 @@ A typical definition includes:
 - The Secrets for the license and certificates
 - The storage configuration
 - The external access configuration
+- Optionally, the CPU and memory of the RavenDB Pods and the Kubernetes nodes they may run on
 
 The example below shows the general shape of an operator-managed cluster values file:
 
@@ -269,7 +284,11 @@ A few fields deserve special attention:
 - `publicServerUrl` and `publicServerUrlTcp` are the addresses RavenDB advertises to clients and other nodes.
 - `secrets.license`, `secrets.clientCert`, and `secrets.nodeCerts` tell the chart which Secret names to create or reference.
 - `externalAccessConfiguration` defines how Kubernetes exposes the nodes.
-- `storage` defines the persistent storage RavenDB will use.
+- `storage` defines the persistent storage RavenDB will use.  
+  `storage.deletionPolicy` decides what happens to the volumes when the cluster is deleted: `Retain` (the default) keeps them, `Delete` removes them with the cluster.
+- `resources` sets the CPU and memory requests and limits of every RavenDB Pod. Namespaces with a ResourceQuota require them.
+- `scheduling` adds a node selector, tolerations, and your own topology spread constraints.  
+  Without it, the operator spreads the RavenDB nodes across hosts and zones as evenly as it can.
 
 </ContentFrame>
 
@@ -308,7 +327,8 @@ kubectl get jobs -n ravendb
 <br />
 During the initial deployment, the operator creates the RavenDB Pods and a short-lived bootstrap Job.
 
-That Job waits for the Pods to run, checks HTTPS reachability, registers the admin client certificate, and forms the initial cluster.  
+That Job waits until every node answers over HTTPS, authenticates with the admin client certificate, and forms the initial cluster.  
+It talks to RavenDB over REST only, so it needs no internet access.  
 This is part of the operator's role in forming the cluster, not just starting Pods.
 
 You can inspect the bootstrap Job logs directly:
@@ -317,9 +337,17 @@ You can inspect the bootstrap Job logs directly:
 kubectl logs job/ravendb-cluster-init -n ravendb
 ```
 <br />
-A successful bootstrap run will show readiness checks, client certificate registration, and the nodes joining the cluster.  
+A successful bootstrap run will show the reachability checks, the first node becoming the leader, and the other nodes joining the cluster.  
 When the bootstrap Job later reaches `Completed`, that is expected.  
 It means the initialization work finished and the RavenDB nodes are left running.
+
+The bootstrap is safe to rerun. When a cluster is installed over volumes that were kept from an earlier installation, the Job finds the existing cluster and skips the nodes that already belong to it.  
+If an attempt fails, its Pod stays in the namespace together with its logs:
+
+```bash
+kubectl logs -l job-name=ravendb-cluster-init -n ravendb
+```
+<br />
 
 For the full install sequence, including the complete values file and the bootstrap flow, see [Part 6: Bringing the Cluster to Life](../../../guides/the-ravendb-kubernetes-operator-way#part-6-bringing-the-cluster-to-life).
 
@@ -392,6 +420,9 @@ These commands answer different questions:
 - **Pods remain `Pending`**  
   This usually points to storage, scheduling, or node-capacity problems.
 
+- **Pods are `Running`, but not `Ready`**  
+  A RavenDB Pod is `Ready` only once the server answers over HTTPS. Check the Pod logs for startup, license, or certificate errors.
+
 - **Pods are `Running`, but the cluster is not formed**  
   This usually points to reachability or certificate issues.
 
@@ -422,6 +453,9 @@ helm upgrade my-cluster ravendb-operator/ravendb-cluster \
 ```
 <br />
 The operator performs a rolling upgrade node by node and stops if a health gate is not satisfied.
+
+Upgrading the operator itself, with `helm upgrade` on the `ravendb-operator` chart, does not restart running RavenDB Pods.  
+Existing clusters receive Pod template changes that come with a new operator version during their next RavenDB upgrade.
 
 For the detailed upgrade flow and the operator's safety gates, see [Part 8: Rolling Upgrades](../../../guides/the-ravendb-kubernetes-operator-way#part-8-rolling-upgrades).
 
