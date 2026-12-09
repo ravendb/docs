@@ -1,7 +1,7 @@
 import type { Plugin } from "@docusaurus/types";
 import path from "path";
 import fs from "fs";
-import matter from "gray-matter";
+import matter from "@11ty/gray-matter";
 const yaml = require("js-yaml");
 
 // Build-time-only helper for reading intrinsic image dimensions. It's a transitive
