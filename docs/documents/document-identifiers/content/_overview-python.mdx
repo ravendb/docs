@@ -1,0 +1,248 @@
+import Admonition from '@theme/Admonition';
+import Panel from '@site/src/components/Panel';
+
+<Admonition type="note" title="">
+
+* A document ID is a **string** that uniquely identifies a document within a database.
+
+* In this article:
+   * [ID types](#id-types)
+   * [ID structure](#id-structure)
+   * [ID limitations](#id-limitations)
+   * [ID case sensitivity](#id-case-sensitivity)
+   * [Get the assigned ID](#get-the-assigned-id)
+   * [ID type examples](#id-type-examples)
+
+</Admonition>
+
+<Panel heading="ID types">
+
+| ID type                                                                                       | What to provide                                                        | Assigned by    | Example ID                                  |
+| --------------------------------------------------------------------------------------------- | -----------------------------------------------------------------------| ---------------| ------------------------------------------- |
+| [HiLo ID](../../../documents/document-identifiers/hilo-ids.mdx)                               | Leave the ID unset                                                     | RavenDB client | `users/1-A`                                 |
+| [Semantic ID](../../../documents/document-identifiers/semantic-ids.mdx)                       | The complete ID you want                                               | You            | `users/jane`                                |
+| [GUID](../../../documents/document-identifiers/guids.mdx)                                     | An empty string (`""`)                                                 | RavenDB server | `01a29431-da48-7c2d-9393-46085559de3c`      |
+| [Server-side ID](../../../documents/document-identifiers/server-side-ids.mdx)                 | A prefix ending with the database's ID separator,<br/>such as `users/` | RavenDB server | `users/0000000000000000001-A`               |
+| [Identity ID](../../../documents/document-identifiers/identity-ids/overview.mdx)              | A prefix ending with a pipe (`\|`),<br/>such as `users\|`              | RavenDB server | `users/1`                                   |
+| [Artificial document ID](../../../documents/document-identifiers/artificial-document-ids.mdx) | Configure an output collection in a Map-Reduce index definition        | RavenDB server | `DailyProductSales/35/14369232530304891504` |
+
+The table above assumes the default Python [client conventions](../../../documents/document-identifiers/id-generation-conventions.mdx).
+
+</Panel>
+
+<Panel heading="ID structure">
+
+[HiLo IDs](../../../documents/document-identifiers/hilo-ids.mdx), [Server-side IDs](../../../documents/document-identifiers/server-side-ids.mdx),
+and [Identity IDs](../../../documents/document-identifiers/identity-ids/overview.mdx) have a **prefix**, a **separator**, and a generated **suffix**.
+    
+For example, the HiLo ID `users/123-A` breaks down into:  
+
+- `users` - the prefix
+- `/` - the default separator
+- `123-A` - the suffix
+
+By default, the RavenDB client derives the HiLo prefix from the collection name.  
+For server-side and identity IDs, you supply the prefix.
+
+When you supply the complete ID yourself ([Semantic ID](../../../documents/document-identifiers/semantic-ids.mdx)), the prefix is optional.  
+For example, you can use either `jane` or `users/jane`.
+
+See [Customizing the document ID separator](../../../documents/document-identifiers/customizing-the-document-id-separator.mdx) for how to change the separator.
+
+</Panel>
+
+<Panel heading="ID limitations">
+
+- **Length**:  
+  The complete document ID can be up to 512 UTF-8 bytes, including any generated suffix.  
+  RavenDB measures the lowercase form of the ID.  
+  Non-ASCII characters use more than one byte in UTF-8.  
+  For example, `é` uses two bytes, so an ID can reach the byte limit in fewer than 512 characters.
+
+- **Reserved endings**:  
+  A complete ID you supply cannot end with the database's ID separator (`/` by default) or a pipe (`|`).
+  - A prefix ending with the separator, such as `users/`, requests a [server-side ID](../../../documents/document-identifiers/server-side-ids.mdx).
+  - A prefix ending with a pipe, such as `users|`, requests an [identity ID](../../../documents/document-identifiers/identity-ids/overview.mdx).    
+    
+- **Control characters**:  
+  In databases created in RavenDB 7.2.5 or later, a document ID cannot contain characters in the range `U+0000`–`U+001F`, such as NUL (`\0`). 
+  The only exceptions are `\b`, `\t`, `\n`, `\f`, and `\r`.  
+  Databases created in earlier versions keep accepting such IDs after an upgrade.  
+
+</Panel>
+
+<Panel heading="ID case sensitivity">
+
+Document IDs are case-insensitive within a database.   
+For example, `products/ravendb` and `Products/RavenDB` identify the same document.
+
+---
+    
+**Matching IDs with different casing**:   
+Either spelling works when you load, delete, or include the document by ID.  
+Equality filters such as `where id() = $id` also ignore case in queries on collections and map indexes over documents.
+Loading by a different casing does not change the stored ID.    
+
+```python
+# Load and query using different ID casing
+# ========================================
+
+with store.open_session() as session:
+    # Store the document with a lowercase ID
+    session.store(Product(name="RavenDB"), "products/ravendb")
+    session.save_changes()
+
+with store.open_session() as session:
+    # Load using different casing - the same document is returned
+    product = session.load("Products/RavenDB", Product)
+
+    # The stored ID keeps its original casing
+    stored_id = session.advanced.get_document_id(product)  # "products/ravendb"
+
+    # The id() equality filter also ignores case
+    matching_product = (
+        session.advanced.raw_query("from Products where id() = $id", Product)
+        .add_parameter("id", "Products/RavenDB")
+        .first()
+    )
+```
+
+---        
+        
+**Saving with a differently cased ID**:          
+If you store a new entity using a differently cased version of an existing ID, a successful save replaces the existing document's content,
+following the [usual rules for writing to an existing ID](../../../documents/document-identifiers/semantic-ids.mdx#what-happens-when-the-id-already-exists).
+RavenDB stores the ID with the casing you supplied for the write and preserves the document's attachments, counters, and time series.    
+
+```python
+# Overwrite the document using different ID casing
+# ================================================
+
+with store.open_session() as session:
+    # Store a new entity using a differently cased version of the existing ID
+    session.store(Product(name="RavenDB Server"), "Products/RavenDB")
+    session.save_changes()
+
+with store.open_session() as session:
+    product = session.load("products/ravendb", Product)
+
+    # The content was replaced
+    name = product.name  # "RavenDB Server"
+
+    # The ID is now stored with the casing used in that write
+    stored_id = session.advanced.get_document_id(product)  # "Products/RavenDB"
+```
+
+---
+
+<Admonition type="warning" title="">
+
+**IDs from user input or imports**:      
+If you build IDs from user input or imported data,  
+writes with IDs that differ only in case can overwrite the same document.
+
+</Admonition>
+
+</Panel>
+
+<Panel heading="Get the assigned ID">
+
+Use `session.advanced.get_document_id(entity)` to read the document ID tracked by the session.  
+This works even if the entity has no ID attribute.
+
+- **After `store`**:  
+  * You can read a supplied [Semantic ID](../../../documents/document-identifiers/semantic-ids.mdx) immediately.  
+  * If you leave the ID unset (no `Id` attribute, or its value is `None`),  
+    the default Python conventions assign a [HiLo ID](../../../documents/document-identifiers/hilo-ids.mdx) during `store`, so it is also available immediately.  
+    For an entity with no ID attribute, see [this example](../../../documents/document-identifiers/hilo-ids.mdx#automatic-hilo-id-assignment).  
+  * Before saving, `get_document_id` returns the value you passed to `store` to request a server-generated ID.  
+    For example, `""`, `users/`, or `users|`.
+    
+- **After `save_changes`**:  
+  Read the final ID for a [GUID](../../../documents/document-identifiers/guids.mdx), [Server-side ID](../../../documents/document-identifiers/server-side-ids.mdx), or [Identity ID](../../../documents/document-identifiers/identity-ids/overview.mdx).
+    
+- **When the method returns `None`**:  
+  It returns `None` for a `None` entity, an untracked entity, or a tracked entity with no ID value yet.
+
+```python
+user = User(name="Alex")
+
+# The ID is unset, so store assigns a HiLo ID under the default conventions
+session.store(user)
+
+# Read the HiLo ID (e.g. "users/1-A") before save_changes
+user_id = session.advanced.get_document_id(user)
+
+session.save_changes()
+```
+
+</Panel>
+
+<Panel heading="ID type examples">
+
+This example stores five _User_ documents in a Python session and shows when you can read each document's ID.  
+It uses the default client conventions and the default ID separator (`/`).
+
+```python
+with store.open_session() as session:
+    # HiLo - leave the ID unset
+    hilo = User(name="Alex")
+    session.store(hilo)
+
+    # Semantic - supply the complete ID
+    semantic = User(name="Ayende")
+    session.store(semantic, "users/ayende@hr.com")
+
+    # GUID - supply an empty string
+    guid = User(name="Ben")
+    session.store(guid, "")
+
+    # Server-side - supply a prefix ending with the separator
+    server_side = User(name="Ryan")
+    session.store(server_side, "users/")
+
+    # Identity - supply a prefix ending with a pipe
+    identity = User(name="Michael")
+    session.store(identity, "users|")
+
+    # The HiLo and semantic IDs are available immediately after store:
+    hilo_id = session.advanced.get_document_id(hilo)          # e.g. "users/1-A"
+    semantic_id = session.advanced.get_document_id(semantic)  # "users/ayende@hr.com"
+
+    session.save_changes()
+
+    # The final server-assigned IDs are available after save_changes:
+
+    guid_id = session.advanced.get_document_id(guid)
+    # e.g. "01a2c732-6020-7c75-bf34-53509a7de135"
+
+    server_side_id = session.advanced.get_document_id(server_side)
+    # e.g. "users/0000000000000000005-A"
+
+    identity_id = session.advanced.get_document_id(identity)
+    # e.g. "users/1"
+```
+
+---
+
+**Document ID examples in Studio**
+
+When you create a document in the Studio UI, you can enter an ID string in the document ID field.  
+* For a Semantic ID, enter the complete ID.
+* To request a generated ID, enter a prefix followed by either the database's ID separator or a pipe (`|`).
+* Leave the field blank to get a GUID.
+
+To learn how to create a document in Studio, see [Create a document in Studio](../../../studio/database/documents/create-new-document.mdx).
+
+![Figure 1. Document ID types](../assets/id-type-examples.png)
+
+1. **Semantic IDs** - Enter the complete ID, such as `users/ayende@hr.com`.
+2. **Server-side IDs** - Enter `users/`. The numeric part comes from the database's [etag](../../../glossary/etag.mdx) counter on the node handling the write, so the numbers can have gaps.
+3. **Identity IDs** - Enter `users|`.
+4. **GUIDs** - Leave the ID field blank.
+
+Studio cannot generate [HiLo IDs](../../../documents/document-identifiers/hilo-ids.mdx).
+The Python example above shows how the RavenDB client generates one under the default conventions when you call `session.store(hilo)` with the entity's ID unset.  
+After the client saves the document, Studio displays its HiLo ID in the **Documents** list.
+
+</Panel>

@@ -1,0 +1,217 @@
+import Admonition from '@theme/Admonition';
+import Panel from '@site/src/components/Panel';
+import Tabs from '@theme/Tabs';
+import TabItem from '@theme/TabItem';
+
+<Admonition type="note" title="">
+
+* A **server-side ID** is a document ID that the node handling the write generates at save time using the prefix you supply and a number from its local etag counter.
+    
+* Example ID: `users/0000000000000000001-A`
+
+* For rules that apply to all document IDs, including length limits and case sensitivity,
+  see the [Document ID overview](../../../documents/document-identifiers/overview.mdx).
+
+* In this article:
+   * [Server-side ID overview](#server-side-id-overview)
+   * [Server-side ID generation](#server-side-id-generation)
+   * [Server-side IDs in cluster-wide transactions](#server-side-ids-in-cluster-wide-transactions)
+   * [Server-side IDs in bulk insert](#server-side-ids-in-bulk-insert)
+   * [Use a custom separator](#use-a-custom-separator)
+   * [Create a document with a server-side ID in Studio](#create-a-document-with-a-server-side-id-in-studio)
+
+</Admonition>
+
+<Panel heading="Server-side ID overview">
+
+* **Assigned by**  
+  The RavenDB server handling the write.
+
+* **Description**  
+  * To request a server-side ID in a C# session using [Single-node transactions](../../../client-api/session/cluster-transaction/overview.mdx#cluster-wide-transaction-vs-single-node-transaction),
+    supply a prefix that ends with the database's effective ID separator, which is `/` by default.  
+    Learn how to change the separator in [Customizing the document ID separator](../../../documents/document-identifiers/customizing-the-document-id-separator.mdx).
+  * When you call `SaveChanges`, the writing node adds the next number from its local etag counter and its node tag to the ID prefix.
+    The save response includes the full ID.
+
+* **When to use**  
+  Use a server-side ID when your code doesn't need the full ID before saving.  
+  Supply a prefix such as `users/` and let RavenDB generate the ID as it saves the document.
+
+  * A [Patch script](../../../documents/patching-documents/patch-a-single-document/examples/patch-examples-documents-and-metadata.mdx#add-document) runs on the server.  
+    To create a document with a server-side ID, pass a prefix such as `projects/` to `put()`.
+  * If a short-lived client app, such as a console tool or a serverless function, creates a new `DocumentStore` to save a few documents,
+    server-side IDs let it skip the initial [HiLo range request](../../../documents/document-identifiers/hilo-ids.mdx#how-the-client-generates-hilo-ids) for each ID prefix it uses.    
+  * If the cluster lacks a voting majority, a node that still accepts single-node writes can generate server-side IDs for those writes.
+    Allocating an [Identity ID](../../../documents/document-identifiers/identity-ids/overview.mdx#identity-id-generation) requires Raft consensus.
+
+* **Example**  
+  Set the entity's string `Id` property to `users/`, or pass `users/` to `Store`.  
+  In a non-sharded database, this can produce `users/0000000000000000001-A`.  
+  Retrieve the full ID with `GetDocumentId` after `SaveChanges`.  
+
+    <Tabs groupId='languageSyntax'>
+    <TabItem value="Set the Id property" label="Set the Id property">
+    ```csharp
+    using (var session = store.OpenSession())
+    {
+        // Set the entity's Id to "users/"
+        var user = new User { Name = "John", Id = "users/" };
+        session.Store(user);
+
+        session.SaveChanges();
+        var id = session.Advanced.GetDocumentId(user); // e.g. "users/0000000000000000001-A"
+    }
+    ```
+    </TabItem>
+    <TabItem value="Pass the ID to Store" label="Pass the ID to Store">
+    ```csharp
+    using (var session = store.OpenSession())
+    {
+        var user = new User { Name = "John" };
+        // Specify "users/" when calling Store()
+        session.Store(user, "users/");
+
+        session.SaveChanges();
+        var id = session.Advanced.GetDocumentId(user); // e.g. "users/0000000000000000001-A"
+    }
+    ```
+    </TabItem>
+    <TabItem value="User class" label="User class">
+    ```csharp
+    public class User
+    {
+        public string Id { get; set; }
+        public string Name { get; set; }
+    }
+    ```
+    </TabItem>
+    </Tabs>
+
+* **Consider another ID type when**
+
+  * You're creating a document in a cluster-wide transaction.  
+    See [Server-side IDs in cluster-wide transactions](#server-side-ids-in-cluster-wide-transactions) for the ID types you can use.
+  * You need the full ID before `SaveChanges`.  
+    For example, a [HiLo ID](../../../documents/document-identifiers/hilo-ids.mdx) lets you reference a new customer from an order in the same session.
+  * You want the document ID to include a stable identifier such as a ticket number.
+    Use a [Semantic ID](../../../documents/document-identifiers/semantic-ids.mdx).
+  * You need a numeric sequence shared across database nodes for a given prefix.
+    Use an [Identity ID](../../../documents/document-identifiers/identity-ids/overview.mdx).    
+
+</Panel>
+
+<Panel heading="Server-side ID generation">
+
+**Etags and node tags**:  
+  * RavenDB builds the ID by appending a 19-digit, zero-padded [etag](../../../glossary/etag.mdx) and the writing node's tag to the prefix.  
+  * Each database replica or shard replica uses its own increasing etag counter, so the numeric part can repeat across nodes or shards.  
+  * The following diagram shows two nodes saving documents with the same `users/` prefix in a non-sharded database.
+    Both nodes happen to get `1` from their own etag counters. The different node tags make the generated IDs distinct.
+    ![Nodes A and B both use etag 1 and generate IDs ending in -A and -B](../assets/server-side-request-flow.png)
+* If a generated ID matches an existing document's ID, see [ID collisions](#id-collisions) for how RavenDB handles the write in a non-sharded database.
+* Use [Identity IDs](../../../documents/document-identifiers/identity-ids/overview.mdx) if you need a sequence shared across nodes.
+
+---
+    
+**Gaps in the numeric part**:  
+Other writes, such as updates to existing documents, can advance the same etag counter between ID allocations, leaving gaps.
+For example, two IDs generated from `users/` on node `A` might be `users/0000000000000000004-A` and `users/0000000000000000009-A`.
+
+---
+    
+**Shard routing for server-side IDs**:  
+    
+  * RavenDB adds a `$` routing suffix to server-side IDs requested through a session or Studio in a sharded database.
+    RavenDB uses the suffix to route the write and includes it in the generated ID, such as `users/0000000000000000001-A$ABC`.
+  
+  * When a [patch script](../../../documents/patching-documents/patch-a-single-document/examples/patch-examples-documents-and-metadata.mdx#add-document) calls `put()` with a prefix such as `projects/`,
+    RavenDB adds a routing suffix to the new document's ID. It uses the part of the patched document's ID after the last `$`, or the entire ID if it contains no `$`.  
+    For example, a patch on `orders/1` can create a document with the ID `projects/0000000000000000005-A$orders/1`.
+  
+  * By default, the two documents go into the same bucket.
+    [Sharding by prefix](../../../sharding/administration/sharding-by-prefix.mdx) can place them in different buckets.  
+    The write fails if the new ID routes to a different shard from the one running the patch.  
+    Learn more in [Anchoring documents to a bucket](../../../sharding/administration/anchoring-documents.mdx#overview).
+
+---
+
+**ID collisions**: <a id="id-collisions" />   
+In a non-sharded database, if the generated ID already exists, RavenDB retries the write with a new etag and replaces the node tag with a random suffix.
+The existing document is preserved.
+This can happen after importing documents whose IDs contain numbers that the destination database's etag counter has yet to reach.  
+
+</Panel>
+
+<Panel heading="Server-side IDs in cluster-wide transactions">
+
+* A [Cluster-wide transaction](../../../client-api/session/cluster-transaction/overview.mdx) rejects requests to generate a new server-side ID.  
+  `SaveChanges` fails if you supply a prefix that ends with the effective ID separator.
+
+* To create a document in a cluster-wide transaction, choose one of these ID options:
+  * Use a [HiLo ID](../../../documents/document-identifiers/hilo-ids.mdx). With the default C# client conventions,
+    `Store` assigns a HiLo ID when the entity has a collection name and its `Id` is unset.
+  * Request an [identity ID](../../../documents/document-identifiers/identity-ids/overview.mdx#identity-id-generation) if you need a sequence shared across nodes.
+    Pass a prefix such as `users|` to `Store`.
+  * Pass a complete, unused ID to `Store`, such as the [semantic ID](../../../documents/document-identifiers/semantic-ids.mdx) `users/jane`
+    or a [GUID](../../../documents/document-identifiers/guids.mdx) generated by your application.
+
+* You can use a cluster-wide transaction to update a document that already has a server-side ID.  
+  In a cluster-wide session, load the document by its full ID, such as `users/0000000000000000001-A`, modify it,  
+  and call `SaveChanges` on that session.
+
+</Panel>
+
+<Panel heading="Server-side IDs in bulk insert">
+
+* **Bulk insert in non-sharded databases**:  
+  You can pass a prefix such as `users/` to the
+  [bulk insert](../../../client-api/bulk-insert/how-to-work-with-bulk-insert-operation.mdx) `Store` method.  
+  Bulk insert does not return the full server-generated IDs.  
+  If your application needs the IDs, you can use client-generated HiLo IDs.
+  With the default C# client conventions, `Store(entity)` returns a HiLo ID when the entity has a collection name and its `Id` is unset.
+
+* **Bulk insert in sharded databases**:  
+  Bulk insert routes the document to a shard using the supplied prefix, such as `users/`, before RavenDB generates the full ID.
+  The write fails if the generated ID maps to a different shard. Pass a complete ID to `Store`.  
+  With the default C# client conventions, you can also leave `Id` unset for an entity with a collection name and let the client generate a HiLo ID.
+
+</Panel>
+
+<Panel heading="Use a custom separator">
+
+To request a server-side ID, the prefix must end with the database's effective ID separator. The default is `/`.  
+To change the separator for server-side IDs:
+
+* In a **non-sharded database**, set it in the database's client configuration or in the server-wide client configuration.  
+  A separator specified in an enabled database configuration takes precedence over the server-wide separator.
+* In a **sharded database**, set it in an enabled database client configuration so that the orchestrator and shards use the same character.
+
+Learn more in [Which separator is in effect?](../../../documents/document-identifiers/customizing-the-document-id-separator.mdx#which-separator-is-in-effect)
+
+After changing the separator, use the new character at the end of the prefix.  
+For example, if the effective separator is `#`, pass `users#` to request a server-side ID.
+
+If you continue passing `users/` with `#` in effect, RavenDB saves `users/` as the literal ID.  
+A later write with that ID can overwrite the existing document.
+
+| Effective ID separator | Value you pass | Example saved ID in a non-sharded database |
+| ---------------------- | -------------- | ------------------------------------------ |
+| `/` (default)          | `users/`       | `users/0000000000000000001-A`              |
+| `#`                    | `users#`       | `users#0000000000000000001-A`              |
+| `#`                    | `users/`       | `users/`                                   |
+
+</Panel>
+
+<Panel heading="Create a document with a server-side ID in Studio">
+
+When [creating a document in Studio](../../../studio/database/documents/create-new-document.mdx#create-new-document),
+enter a prefix that ends with the database's effective ID separator in the **ID** field.
+    
+![Studio - server-side ID 1](../assets/studio-server-side-id-1.png)
+    
+Once you click **Save**, the Studio displays the full generated ID.    
+    
+![Studio - server-side ID 2](../assets/studio-server-side-id-2.png)
+
+</Panel>

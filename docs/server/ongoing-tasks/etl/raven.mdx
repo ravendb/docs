@@ -290,7 +290,7 @@ For example, if the **source** collection is `Employees` and **destination** is 
 the destination ID will look like: `employees/1-A/people/00000000000000000024-A`
 
 This happens because the ETL task appends `/` to the source ID, signaling the destination server to 
-generate an [identity-based ID](../../../client-api/document-identifiers/working-with-document-identifiers.mdx#server-side-generated-ids).
+generate an [identity-based ID](../../../documents/document-identifiers/server-side-ids.mdx).
 Since the destination ID differs from the source ID, the old document version is deleted on the destination database and replaced with each update.
 This behavior can be changed - see [Deletions](../../../server/ongoing-tasks/etl/raven.mdx#deletions).
 
@@ -841,7 +841,7 @@ RavenDB has to create a new, updated document in the destination with an [increm
 You can then choose if you want to delete the old version in the destination by selecting 
 `return false` in the transform script function [deleteDocumentsBehavior](../../../server/ongoing-tasks/etl/raven.mdx#deletions-generic-function). 
 
-* Each updated version of the document gets a [server generated ID](../../../client-api/document-identifiers/working-with-document-identifiers.mdx#server-side-generated-ids)
+* Each updated version of the document gets a [server generated ID](../../../documents/document-identifiers/server-side-ids.mdx)
   in which the number at the end is incremented with each version.  
 
     For example: 

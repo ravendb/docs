@@ -373,7 +373,7 @@ When the query only filters by the document ID, RavenDB does not need to create 
 Instead, the query is served directly by the storage engine.
 
 This applies when the field used in the `where_equals` filter is recognized as the identity property of the entity type,
-according to the [`find_identity_property_name` convention](../../../client-api/configuration/identifier-generation/global.mdx#findidentityproperty),
+according to the [`find_identity_property_name` convention](../../../documents/document-identifiers/id-generation-conventions.mdx#find_identity_property_name),
 and no other fields are involved in the query.
 
 Such queries are considered [Collection queries](../../../querying/overview.mdx#3-query-a-collection---query-full-collection--query-by-id).

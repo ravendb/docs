@@ -1,0 +1,268 @@
+import Admonition from '@theme/Admonition';
+import Panel from '@site/src/components/Panel';
+
+<Admonition type="note" title="">
+
+* A document ID is a **string** that uniquely identifies a document within a database.
+
+* In this article:
+   * [ID types](#id-types)
+   * [ID structure](#id-structure)
+   * [ID limitations](#id-limitations)
+   * [ID case sensitivity](#id-case-sensitivity)
+   * [Get the assigned ID](#get-the-assigned-id)
+   * [ID type examples](#id-type-examples)
+
+</Admonition>
+
+<Panel heading="ID types">
+
+| ID type                                                                                       | What to provide                                                        | Assigned by    | Example ID                                  |
+| --------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- | -------------- | ------------------------------------------- |
+| [HiLo ID](../../../documents/document-identifiers/hilo-ids.mdx)                               | Leave the ID unset on a class instance                                 | RavenDB client | `users/1-A`                                 |
+| [Semantic ID](../../../documents/document-identifiers/semantic-ids.mdx)                       | The complete ID you want                                               | You            | `users/jane`                                |
+| [GUID](../../../documents/document-identifiers/guids.mdx)                                     | Leave the ID unset on a plain object                                   | RavenDB server | `01a29431-da48-7c2d-9393-46085559de3c`      |
+| [Server-side ID](../../../documents/document-identifiers/server-side-ids.mdx)                 | A prefix ending with the database's ID separator,<br/>such as `users/` | RavenDB server | `users/0000000000000000001-A`               |
+| [Identity ID](../../../documents/document-identifiers/identity-ids/overview.mdx)              | A prefix ending with a pipe (`\|`),<br/>such as `users\|`              | RavenDB server | `users/1`                                   |
+| [Artificial document ID](../../../documents/document-identifiers/artificial-document-ids.mdx) | Configure an output collection in a Map-Reduce index definition        | RavenDB server | `DailyProductSales/35/14369232530304891504` |
+
+The table above assumes the default Node.js [client conventions](../../../documents/document-identifiers/id-generation-conventions.mdx).
+
+</Panel>
+
+<Panel heading="ID structure">
+
+[HiLo IDs](../../../documents/document-identifiers/hilo-ids.mdx), [Server-side IDs](../../../documents/document-identifiers/server-side-ids.mdx),
+and [Identity IDs](../../../documents/document-identifiers/identity-ids/overview.mdx) have a **prefix**, a **separator**, and a generated **suffix**.
+    
+For example, the HiLo ID `users/123-A` breaks down into:  
+
+- `users` - the prefix
+- `/` - the default separator
+- `123-A` - the suffix
+
+By default, the RavenDB client derives the HiLo prefix from the collection name.  
+For server-side and identity IDs, you supply the prefix.
+
+When you supply the complete ID yourself ([Semantic ID](../../../documents/document-identifiers/semantic-ids.mdx)), the prefix is optional.  
+For example, you can use either `jane` or `users/jane`.
+
+See [Customizing the document ID separator](../../../documents/document-identifiers/customizing-the-document-id-separator.mdx) for how to change the separator.
+
+</Panel>
+
+<Panel heading="ID limitations">
+
+- **Length**:  
+  The complete document ID can be up to 512 UTF-8 bytes, including any generated suffix.  
+  RavenDB measures the lowercase form of the ID.  
+  Non-ASCII characters use more than one byte in UTF-8.  
+  For example, `é` uses two bytes, so an ID can reach the byte limit in fewer than 512 characters.
+
+- **Reserved endings**:  
+  A complete ID you supply cannot end with the database's ID separator (`/` by default) or a pipe (`|`).
+  - A prefix ending with the separator, such as `users/`, requests a [server-side ID](../../../documents/document-identifiers/server-side-ids.mdx).
+  - A prefix ending with a pipe, such as `users|`, requests an [identity ID](../../../documents/document-identifiers/identity-ids/overview.mdx).    
+    
+- **Control characters**:  
+  In databases created in RavenDB 7.2.5 or later, a document ID cannot contain characters in the range `U+0000`–`U+001F`, such as NUL (`\0`).
+  The only exceptions are `\b`, `\t`, `\n`, `\f`, and `\r`.  
+  Databases created in earlier versions keep accepting such IDs after an upgrade.  
+
+</Panel>
+
+<Panel heading="ID case sensitivity">
+
+Document IDs are case-insensitive within a database.   
+For example, `products/ravendb` and `Products/RavenDB` identify the same document.
+
+---
+    
+**Matching IDs with different casing**:   
+Either spelling works when you load, delete, or include the document by ID.  
+Equality filters such as `where id() = $id` also ignore case in queries on collections and map indexes over documents.
+Loading by a different casing does not change the stored ID.    
+
+```js
+// Load and query using different ID casing
+// ========================================
+
+{
+    const session = store.openSession();
+
+    // Store the document with a lowercase ID
+    await session.store(new Product("RavenDB"), "products/ravendb");
+    await session.saveChanges();
+}
+
+{
+    const session = store.openSession();
+
+    // Load using different casing - the same document is returned
+    const product = await session.load("Products/RavenDB", Product);
+
+    // The stored ID keeps its original casing
+    const storedId = session.advanced.getDocumentId(product); // "products/ravendb"
+
+    // The id() equality filter also ignores case
+    const matchingProduct = await session.advanced
+        .rawQuery("from Products where id() = $id", Product)
+        .addParameter("id", "Products/RavenDB")
+        .firstOrNull();
+}
+```
+
+---        
+        
+**Saving with a differently cased ID**:          
+If you store a new entity using a differently cased version of an existing ID, a successful save replaces the existing document's content,
+following the [usual rules for writing to an existing ID](../../../documents/document-identifiers/semantic-ids.mdx#what-happens-when-the-id-already-exists).
+RavenDB stores the ID with the casing you supplied for the write and preserves the document's attachments, counters, and time series.    
+
+```js
+// Overwrite the document using different ID casing
+// ================================================
+
+{
+    const session = store.openSession();
+
+    // Store a new entity using a differently cased version of the existing ID
+    await session.store(new Product("RavenDB Server"), "Products/RavenDB");
+    await session.saveChanges();
+}
+
+{
+    const session = store.openSession();
+
+    const product = await session.load("products/ravendb", Product);
+
+    // The content was replaced
+    const name = product.name; // "RavenDB Server"
+
+    // The ID is now stored with the casing used in that write
+    const storedId = session.advanced.getDocumentId(product); // "Products/RavenDB"
+}
+```
+
+---
+
+<Admonition type="warning" title="">
+
+**IDs from user input or imports**:      
+If you build IDs from user input or imported data,  
+writes with IDs that differ only in case can overwrite the same document.
+
+</Admonition>
+
+</Panel>
+
+<Panel heading="Get the assigned ID">
+
+Use `session.advanced.getDocumentId(entity)` to read the document ID tracked by the session.  
+This works even if the entity's class does not define an ID property.
+
+- **After `store`**:  
+  * You can read a supplied [Semantic ID](../../../documents/document-identifiers/semantic-ids.mdx) immediately.  
+  * If you leave the ID of a class instance unset (`undefined`, `null`, or an empty string),  
+    the default Node.js conventions assign a [HiLo ID](../../../documents/document-identifiers/hilo-ids.mdx) during `store`, so it is also available immediately.  
+    For a class with no ID property, see the `User` example below.  
+  * Before saving, `getDocumentId` returns the value you passed to `store` to request a server-generated ID.  
+    For example, `users/` or `users|`.
+    
+- **After `saveChanges`**:  
+  Read the final ID for a [GUID](../../../documents/document-identifiers/guids.mdx), [Server-side ID](../../../documents/document-identifiers/server-side-ids.mdx), or [Identity ID](../../../documents/document-identifiers/identity-ids/overview.mdx).
+    
+- **When the method returns `null`**:  
+  It returns `null` for a `null` or `undefined` entity, an untracked entity, or a tracked entity with no ID value yet,  
+  such as a plain object that gets its GUID during `saveChanges`.
+
+```js
+class User {
+    constructor(name) {
+        this.name = name;
+    }
+}
+
+const user = new User("Alex");
+
+// The ID is unset, so store assigns a HiLo ID under the default conventions
+await session.store(user);
+
+// Read the HiLo ID (e.g. "users/1-A") before saveChanges
+const id = session.advanced.getDocumentId(user);
+
+await session.saveChanges();
+```
+
+</Panel>
+
+<Panel heading="ID type examples">
+
+This example stores five _User_ documents in a Node.js session and shows when you can read each document's ID.  
+It uses the `User` class from the preceding example, the default client conventions, and the default ID separator (`/`).
+
+```js
+const session = store.openSession();
+
+// HiLo - leave the ID of a class instance unset
+const hiLo = new User("Alex");
+await session.store(hiLo);
+
+// Semantic - supply the complete ID
+const semantic = new User("Ayende");
+await session.store(semantic, "users/ayende@hr.com");
+
+// GUID - leave the ID of a plain object unset
+// Pass the User class to assign the document to the Users collection
+const guid = { name: "Ben" };
+await session.store(guid, undefined, User);
+
+// Server-side - supply a prefix ending with the separator
+const serverSide = new User("Ryan");
+await session.store(serverSide, "users/");
+
+// Identity - supply a prefix ending with a pipe
+const identity = new User("Michael");
+await session.store(identity, "users|");
+
+// The HiLo and semantic IDs are available immediately after store:
+const hiLoId = session.advanced.getDocumentId(hiLo);         // e.g. "users/1-A"
+const semanticId = session.advanced.getDocumentId(semantic); // "users/ayende@hr.com"
+
+await session.saveChanges();
+
+// The final server-assigned IDs are available after saveChanges:
+
+const guidId = session.advanced.getDocumentId(guid);
+// e.g. "01a2c732-6020-7c75-bf34-53509a7de135"
+
+const serverSideId = session.advanced.getDocumentId(serverSide);
+// e.g. "users/0000000000000000005-A"
+
+const identityId = session.advanced.getDocumentId(identity);
+// e.g. "users/1"
+```
+
+---
+
+**Document ID examples in Studio**
+
+When you create a document in the Studio UI, you can enter an ID string in the document ID field.  
+* For a Semantic ID, enter the complete ID.
+* To request a generated ID, enter a prefix followed by either the database's ID separator or a pipe (`|`).
+* Leave the field blank to get a GUID.
+
+To learn how to create a document in Studio, see [Create a document in Studio](../../../studio/database/documents/create-new-document.mdx).
+
+![Figure 1. Document ID types](../assets/id-type-examples.png)
+
+1. **Semantic IDs** - Enter the complete ID, such as `users/ayende@hr.com`.
+2. **Server-side IDs** - Enter `users/`. The numeric part comes from the database's [etag](../../../glossary/etag.mdx) counter on the node handling the write, so the numbers can have gaps.
+3. **Identity IDs** - Enter `users|`.
+4. **GUIDs** - Leave the ID field blank.
+
+Studio cannot generate [HiLo IDs](../../../documents/document-identifiers/hilo-ids.mdx).
+The Node.js example above shows how the RavenDB client generates one under the default conventions when you call `session.store(hiLo)` with the entity's ID unset.  
+After the client saves the document, Studio displays its HiLo ID in the **Documents** list.
+
+</Panel>

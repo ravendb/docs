@@ -1,0 +1,38 @@
+---
+title: "Server-side IDs"
+sidebar_label: "Server-side IDs"
+description: "Request a document ID with a numeric suffix and node tag by providing a prefix that ends with the effective separator."
+sidebar_position: 4
+supported_languages: ["csharp", "java", "python", "php", "nodejs"]
+---
+
+import LanguageSwitcher from "@site/src/components/LanguageSwitcher";
+import LanguageContent from "@site/src/components/LanguageContent";
+
+import ServerSideIdsCsharp from "./content/_server-side-ids-csharp.mdx";
+import ServerSideIdsJava from "./content/_server-side-ids-java.mdx";
+import ServerSideIdsPython from "./content/_server-side-ids-python.mdx";
+import ServerSideIdsPhp from "./content/_server-side-ids-php.mdx";
+import ServerSideIdsNodejs from "./content/_server-side-ids-nodejs.mdx";
+
+<LanguageSwitcher supportedLanguages={frontMatter.supported_languages} />
+
+<LanguageContent language="csharp">
+    <ServerSideIdsCsharp />
+</LanguageContent>
+
+<LanguageContent language="java">
+    <ServerSideIdsJava />
+</LanguageContent>
+
+<LanguageContent language="python">
+    <ServerSideIdsPython />
+</LanguageContent>
+
+<LanguageContent language="php">
+    <ServerSideIdsPhp />
+</LanguageContent>
+
+<LanguageContent language="nodejs">
+    <ServerSideIdsNodejs />
+</LanguageContent>

@@ -1,0 +1,198 @@
+import Admonition from '@theme/Admonition';
+import Panel from '@site/src/components/Panel';
+import Tabs from '@theme/Tabs';
+import TabItem from '@theme/TabItem';
+
+<Admonition type="note" title="">
+
+* A **semantic ID** is a document ID you choose to reflect what the document represents.  
+    
+* For example, if your application issues one invoice per company per month, it can combine the company code and billing month
+  to build the ID string `invoices/acme/2026-11` and use it to load Acme's invoice directly.
+
+* For rules that apply to all document IDs, including length limits and case sensitivity,
+  see the [Document ID overview](../../../documents/document-identifiers/overview.mdx).
+
+* In this article:
+   * [Semantic ID overview](#semantic-id-overview)
+   * [What happens when the ID already exists](#what-happens-when-the-id-already-exists)
+   * [Create a document with a semantic ID in Studio](#create-a-document-with-a-semantic-id-in-studio)
+
+</Admonition>
+
+<Panel heading="Semantic ID overview">
+
+* **Assigned by**  
+  You choose the complete ID.
+
+* **Description**  
+  Supply the complete ID when storing an entity through the Client API or when [creating a document in Studio](../../../studio/database/documents/create-new-document.mdx#document-id-types---examples).  
+  When creating a document, choose an ID that is unused in the database.  
+  See [ID limitations](../../../documents/document-identifiers/overview.mdx#id-limitations) for the rules on length, characters, and reserved endings.  
+
+* **When to use**  
+  Use a semantic ID when your application already knows one or more stable values that uniquely identify the document.
+  You can build the ID from those values and load the document directly.  
+  For example:  
+  - `support-tickets/TKT-88411` is built from the ticket number.
+  - `accounts/591-192/txs/2026-11-12` is built from the account number and a date.  
+    It identifies the document that holds the transactions for account `591-192` on November 12, 2026.
+
+* **Example**  
+  Either set the entity's `id` property or pass the ID to `store`.  
+  Both options save the invoice with the ID `invoices/acme/2026-11`.  
+
+    <Tabs groupId='languageSyntax'>
+    <TabItem value="Set the id property" label="Set the id property">
+    ```java
+    try (IDocumentSession session = store.openSession()) {
+        Invoice invoice = new Invoice();
+        // Set the entity's id to the semantic ID
+        invoice.setId("invoices/acme/2026-11");
+        invoice.setCompanyCode("acme");
+        invoice.setBillingMonth("2026-11");
+        session.store(invoice);
+
+        session.saveChanges();
+    }
+    ```
+    </TabItem>
+    <TabItem value="Pass the ID to store" label="Pass the ID to store">
+    ```java
+    try (IDocumentSession session = store.openSession()) {
+        Invoice invoice = new Invoice();
+        invoice.setCompanyCode("acme");
+        invoice.setBillingMonth("2026-11");
+        String id = "invoices/" + invoice.getCompanyCode() + "/" + invoice.getBillingMonth();
+        // Specify the ID when calling store()
+        session.store(invoice, id);
+
+        session.saveChanges();
+    }
+    ```
+    </TabItem>
+    <TabItem value="Invoice class" label="Invoice class">
+    ```java
+    public class Invoice {
+        private String id;
+        private String companyCode;
+        private String billingMonth;
+
+        public String getId() {
+            return id;
+        }
+
+        public void setId(String id) {
+            this.id = id;
+        }
+
+        public String getCompanyCode() {
+            return companyCode;
+        }
+
+        public void setCompanyCode(String companyCode) {
+            this.companyCode = companyCode;
+        }
+
+        public String getBillingMonth() {
+            return billingMonth;
+        }
+
+        public void setBillingMonth(String billingMonth) {
+            this.billingMonth = billingMonth;
+        }
+    }
+    ```
+    </TabItem>
+    </Tabs>
+
+* **Consider another ID type when**  
+  - The values can change, such as a user's email address or username.  
+    RavenDB can't rename a document. Moving it to a new ID means storing it under that ID, deleting the old document, and updating every document that references it.
+    Store the email address or username in a separate property and choose an ID that stays the same when that property changes.
+  - Your application has no stable values that uniquely identify the document. Let RavenDB generate the ID.  
+    Under the default Java conventions, leaving the ID unset gives you a [HiLo ID](../../../documents/document-identifiers/hilo-ids.mdx) before `saveChanges`.
+  - You need a numeric sequence shared across database nodes for a given prefix. Use an [Identity ID](../../../documents/document-identifiers/identity-ids/overview.mdx).    
+
+</Panel>
+
+<Panel heading="What happens when the ID already exists">
+
+Document IDs are case-insensitive, so `invoices/acme/2026-11` and `Invoices/Acme/2026-11` refer to the **same** document.
+Learn more in [ID case sensitivity](../../../documents/document-identifiers/overview.mdx#id-case-sensitivity).
+
+---
+    
+**Semantic ID collisions in single-node sessions**:  
+    
+* By default, optimistic concurrency is disabled in single-node sessions.
+    
+  * If you store an entity whose ID already belongs to a document in the same collection, `saveChanges()` replaces that document's contents,
+    while preserving its attachments, counters, and time series.  
+    Fields omitted from the new document are removed.  
+    
+  * If the existing document is in a different collection, the save fails with a `DocumentCollectionMismatchException`.
+
+---
+    
+**Require an unused semantic ID in single-node sessions**:  
+    
+* When storing a new entity in a single-node session, call `store` with an empty string (`""`) as the change vector.  
+  When you call `saveChanges()`, RavenDB rejects the write if the node handling it already has a document with that ID.  
+  Learn more about using an empty change vector with `store` in [Enabling optimistic concurrency for a new document](../../../client-api/session/configuration/how-to-enable-optimistic-concurrency.mdx#enabling-optimistic-concurrency-for-a-new-document-when-it-is-disabled-on-session).
+    
+* If the invoice from either example above still exists on the node handling the write, the `saveChanges()` call below throws a `ConcurrencyException`.
+
+    ```java
+    try (IDocumentSession session = store.openSession()) {
+        Invoice invoice = new Invoice();
+        invoice.setCompanyCode("acme");
+        invoice.setBillingMonth("2026-11");
+        // Pass an empty change vector, followed by the ID
+        session.store(invoice, "", "invoices/acme/2026-11");
+        session.saveChanges();
+    }
+    ```
+    
+---
+    
+**Semantic ID collisions in cluster-wide sessions**:  
+    
+* [Cluster-wide sessions](../../../client-api/session/cluster-transaction/overview.mdx) use [Atomic guards](../../../compare-exchange/atomic-guards.mdx) by default.  
+  An ID may already have an atomic guard, for example because a cluster-wide transaction wrote the document.  
+  In that case, `saveChanges()` throws a `ClusterTransactionConcurrencyException` if the session stores a document under that ID without loading it first,
+  or if the guard changes between the load and the save.
+    
+* If the ID has no atomic guard, a cluster-wide write can replace an existing document, such as one created in a single-node session.
+
+* Load the document by ID in the same cluster-wide session before creating or updating it, even if you expect the ID to be unused.
+  * To create a document, call `store` only if `load` returns `null`.
+  * To update an existing document, modify the entity returned by `load`.
+
+  Even if `load` returns `null`, the session can retrieve an atomic guard left behind when the document was deleted outside a cluster-wide session.
+  See [Best practice when storing a document in a cluster-wide transaction](../../../compare-exchange/atomic-guards.mdx#best-practice-when-storing-a-document-in-a-cluster-wide-transaction).
+
+</Panel>
+
+<Panel heading="Create a document with a semantic ID in Studio">
+
+When [creating a document in Studio](../../../studio/database/documents/create-new-document.mdx#create-new-document),
+enter the complete ID in the **ID** field, such as `invoices/acme/2026-11`.
+
+![Studio - semantic ID 1](../assets/studio-semantic-id-1.png)
+
+Once you click **Save**, Studio saves the document under the ID you entered.  
+If the document's `@collection` metadata is set, the document is added to that collection.  
+Otherwise, Studio takes the collection name from the part of the ID before the first `/` or `|`,  
+and capitalizes it if it's all lowercase.
+In this example, the document is added to the `Invoices` collection.  
+If the ID has no such prefix, for example `jane`, the document is added to the `@empty` collection.
+
+![Studio - semantic ID 2](../assets/studio-semantic-id-2.png)
+
+The standard **Save** action uses a single-node transaction.  
+If a document with this ID exists in the same collection, saving replaces its contents.  
+If it exists in a different collection, the save fails.
+Learn more in [What happens when the ID already exists](#what-happens-when-the-id-already-exists).
+
+</Panel>

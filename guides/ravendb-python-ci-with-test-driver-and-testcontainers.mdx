@@ -358,7 +358,7 @@ The returns bug came from one difference between our mock and RavenDB. Our books
 
 ### Ids carry a node tag
 
-The bookshop's confirmation email shows the order number, taken from the order's id. In the returns tests, we picked the id ourselves. New orders get theirs from the store instead. Our mock numbers the orders `orders/1`, `orders/2`, and so on, because that's what we coded. RavenDB gives the first one `orders/1-A`: the suffix is the [tag of the cluster node](/7.2/glossary/node-tag) that [generated the id](https://docs.ravendb.net/server/kb/document-identifier-generation). Code that strips `orders/` and turns the rest into a number works with the mock and breaks with the real thing. Let's pin down the real shape of the id:
+The bookshop's confirmation email shows the order number, taken from the order's id. In the returns tests, we picked the id ourselves. New orders get theirs from the store instead. Our mock numbers the orders `orders/1`, `orders/2`, and so on, because that's what we coded. RavenDB gives the first one `orders/1-A`: the suffix is the [tag of the cluster node](/7.2/glossary/node-tag) that [generated the id](https://docs.ravendb.net/documents/document-identifiers/overview). Code that strips `orders/` and turns the rest into a number works with the mock and breaks with the real thing. Let's pin down the real shape of the id:
 
 ```py
 def test_server_appends_a_node_tag_to_the_id(stocked):

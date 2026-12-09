@@ -1,0 +1,126 @@
+import Admonition from '@theme/Admonition';
+import Panel from '@site/src/components/Panel';
+
+<Admonition type="note" title="">
+
+* Use `SeedIdentityForOperation` to set the identity counter for a prefix.  
+  If the prefix has no counter, RavenDB creates one with the supplied value.
+
+* RavenDB adds one to the current counter when it allocates an identity number.  
+  For example, when the `companies|` counter is `23`, RavenDB generates `companies/24` with the default separator.
+
+* Identity values can also be managed from the Studio [identities view](../../../../../documents/document-identifiers/identity-ids/manage-identities-from-studio.mdx).
+
+* In this article:
+  * [Set a higher identity value](#set-a-higher-identity-value)
+  * [Force a lower identity value](#force-a-lower-identity-value)
+  * [Syntax](#syntax)
+
+</Admonition>
+
+<Panel heading="Set a higher identity value">
+
+Without `forceUpdate`, the operation can create a counter or raise an existing one.  
+If the supplied value is at or below the current counter value, RavenDB keeps and returns the current value.
+
+In the example below, `companies|` has no counter or its current value is below `23`.  
+The save is the next request to allocate a number for this prefix, and `companies/24` is available.
+
+```php
+use RavenDB\Documents\Operations\Identities\SeedIdentityForOperation;
+
+// Seed a higher identity value on the server:
+// ===========================================
+
+// Define the seed identity operation. Pass:
+//   * The identity prefix (with or without a pipe)
+//   * The new value to set
+$seedIdentityOp = new SeedIdentityForOperation("companies|", 23);
+
+// Execute the operation by passing it to maintenance()->send
+// In this example, the operation sets the counter to 23.
+// The save below allocates 24 for the companies prefix.
+$seededValue = $store->maintenance()->send($seedIdentityOp);
+
+// Create a document with an identity ID:
+// ======================================
+
+$session = $store->openSession();
+try {
+    $company = new Company();
+    $company->setName("RavenDB");
+
+    $session->store($company, "companies|");
+    $session->saveChanges();
+    // => Document "companies/24" will be created
+} finally {
+    $session->close();
+}
+```
+
+</Panel>
+
+<Panel heading="Force a lower identity value">
+
+Pass `forceUpdate: true` to set a counter below its current value.
+
+Before lowering a counter, check for existing document IDs with the same prefix and a numeric suffix greater than the new value.
+For example, RavenDB can lower the `companies|` counter to `5` even if `companies/6` already exists.  
+If a single-node save then generates `companies/6`, `saveChanges` throws a `ConcurrencyException`.  
+This also applies if the existing ID was assigned manually.
+
+The example below assumes the counter is above `5`, `companies/6` is available, and the save allocates the next number for `companies|`.
+
+```php
+use RavenDB\Documents\Operations\Identities\SeedIdentityForOperation;
+
+// Force a lower identity value on the server:
+// ===========================================
+
+// Define the seed identity operation. Pass:
+//   * The identity prefix (with or without a pipe)
+//   * The new value to set
+//   * 'forceUpdate: true' to allow a lower value
+$seedIdentityOp = new SeedIdentityForOperation("companies|", 5, forceUpdate: true);
+
+// Execute the operation by passing it to maintenance()->send
+// In this example, the operation sets the counter to 5.
+// The save below allocates 6 for the companies prefix.
+$seededValue = $store->maintenance()->send($seedIdentityOp);
+
+// Create a document with an identity ID:
+// ======================================
+
+$session = $store->openSession();
+try {
+    $company = new Company();
+    $company->setName("RavenDB");
+
+    $session->store($company, "companies|");
+    $session->saveChanges();
+    // => Document "companies/6" will be created
+} finally {
+    $session->close();
+}
+```
+
+</Panel>
+
+<Panel heading="Syntax">
+
+```php
+$seedIdentityOp = new SeedIdentityForOperation($name, $value, $forceUpdate);
+```
+<br/>
+
+| Parameter        | Type     | Description                                                                                                                         |
+| ---------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| **$name**        | `string` | The identity prefix whose identity value to seed.<br/>Can be with or without a pipe at the end, such as `companies` or `companies\|`. |
+| **$value**       | `int`    | The counter value to set.<br/>It can be positive, `0`, or negative.                                                                 |
+| **$forceUpdate** | `bool`   | `true` - set the counter to `$value`, even if it is lower than the current value.<br/>`false` (default) - set the counter only if `$value` is higher than the current value, or if the prefix has no counter. |
+
+| Return value | Type  | Description                                                                                                                                                   |
+| ------------ | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Seeded value | `int` | The identity value for the specified prefix after the operation.<br/>If `$forceUpdate` is `false` and `$value` is not higher than the latest value, the latest value is kept and returned. |
+
+</Panel>

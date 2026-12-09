@@ -1,0 +1,87 @@
+import Admonition from '@theme/Admonition';
+import Panel from '@site/src/components/Panel';
+
+<Admonition type="note" title="">
+
+* Use `NextIdentityForOperation` to increment the identity counter for a prefix by one.  
+  The operation returns the allocated value without creating a document.  
+  If the prefix has no counter, RavenDB creates one and returns `1`.
+
+* The next identity allocation for that prefix increments the counter again.  
+  To set the counter to a specific value, [seed the counter](../../../../../documents/document-identifiers/identity-ids/manage-identities-from-the-client-api/seed-identity.mdx).
+
+* You can also [manage identity values in Studio](../../../../../documents/document-identifiers/identity-ids/manage-identities-from-studio.mdx).  
+  To learn how RavenDB uses the counter to generate document IDs, see [Identity IDs - Overview](../../../../../documents/document-identifiers/identity-ids/overview.mdx).
+
+* In this article:  
+  * [Increment the next identity value](#increment-the-next-identity-value)
+  * [Syntax](#syntax)
+
+</Admonition>
+
+<Panel heading="Increment the next identity value">
+
+Run the example against a fresh database with the default ID separator (`/`).  
+The first save creates `companies/1`, the operation increments the identity value to `2`,  
+and the second save creates `companies/3`.
+
+```java
+import net.ravendb.client.documents.operations.identities.NextIdentityForOperation;
+import net.ravendb.client.documents.session.IDocumentSession;
+
+// Create a document with an identity ID:
+// ======================================
+
+try (IDocumentSession session = store.openSession()) {
+    Company company = new Company();
+    company.setName("RavenDB");
+
+    // Pass an identity prefix followed by a pipe (|) to request an identity ID
+    session.store(company, "companies|");
+    session.saveChanges();
+    // => Document "companies/1" will be created
+}
+
+// Increment the identity value on the server:
+// ===========================================
+
+// Define the next identity operation
+// Pass the identity prefix (with or without a pipe)
+NextIdentityForOperation nextIdentityOp = new NextIdentityForOperation("companies|");
+
+// Execute the operation by passing it to maintenance().send
+// The latest value will be incremented to "2"
+// and the next document created with an identity will be assigned "3"
+Long incrementedValue = store.maintenance().send(nextIdentityOp);
+
+// Create another document with an identity ID:
+// ============================================
+
+try (IDocumentSession session = store.openSession()) {
+    Company company = new Company();
+    company.setName("AnotherCompany");
+
+    session.store(company, "companies|");
+    session.saveChanges();
+    // => Document "companies/3" will be created
+}
+```
+
+</Panel>
+
+<Panel heading="Syntax">
+
+```java
+public NextIdentityForOperation(String name);
+```
+<br/>
+
+| Parameter | Type     | Description                                                                                                                  |
+| --------- | -------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| **name**  | `String` | The identity prefix whose identity value to increment.<br/>Can be with or without a pipe at the end, such as `companies` or `companies\|`. |
+
+| Return value      | Type   | Description                                                              |
+| ----------------- | ------ | ------------------------------------------------------------------------ |
+| Incremented value | `Long` | The identity counter value for the specified prefix after the increment. |
+
+</Panel>

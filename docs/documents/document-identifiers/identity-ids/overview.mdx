@@ -1,0 +1,38 @@
+---
+title: "Identity IDs - Overview"
+sidebar_label: "Identity IDs - Overview"
+description: "Create incrementing document IDs across nodes using an identity prefix and manage the current identity value."
+sidebar_position: 0
+supported_languages: ["csharp", "java", "python", "php", "nodejs"]
+---
+
+import LanguageSwitcher from "@site/src/components/LanguageSwitcher";
+import LanguageContent from "@site/src/components/LanguageContent";
+
+import IdentityIdsCsharp from "./content/_overview-csharp.mdx";
+import IdentityIdsJava from "./content/_overview-java.mdx";
+import IdentityIdsPython from "./content/_overview-python.mdx";
+import IdentityIdsPhp from "./content/_overview-php.mdx";
+import IdentityIdsNodejs from "./content/_overview-nodejs.mdx";
+
+<LanguageSwitcher supportedLanguages={frontMatter.supported_languages} />
+
+<LanguageContent language="csharp">
+    <IdentityIdsCsharp />
+</LanguageContent>
+
+<LanguageContent language="java">
+    <IdentityIdsJava />
+</LanguageContent>
+
+<LanguageContent language="python">
+    <IdentityIdsPython />
+</LanguageContent>
+
+<LanguageContent language="php">
+    <IdentityIdsPhp />
+</LanguageContent>
+
+<LanguageContent language="nodejs">
+    <IdentityIdsNodejs />
+</LanguageContent>

@@ -1,0 +1,112 @@
+---
+title: "Manage Identities - from Studio"
+sidebar_label: Manage identities - from Studio
+description: "View, add, and edit identity counters for document ID prefixes in RavenDB Studio."
+sidebar_position: 1
+---
+
+import Admonition from '@theme/Admonition';
+import Panel from '@site/src/components/Panel';
+import Tabs from '@theme/Tabs';
+import TabItem from '@theme/TabItem';
+import CodeBlock from '@theme/CodeBlock';
+import LanguageSwitcher from "@site/src/components/LanguageSwitcher";
+import LanguageContent from "@site/src/components/LanguageContent";
+
+<Admonition type="note" title="">
+
+* The **Identities** view lists the document ID prefixes that have identity counters and shows the current value for each.
+
+* You can edit the counter for an existing prefix or set a counter for a new prefix.  
+  Both actions require write access to the database.  
+  With read-only access, Studio hides the **Edit** column and disables **Add new identity**.
+
+* To manage identity counters from the **Client API**, see:
+  * [Get identities](../../../documents/document-identifiers/identity-ids/manage-identities-from-the-client-api/get-identities.mdx) - view the current counter values
+  * [Increment next identity](../../../documents/document-identifiers/identity-ids/manage-identities-from-the-client-api/increment-next-identity.mdx) - advance a prefix's counter
+  * [Seed identity](../../../documents/document-identifiers/identity-ids/manage-identities-from-the-client-api/seed-identity.mdx) - set a prefix's counter value
+
+* In this article:  
+  * [What is an identity](#what-is-an-identity)  
+  * [The latest values](#the-latest-values)  
+  * [Add new identity](#add-new-identity)
+  * [Edit identity value](#edit-identity-value)
+
+</Admonition>
+
+<Panel heading="What is an identity">
+
+* An identity ID is a document ID that RavenDB generates using the next number in the sequence for a prefix you supply.
+  To request one in Studio, enter the prefix followed by a pipe (`|`) in the **ID** field when creating a document.  
+  For example, enter `employees|`.
+
+* RavenDB keeps one identity counter per prefix.  
+  All nodes and shards of the database share that counter.  
+  The prefix can differ from the document's collection name.
+
+* An identity ID such as `employees/5` has three parts.
+  * The prefix (`employees`).
+  * The separator (`/` by default). See [Customizing the separator character](../../../documents/document-identifiers/customizing-the-document-id-separator.mdx).
+  * The number allocated from the prefix's counter (`5` in this example).
+
+* Learn more about identities in [Identity IDs - Overview](../../../documents/document-identifiers/identity-ids/overview.mdx).
+
+</Panel>
+
+<Panel heading="The latest values">
+
+![Figure 1. The Identities view shows the latest counter value for each prefix](./assets/identities-view-1.png)
+
+1. In Studio, go to **Documents &gt; Identities**.
+
+2. **Document ID Prefix**  
+   Studio shows the prefix without the trailing pipe.  
+   For example, `employees|` appears as `employees`.
+
+3. **Latest value**  
+   The current counter value for the prefix. RavenDB increments this value by 1 when it allocates the next number.  
+   For example, if the value is `3`, the next identity ID generated for `employees|` is `employees/4` with the default separator.
+
+4. Click the pencil icon in the **Edit** column to update the counter.
+
+5. Click **Add new identity** to set a counter for a new prefix.
+
+</Panel>
+
+<Panel heading="Add new identity">
+
+![Figure 2. Add new identity](./assets/identities-view-2.png)
+
+1. **Prefix**  
+   Enter a document ID prefix that is new to the **Identities** list, such as `users`.  
+   You can set the counter before any documents use that prefix.
+
+2. **Value**  
+   Enter the counter value as an integer. It can be positive, `0`, or negative.  
+   For example, if you set the value to `99`, the next identity ID generated for `users|` is `users/100` with the default separator.
+
+3. Click **Save identity** to set the counter for the new prefix, or click **Close** to cancel.
+
+</Panel>
+
+<Panel heading="Edit identity value">
+
+![Figure 3. Edit identity value](./assets/identities-view-3.png)
+
+1. **Prefix**  
+   This read-only field shows the document ID prefix with its trailing pipe, such as `employees|`.
+
+2. **Value**  
+   Enter the counter value as an integer. It can be positive, `0`, or negative.  
+   For example, if you set the value to `25`, the next identity ID generated for `employees|` is `employees/26` with the default separator.
+
+   <Admonition type="warning" title="">
+
+   Studio lets you lower the counter. This can cause RavenDB to generate an ID that an existing document already uses.
+   See [ID collisions](../../../documents/document-identifiers/identity-ids/overview.mdx#id-collisions) for details.
+
+   </Admonition>
+
+3. Click **Save identity** to update the counter, or click **Close** to cancel.
+
+</Panel>

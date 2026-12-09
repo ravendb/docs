@@ -1,0 +1,38 @@
+---
+title: "Semantic IDs"
+sidebar_label: "Semantic IDs"
+description: "Assign a meaningful document ID when storing an entity and understand what happens when that ID already exists."
+sidebar_position: 2
+supported_languages: ["csharp", "java", "python", "php", "nodejs"]
+---
+
+import LanguageSwitcher from "@site/src/components/LanguageSwitcher";
+import LanguageContent from "@site/src/components/LanguageContent";
+
+import SemanticIdsCsharp from "./content/_semantic-ids-csharp.mdx";
+import SemanticIdsJava from "./content/_semantic-ids-java.mdx";
+import SemanticIdsPython from "./content/_semantic-ids-python.mdx";
+import SemanticIdsPhp from "./content/_semantic-ids-php.mdx";
+import SemanticIdsNodejs from "./content/_semantic-ids-nodejs.mdx";
+
+<LanguageSwitcher supportedLanguages={frontMatter.supported_languages} />
+
+<LanguageContent language="csharp">
+    <SemanticIdsCsharp />
+</LanguageContent>
+
+<LanguageContent language="java">
+    <SemanticIdsJava />
+</LanguageContent>
+
+<LanguageContent language="python">
+    <SemanticIdsPython />
+</LanguageContent>
+
+<LanguageContent language="php">
+    <SemanticIdsPhp />
+</LanguageContent>
+
+<LanguageContent language="nodejs">
+    <SemanticIdsNodejs />
+</LanguageContent>

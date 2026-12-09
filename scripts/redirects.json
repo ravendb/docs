@@ -1368,5 +1368,89 @@
             "targetUrl": "/querying/filtering-query-results/exploration-queries",
             "minimumVersion": "7.2"
         }
+    },
+    {
+        "key": "/server/kb/document-identifier-generation",
+        "value": {
+            "targetUrl": "/documents/document-identifiers/overview",
+            "minimumVersion": "7.2"
+        }
+    },
+    {
+        "key": "/client-api/document-identifiers/working-with-document-identifiers",
+        "value": {
+            "targetUrl": "/documents/document-identifiers/overview",
+            "minimumVersion": "7.2"
+        }
+    },
+    {
+        "key": "/client-api/document-identifiers/hilo-algorithm",
+        "value": {
+            "targetUrl": "/documents/document-identifiers/hilo-ids",
+            "minimumVersion": "7.2"
+        }
+    },
+    {
+        "key": "/client-api/configuration/identifier-generation/global",
+        "value": {
+            "targetUrl": "/documents/document-identifiers/id-generation-conventions",
+            "minimumVersion": "7.2"
+        }
+    },
+    {
+        "key": "/client-api/configuration/identifier-generation/type-specific",
+        "value": {
+            "targetUrl": "/documents/document-identifiers/id-generation-conventions",
+            "minimumVersion": "7.2"
+        }
+    },
+    {
+        "key": "/client-api/operations/maintenance/identities/get-identities",
+        "value": {
+            "targetUrl": "/documents/document-identifiers/identity-ids/manage-identities-from-the-client-api/get-identities",
+            "minimumVersion": "7.2"
+        }
+    },
+    {
+        "key": "/client-api/operations/maintenance/identities/increment-next-identity",
+        "value": {
+            "targetUrl": "/documents/document-identifiers/identity-ids/manage-identities-from-the-client-api/increment-next-identity",
+            "minimumVersion": "7.2"
+        }
+    },
+    {
+        "key": "/client-api/operations/maintenance/identities/seed-identity",
+        "value": {
+            "targetUrl": "/documents/document-identifiers/identity-ids/manage-identities-from-the-client-api/seed-identity",
+            "minimumVersion": "7.2"
+        }
+    },
+    {
+        "key": "/studio/database/documents/identities-view",
+        "value": {
+            "targetUrl": "/documents/document-identifiers/identity-ids/manage-identities-from-studio",
+            "minimumVersion": "7.2"
+        }
+    },
+    {
+        "key": "/client-api/session/how-to/get-entity-id",
+        "value": {
+            "targetUrl": "/documents/document-identifiers/overview",
+            "minimumVersion": "7.2"
+        }
+    },
+    {
+        "key": "/client-api/session/configuration/how-to-customize-id-generation-for-entities",
+        "value": {
+            "targetUrl": "/documents/document-identifiers/id-generation-conventions",
+            "minimumVersion": "7.2"
+        }
+    },
+    {
+        "key": "/client-api/session/configuration/how-to-customize-identity-property-lookup-for-entities",
+        "value": {
+            "targetUrl": "/documents/document-identifiers/id-generation-conventions",
+            "minimumVersion": "7.2"
+        }
     }
 ]

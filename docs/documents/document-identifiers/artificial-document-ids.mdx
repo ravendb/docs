@@ -1,0 +1,45 @@
+---
+title: "Artificial document IDs"
+sidebar_label: "Artificial document IDs"
+description: "Recognize the IDs RavenDB assigns to documents generated from Map-Reduce index results."
+sidebar_position: 6
+---
+
+import Admonition from '@theme/Admonition';
+import Panel from '@site/src/components/Panel';
+
+<Admonition type="note" title="">
+
+* An **artificial document ID** is the ID RavenDB generates for a document that a [Map-Reduce index](../../indexes/map-reduce-indexes.mdx) writes to an output collection.
+  To configure the output collection, see [Reduce results as artificial documents](../../indexes/map-reduce-indexes.mdx#reduce-results-as-artificial-documents).
+    
+* Example ID: `DailyProductSales/35/14369232530304891504`
+
+* In this article:
+   * [Artificial document ID overview](#artificial-document-id-overview)
+
+</Admonition>
+
+<Panel heading="Artificial document ID overview">
+
+* **Assigned by**  
+  The RavenDB server.
+    
+* **Description**  
+  * In a non-sharded database, you can set an output collection in the **Map-Reduce** index definition.  
+    RavenDB then saves the index results in that collection as documents, called artificial documents.
+  * You choose the output collection name. RavenDB generates the rest of the output document ID.
+  * These IDs can change when the index definition changes, so avoid relying on them as permanent references.
+    
+* **When to use**  
+  Save Map-Reduce results as artificial documents when you need to process them further, for example:
+  * Use the output collection as input to another Map-Reduce index.
+  * Run ETL tasks or subscriptions on the output collection.
+    
+* **Example**  
+  `DailyProductSales/35/14369232530304891504`
+  * `DailyProductSales` is the output collection name.
+  * `35` is the number RavenDB assigned to this version of the index.
+  * `14369232530304891504` is the hash of the reduce key values.
+
+</Panel>

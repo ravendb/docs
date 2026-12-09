@@ -1,0 +1,67 @@
+---
+title: "Seed Identity Operation"
+sidebar_label: Seed Identity
+description: "Seed the identity counter for a prefix in RavenDB to set the starting point for identity ID generation."
+sidebar_position: 2
+supported_languages: ["csharp", "java", "python", "php", "nodejs"]
+see_also:
+     - title: "Identity IDs"
+       link: "documents/document-identifiers/identity-ids/overview"
+       source: "docs"
+       path: "Documents > Document identifiers"
+     - title: "ID generation conventions"
+       link: "documents/document-identifiers/id-generation-conventions"
+       source: "docs"
+       path: "Documents > Document identifiers"
+     - title: "Document IDs"
+       link: "documents/document-identifiers/overview"
+       source: "docs"
+       path: "Documents > Document identifiers"
+     - title: "What are operations"
+       link: "client-api/operations/what-are-operations"
+       source: "docs"
+       path: "Client API > Operations"
+     - title: "Get identities"
+       link: "documents/document-identifiers/identity-ids/manage-identities-from-the-client-api/get-identities"
+       source: "docs"
+       path: "Documents > Document identifiers > Identity IDs > Manage identities - from the Client API"
+     - title: "Increment next identity"
+       link: "documents/document-identifiers/identity-ids/manage-identities-from-the-client-api/increment-next-identity"
+       source: "docs"
+       path: "Documents > Document identifiers > Identity IDs > Manage identities - from the Client API"
+---
+
+import LanguageSwitcher from "@site/src/components/LanguageSwitcher";
+import LanguageContent from "@site/src/components/LanguageContent";
+
+import SeedIdentityCsharp from './content/_seed-identity-csharp.mdx';
+import SeedIdentityJava from './content/_seed-identity-java.mdx';
+import SeedIdentityPython from './content/_seed-identity-python.mdx';
+import SeedIdentityPhp from './content/_seed-identity-php.mdx';
+import SeedIdentityNodejs from './content/_seed-identity-nodejs.mdx';
+
+
+<LanguageSwitcher supportedLanguages={frontMatter.supported_languages} />
+
+<LanguageContent language="csharp">
+   <SeedIdentityCsharp />
+</LanguageContent>
+
+<LanguageContent language="java">
+   <SeedIdentityJava />
+</LanguageContent>
+
+<LanguageContent language="python">
+   <SeedIdentityPython />
+</LanguageContent>
+
+<LanguageContent language="php">
+   <SeedIdentityPhp />
+</LanguageContent>
+
+<LanguageContent language="nodejs">
+   <SeedIdentityNodejs />
+</LanguageContent>
+
+
+

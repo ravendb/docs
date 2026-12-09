@@ -1,0 +1,371 @@
+import Admonition from '@theme/Admonition';
+import Panel from '@site/src/components/Panel';
+import ContentFrame from '@site/src/components/ContentFrame';
+import Tabs from '@theme/Tabs';
+import TabItem from '@theme/TabItem';
+
+<Admonition type="note" title="">
+
+* Use client conventions to choose which entity property holds the document ID,
+  customize the prefix and separator in HiLo IDs, or provide your own ID generator.
+  You can set a generator for the whole store or register one for a specific entity type.
+
+* Configure these conventions on `DocumentStore.getConventions()` before calling `initialize()`.  
+  See [How to set conventions](../../../client-api/configuration/conventions.mdx#how-to-set-conventions).
+
+* For rules that apply to all document IDs, including length limits and case sensitivity,
+  see the [Document ID overview](../../../documents/document-identifiers/overview.mdx).
+
+* In this article:
+   * [Conventions for all entity types](#conventions-for-all-entity-types)
+      * [setTransformClassCollectionNameToDocumentIdPrefix](#settransformclasscollectionnametodocumentidprefix)
+      * [setFindIdentityProperty](#setfindidentityproperty)
+      * [setIdentityPartsSeparator](#setidentitypartsseparator)
+      * [setDocumentIdGenerator](#setdocumentidgenerator)
+   * [Conventions for a specific entity type](#conventions-for-a-specific-entity-type)
+   * [Inheritance](#inheritance)
+
+</Admonition>
+
+<Panel heading="Conventions for all entity types">
+
+The following conventions control how the client handles document IDs through a `DocumentStore`.  
+Use them to choose the entity's ID property, customize HiLo IDs, or supply a store-wide ID generator.  
+For the full list of client conventions, see [Conventions](../../../client-api/configuration/conventions.mdx).
+
+<ContentFrame>
+
+### setTransformClassCollectionNameToDocumentIdPrefix
+
+`setTransformClassCollectionNameToDocumentIdPrefix` sets a function
+that takes a collection name and returns the prefix used in [HiLo IDs](../../../documents/document-identifiers/hilo-ids.mdx).  
+The client gets the collection name from the entity's class through the function set with `setFindCollectionName`.
+
+By default, the client converts the collection name to lowercase if it contains at most one uppercase letter.  
+For example, `Users` becomes `users`. With two or more uppercase letters, the client preserves the original casing, so `LineItems` produces the prefix `LineItems`.
+
+To always use lowercase prefixes for HiLo IDs, set this convention before calling `initialize()`.
+
+<Tabs groupId='languageSyntax'>
+<TabItem value="Use lowercase prefixes" label="Use lowercase prefixes">
+```java
+import java.util.Locale;
+
+store.getConventions().setTransformClassCollectionNameToDocumentIdPrefix(
+    collectionName -> collectionName.toLowerCase(Locale.ROOT));
+```
+</TabItem>
+</Tabs>
+
+With this setting, a document in the `LineItems` collection can receive a HiLo ID such as `lineitems/1-A`.
+
+</ContentFrame>
+<ContentFrame>
+
+### setFindIdentityProperty
+
+`setFindIdentityProperty` selects the property that holds the entity's document ID.  
+By default, the client looks for a property named exactly `id`. The selected property must be a `String`.  
+The property must have a getter or setter, and a field with the same name.  
+A field alone is not enough, even if it is public.
+
+* The client reads the ID from this property when you call `store` without an ID argument.
+* The client writes the ID to this property when assigning an ID or loading a document.
+
+The client leaves this property out of the document's JSON body.  
+When RavenDB returns a document, its ID appears as `@id` in the metadata.
+
+The client can also generate an ID for an entity without an ID property.  
+Use [`session.advanced().getDocumentId(entity)`](../../../documents/document-identifiers/overview.mdx#get-the-assigned-id) to retrieve the assigned ID.
+
+To choose a different ID property, pass a predicate to `store.getConventions().setFindIdentityProperty` before calling `initialize()`.
+The predicate receives a `PropertyDescriptor`, and the client uses the first property that matches.
+To keep `id` for other entity types, have the predicate match `id` for those types.
+
+This example uses `identifier` for `Customer` and its derived classes, and `id` for all other entity types.
+
+<Tabs groupId='languageSyntax'>
+<TabItem value="Choose the ID property" label="Choose the ID property">
+```java
+import java.lang.reflect.Method;
+
+store.getConventions().setFindIdentityProperty(property -> {
+    Method getter = property.getReadMethod();
+    boolean isCustomer = getter != null
+        && Customer.class.isAssignableFrom(getter.getDeclaringClass());
+
+    return property.getName().equals(isCustomer ? "identifier" : "id");
+});
+```
+</TabItem>
+<TabItem value="Customer class" label="Customer class">
+```java
+public class Customer {
+    private String identifier;
+    private String name;
+
+    public String getIdentifier() {
+        return identifier;
+    }
+
+    public void setIdentifier(String identifier) {
+        this.identifier = identifier;
+    }
+
+    public String getName() {
+        return name;
+    }
+
+    public void setName(String name) {
+        this.name = name;
+    }
+}
+```
+</TabItem>
+</Tabs>
+
+</ContentFrame>
+<ContentFrame>
+
+### setIdentityPartsSeparator
+
+`setIdentityPartsSeparator`
+sets the character between the prefix and the number in [HiLo IDs](../../../documents/document-identifiers/hilo-ids.mdx) generated through a `DocumentStore`.
+It defaults to `/`, as in `users/1-A`. RavenDB reserves `|` for identity ID requests.
+
+To generate HiLo IDs such as `users#1-A`, set the convention before calling `initialize()`.
+
+<Tabs groupId='languageSyntax'>
+<TabItem value="Use a custom HiLo separator" label="Use a custom HiLo separator">
+```java
+store.getConventions().setIdentityPartsSeparator('#');
+```
+</TabItem>
+</Tabs>
+
+If the effective client configuration defines a separator, it overrides this convention once the client receives it.
+To configure the separator for identity IDs and server-side IDs, use the
+[database](../../../studio/database/settings/client-configuration-per-database.mdx) or
+[server-wide](../../../studio/server/client-configuration.mdx) client configuration.
+
+Learn more in [Customizing the document ID separator](../../../documents/document-identifiers/customizing-the-document-id-separator.mdx#set-the-separator-in-client-conventions).
+
+</ContentFrame>
+<ContentFrame>
+
+### setDocumentIdGenerator
+
+`setDocumentIdGenerator` replaces the default HiLo generator for a `DocumentStore`.  
+Set it before calling `initialize()`.
+The function receives the database name and the entity and returns a `String` containing the complete document ID, including any prefix and separator.
+
+When storing an entity, the client uses an explicitly supplied ID first, then the value of the entity's ID property.  
+If the client needs to generate an ID, it uses a [matching type-specific convention](#conventions-for-a-specific-entity-type) or falls back to this generator.  
+This applies to sessions and bulk insert.
+
+This example generates IDs such as `user/bc151542-8fa7-45ac-bc04-509b343a8720` from the lowercase Java class name and a GUID.
+
+<Tabs groupId='languageSyntax'>
+<TabItem value="Generate GUID-based IDs" label="Generate GUID-based IDs">
+```java
+import java.util.Locale;
+import java.util.UUID;
+
+store.getConventions().setDocumentIdGenerator((databaseName, entity) ->
+    entity.getClass().getSimpleName().toLowerCase(Locale.ROOT) + "/" + UUID.randomUUID());
+```
+</TabItem>
+</Tabs>
+
+After configuring a custom generator, `store.getHiLoIdGenerator()` returns `null`.  
+See [Overriding HiLo ID generation](../../../documents/document-identifiers/hilo-ids.mdx#overriding-hilo-id-generation).
+
+</ContentFrame>
+
+</Panel>
+
+<Panel heading="Conventions for a specific entity type">
+
+Call `store.getConventions().registerIdConvention(clazz, function)` before `initialize()` to supply an ID generator for a specific entity type.
+When the client needs to generate an ID for a matching entity, the registered function takes precedence over the
+[store-wide generator](#setdocumentidgenerator). See [Inheritance](#inheritance) for derived classes and interface implementations.
+
+---
+
+### Example
+
+This example generates semantic IDs in the format `employees/[lastName]/[firstName]`.
+
+```java
+import net.ravendb.client.documents.DocumentStore;
+import net.ravendb.client.documents.IDocumentStore;
+import net.ravendb.client.documents.session.IDocumentSession;
+
+try (IDocumentStore store = new DocumentStore("http://localhost:8080", "SampleDB")) {
+    store.getConventions().registerIdConvention(Employee.class, (databaseName, employee) ->
+        String.format("employees/%s/%s", employee.getLastName(), employee.getFirstName()));
+
+    store.initialize();
+
+    try (IDocumentSession session = store.openSession()) {
+        Employee employee = new Employee();
+        employee.setFirstName("James");
+        employee.setLastName("Bond");
+
+        session.store(employee);
+        // employee.getId() now returns "employees/Bond/James".
+        session.saveChanges();
+    }
+}
+```
+<br/>
+
+The registration and inheritance examples use this `Employee` class.
+
+```java
+public class Employee {
+    private String id;
+    private String firstName;
+    private String lastName;
+
+    public String getId() {
+        return id;
+    }
+
+    public void setId(String id) {
+        this.id = id;
+    }
+
+    public String getFirstName() {
+        return firstName;
+    }
+
+    public void setFirstName(String firstName) {
+        this.firstName = firstName;
+    }
+
+    public String getLastName() {
+        return lastName;
+    }
+
+    public void setLastName(String lastName) {
+        this.lastName = lastName;
+    }
+}
+```
+<br/>
+
+<Admonition type="warning" title="">
+
+#### Name-based IDs can collide
+
+Two employees with the same first and last names can generate the same ID.  
+Storing both as separate objects in one session throws `NonUniqueObjectException`.  
+
+If you save them independently in single-node sessions with optimistic concurrency disabled (the default),  
+the later save replaces the earlier document's contents.
+See [What happens when the ID already exists](../../../documents/document-identifiers/semantic-ids.mdx#what-happens-when-the-id-already-exists).
+
+If an employee's name changes later, the document keeps its original ID.
+
+</Admonition>
+
+---
+
+### Syntax
+
+```java
+public <TEntity> DocumentConventions registerIdConvention(
+    Class<TEntity> clazz, BiFunction<String, TEntity, String> function);
+```
+<br/>
+
+| Parameter  | Type                                  | Description                                                                                           |
+| ---------- | ------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `clazz`    | `Class<TEntity>`                      | The entity class or interface to register the convention for.                                         |
+| `function` | `BiFunction<String, TEntity, String>` | Receives the database name and the entity and returns a `String` containing the complete document ID. |
+
+| Return value          | Description                                                              |
+| --------------------- | ------------------------------------------------------------------------ |
+| `DocumentConventions` | The same `DocumentConventions` instance, so you can chain registrations. |
+
+</Panel>
+
+<Panel heading="Inheritance">
+
+* The client selects an ID convention using the entity's runtime class.
+* A class registration also applies to derived classes, and an interface registration applies to classes that implement it.
+* A derived-class registration takes precedence over a base-class registration, regardless of registration order.
+* Registering the same class again before `initialize()` replaces its earlier registration.
+
+---
+
+### Use the base class convention
+
+Add this code inside the store's `try` block in the previous example, after the first session closes.  
+Because `EmployeeManager` derives from `Employee`, both types use the `Employee` convention.
+
+<Tabs groupId='languageSyntax'>
+<TabItem value="Store both types" label="Store both types">
+```java
+try (IDocumentSession session = store.openSession()) {
+    Employee adam = new Employee();
+    adam.setFirstName("Adam");
+    adam.setLastName("Smith");
+    session.store(adam); // employees/Smith/Adam
+
+    EmployeeManager david = new EmployeeManager();
+    david.setFirstName("David");
+    david.setLastName("Jones");
+    session.store(david); // employees/Jones/David
+
+    session.saveChanges();
+}
+```
+</TabItem>
+<TabItem value="EmployeeManager class" label="EmployeeManager class">
+```java
+public class EmployeeManager extends Employee {
+}
+```
+</TabItem>
+</Tabs>
+
+With the default collection naming convention, RavenDB stores `employees/Jones/David` in the `EmployeeManagers` collection.
+
+---
+
+### Register a convention for the derived type
+
+This example is an alternative to the preceding setup.  
+Create a new `DocumentStore` and register both conventions before calling `initialize()`.  
+The `EmployeeManager` convention generates the ID `managers/Jones/David`.
+
+```java
+try (IDocumentStore store = new DocumentStore("http://localhost:8080", "SampleDB")) {
+    // Register both conventions before calling initialize
+    store.getConventions().registerIdConvention(Employee.class, (databaseName, employee) ->
+        String.format("employees/%s/%s", employee.getLastName(), employee.getFirstName()));
+
+    store.getConventions().registerIdConvention(EmployeeManager.class, (databaseName, manager) ->
+        String.format("managers/%s/%s", manager.getLastName(), manager.getFirstName()));
+
+    store.initialize();
+
+    try (IDocumentSession session = store.openSession()) {
+        Employee adam = new Employee();
+        adam.setFirstName("Adam");
+        adam.setLastName("Smith");
+        session.store(adam); // employees/Smith/Adam
+
+        EmployeeManager david = new EmployeeManager();
+        david.setFirstName("David");
+        david.setLastName("Jones");
+        session.store(david); // managers/Jones/David
+
+        session.saveChanges();
+    }
+}
+```
+
+</Panel>

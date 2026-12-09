@@ -1,0 +1,46 @@
+---
+title: "HiLo IDs"
+sidebar_label: "HiLo IDs"
+description: "Learn how RavenDB clients request ranges for automatic document IDs and how to request a HiLo ID manually."
+sidebar_position: 1
+supported_languages: ["csharp", "java", "python", "php", "nodejs"]
+see_also:
+     - title: "ID generation conventions"
+       link: "documents/document-identifiers/id-generation-conventions"
+       source: "docs"
+       path: "Documents > Document identifiers"
+     - title: "Client-side identifier generation (HiLo)"
+       link: "https://ravendb.net/learn/inside-ravendb-book/reader/4.0/2-zero-to-ravendb#client-side-identifier-generation-hilo"
+       source: "external"
+---
+
+import LanguageSwitcher from "@site/src/components/LanguageSwitcher";
+import LanguageContent from "@site/src/components/LanguageContent";
+
+import HiLoIdsCsharp from "./content/_hilo-ids-csharp.mdx";
+import HiLoIdsJava from "./content/_hilo-ids-java.mdx";
+import HiLoIdsPython from "./content/_hilo-ids-python.mdx";
+import HiLoIdsPhp from "./content/_hilo-ids-php.mdx";
+import HiLoIdsNodejs from "./content/_hilo-ids-nodejs.mdx";
+
+<LanguageSwitcher supportedLanguages={frontMatter.supported_languages} />
+
+<LanguageContent language="csharp">
+    <HiLoIdsCsharp />
+</LanguageContent>
+
+<LanguageContent language="java">
+    <HiLoIdsJava />
+</LanguageContent>
+
+<LanguageContent language="python">
+    <HiLoIdsPython />
+</LanguageContent>
+
+<LanguageContent language="php">
+    <HiLoIdsPhp />
+</LanguageContent>
+
+<LanguageContent language="nodejs">
+    <HiLoIdsNodejs />
+</LanguageContent>

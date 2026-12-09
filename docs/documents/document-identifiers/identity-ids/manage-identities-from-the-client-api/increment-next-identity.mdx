@@ -1,0 +1,67 @@
+---
+title: "Increment Next Identity Operation"
+sidebar_label: Increment Next Identity
+description: "Increment the identity counter for a prefix in RavenDB, advancing the sequence used for identity ID generation."
+sidebar_position: 1
+supported_languages: ["csharp", "java", "python", "php", "nodejs"]
+see_also:
+     - title: "Identity IDs"
+       link: "documents/document-identifiers/identity-ids/overview"
+       source: "docs"
+       path: "Documents > Document identifiers"
+     - title: "ID generation conventions"
+       link: "documents/document-identifiers/id-generation-conventions"
+       source: "docs"
+       path: "Documents > Document identifiers"
+     - title: "Document IDs"
+       link: "documents/document-identifiers/overview"
+       source: "docs"
+       path: "Documents > Document identifiers"
+     - title: "What are operations"
+       link: "client-api/operations/what-are-operations"
+       source: "docs"
+       path: "Client API > Operations"
+     - title: "Get identities"
+       link: "documents/document-identifiers/identity-ids/manage-identities-from-the-client-api/get-identities"
+       source: "docs"
+       path: "Documents > Document identifiers > Identity IDs > Manage identities - from the Client API"
+     - title: "Seed identity"
+       link: "documents/document-identifiers/identity-ids/manage-identities-from-the-client-api/seed-identity"
+       source: "docs"
+       path: "Documents > Document identifiers > Identity IDs > Manage identities - from the Client API"
+---
+
+import LanguageSwitcher from "@site/src/components/LanguageSwitcher";
+import LanguageContent from "@site/src/components/LanguageContent";
+
+import IncrementNextIdentityCsharp from './content/_increment-next-identity-csharp.mdx';
+import IncrementNextIdentityJava from './content/_increment-next-identity-java.mdx';
+import IncrementNextIdentityPython from './content/_increment-next-identity-python.mdx';
+import IncrementNextIdentityPhp from './content/_increment-next-identity-php.mdx';
+import IncrementNextIdentityNodejs from './content/_increment-next-identity-nodejs.mdx';
+
+
+<LanguageSwitcher supportedLanguages={frontMatter.supported_languages} />
+
+<LanguageContent language="csharp">
+   <IncrementNextIdentityCsharp />
+</LanguageContent>
+
+<LanguageContent language="java">
+   <IncrementNextIdentityJava />
+</LanguageContent>
+
+<LanguageContent language="python">
+   <IncrementNextIdentityPython />
+</LanguageContent>
+
+<LanguageContent language="php">
+   <IncrementNextIdentityPhp />
+</LanguageContent>
+
+<LanguageContent language="nodejs">
+   <IncrementNextIdentityNodejs />
+</LanguageContent>
+
+
+
