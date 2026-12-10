@@ -277,7 +277,7 @@ var elasticsearchEtlConfig = new ElasticSearchEtlConfiguration
             // Elasticsearch Index name
             IndexName = "orders",
             // The Elasticsearch document property that will contain the source RavenDB document id.
-            // Make sure this property is also defined inside the transform script.
+            // If the transform script does not add this property, the ETL task will add it.
             DocumentIdProperty = "DocId",
             InsertOnlyMode = false
         \},

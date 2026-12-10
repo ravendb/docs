@@ -279,7 +279,7 @@ await operation.waitForCompletion();
 | **operateOnTypes** | `DatabaseItemType[]` | Indicates what should be exported. <br/> Default: `Indexes`, `Documents`, `RevisionDocuments`, `Conflicts`, `DatabaseRecord`, `Identities`, `CompareExchange`, `Subscriptions` |
 | **operateOnDatabaseRecordType** | `DatabaseRecordItemType[]` | Indicates what should be exported from the database record. <br/> Default: `Client`, `ConflictSolverConfig`, `Expiration`, `ExternalReplications`, `PeriodicBackups`, `RavenConnectionStrings`, `RavenEtls`, `Revisions`, `SqlConnectionStrings`, `Sorters`, `SqlEtls`, `HubPullReplications`, `SinkPullReplications` |
 | **includeExpired** | `boolean` | Should expired documents be exported. <br/> Default: `true` |
-| **includeArtificial** | `boolean` | Should artificial documents be exported. <br/> Default: `false` |
+| **includeArtificial** | `boolean` | Should [artificial documents](../../../indexes/map-reduce-indexes.mdx#reduce-results-as-artificial-documents) be exported. <br/> Default: `false` |
 | **removeAnalyzers** | `boolean` | Should analyzers be removed from indexes. <br/> Default: `false` |
 | **transformScript** | `string` | JavaScript applied to every exported document. See [TransformScript](../../../client-api/smuggler/what-is-smuggler.mdx#transformscript). |
 | **maxStepsForTransformScript** | `number` | Maximum number of steps the transform script can run before failing. <br/> Default: `10000` |
@@ -295,7 +295,7 @@ await operation.waitForCompletion();
 | **operateOnTypes** | `DatabaseItemType[]` | Indicates what should be imported. <br/> Default: `Indexes`, `Documents`, `RevisionDocuments`, `Conflicts`, `DatabaseRecord`, `Identities`, `CompareExchange`, `Subscriptions` |
 | **operateOnDatabaseRecordType** | `DatabaseRecordItemType[]` | Indicates what should be imported into the database record. <br/> Default: `Client`, `ConflictSolverConfig`, `Expiration`, `ExternalReplications`, `PeriodicBackups`, `RavenConnectionStrings`, `RavenEtls`, `Revisions`, `SqlConnectionStrings`, `Sorters`, `SqlEtls`, `HubPullReplications`, `SinkPullReplications` |
 | **includeExpired** | `boolean` | Should expired documents be imported. <br/> Default: `true` |
-| **includeArtificial** | `boolean` | Should artificial documents be imported. <br/> Default: `false` |
+| **includeArtificial** | `boolean` | Should artificial documents be imported. <br/> Default: `false` <br/> If the imported data also contains the map-reduce index that created the artificial documents, RavenDB will import the documents but [fail to create the index](../../../studio/database/tasks/import-data/import-data-file.mdx#import-options). |
 | **removeAnalyzers** | `boolean` | Should analyzers be removed from indexes. <br/> Default: `false` |
 | **transformScript** | `string` | JavaScript applied to every imported document. See [TransformScript](../../../client-api/smuggler/what-is-smuggler.mdx#transformscript). |
 | **maxStepsForTransformScript** | `number` | Maximum number of steps the transform script can run before failing. <br/> Default: `10000` |

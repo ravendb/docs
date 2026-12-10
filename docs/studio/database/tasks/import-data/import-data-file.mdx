@@ -87,6 +87,13 @@ Select the entities that you want to import:
 
 Options that are selected but have no matching items in the imported file are skipped during import.  
 
+<Admonition type="note" title="Artificial documents are not imported by default" id="artificial-documents-are-not-imported-by-default" href="#artificial-documents-are-not-imported-by-default">
+If you include [artificial documents](../../../../studio/database/indexes/create-map-reduce-index.mdx#saving-map-reduce-results-in-a-collection-artificial-documents) and the file also contains the map-reduce index that created them,
+RavenDB will import the documents first and then fail to create the index,
+because a map-reduce index cannot save its results to a collection that already holds documents.  
+RavenDB will import the rest of the file, and the import results will show an error for the index.  
+</Admonition>
+
 **3. Imported file is encrypted**  
 Enable this option when importing from an encrypted file, and provide the decryption key.  
 Make sure that **Encrypt exported file** was enabled when exporting from the source database.  
