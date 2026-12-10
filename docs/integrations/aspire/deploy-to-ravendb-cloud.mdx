@@ -37,10 +37,13 @@ import ContentFrame from "@site/src/components/ContentFrame";
      and gives every application that uses the server the product's node URLs and a client certificate of its own.
 
 * Every deployment starts with a **plan** that shows what the deployment will do, before anything is built or changed.  
-  A change to a product's size, which costs money, is applied only when it is explicitly approved.
+  A change to the product, which can change its cost, is applied only when it is explicitly approved.
 
 * The package is a preview, so its API may still change.  
   The applications that use the server are deployed with Docker Compose.
+
+* The full reference, including continuous deployment and troubleshooting, is available in the package's
+  [README](https://github.com/CommunityToolkit/Aspire/tree/main/src/CommunityToolkit.Aspire.Hosting.RavenDB.Cloud).
 
 * In this article:
    * [Prerequisites](#prerequisites)
@@ -58,8 +61,11 @@ import ContentFrame from "@site/src/components/ContentFrame";
 * **A RavenDB Cloud API key**  
   Create a key in the [API tab](/cloud/portal/cloud-portal-api-tab) of the RavenDB Cloud portal.  
   The key acts as the account owner on every product of the account: keep it in a secret parameter of the AppHost,
-  and never in source control.  
-  A key expires after at most 12 months.
+  and never in source control.
+   * A key expires after 12 months at most, and RavenDB Cloud sends no reminder before it does.
+   * Aspire saves the key in plain text in its deployment state (`~/.aspire/deployments`) on the machine that deploys,
+     and the saved value wins over a new one from the environment.  
+     After replacing the key, deploy once with `aspire deploy --clear-cache`.
 
 * **Docker Compose**  
   The applications that use the server must be deployed with Docker Compose,
@@ -179,8 +185,8 @@ older versions ignore the certificate.
 
 ### Choose a spec
 
-The spec describes everything that decides the product's cost and where its data lives.  
-None of its values has a default.
+The spec sets everything that decides what the product costs and where the product's data lives.  
+Every spec value must be set, except IOPS and throughput.
 
 | Value                      | Description                                                                                                 |
 |----------------------------|-------------------------------------------------------------------------------------------------------------|
@@ -190,7 +196,7 @@ None of its values has a default.
 | Disk size and storage type | The data disk's size in GB and its type, `SsdStandard` or `SsdPremium`.                                     |
 | Disk layout                | Where the data lives: `SingleDataDisk` on a data disk of its own, or `RootOnly` on the system disk.         |
 | Release channel            | The RavenDB version line, such as `Stable72`.                                                               |
-| IOPS and throughput        | Optional, for premium disks.                                                                                |
+| IOPS and throughput        | Optional, for premium disks. When they are omitted, the cloud provider's default is used.                   |
 
 To see the values the account can choose, run the plan:
 
@@ -259,20 +265,31 @@ To move to another tier, provider, or region, create a product under a new name 
 The plan is the first step of every deployment.  
 It compares the product with the AppHost and shows one line per decision:
 
-| Line                        | Meaning                                                                                                                   | Stops the deployment |
-|-----------------------------|---------------------------------------------------------------------------------------------------------------------------|----------------------|
-| `create`                    | There is no product with the name; the deployment creates it from the spec.                                               | No                   |
-| `no changes`                | The product matches the spec.                                                                                             | No                   |
-| `change`                    | The product differs in something RavenDB Cloud can change: instance type, disk size, storage type, IOPS, or throughput.   | Until approved       |
-| `impossible`                | The tier, provider, region, release channel, or disk layout differ, or the disk size is one RavenDB Cloud cannot move to. | Yes                  |
-| `name`                      | A terminated product, or one still being terminated, holds the name.                                                      | Yes                  |
-| `allowed IPs`               | A declared IP range is not allowed on the product.                                                                        | Yes                  |
-| `wide allowed IPs`          | A declared IP range is wider than `/16` (IPv4) or `/48` (IPv6).                                                           | No                   |
-| `unreachable`               | The product does not answer the machine that deploys.                                                                     | Yes                  |
-| `other certificates`        | The product has certificates this AppHost does not issue; the deployment leaves them alone.                               | No                   |
-| `missing`                   | The attached product does not exist.                                                                                      | Yes                  |
-| `error`, `awaiting payment` | RavenDB Cloud could not set the product up, or waits for a payment. See the portal.                                       | Yes                  |
-| `no target`                 | An application is not deployed with Docker Compose, or has more than one compute environment.                             | Yes                  |
+| Line                        | Meaning                                                                                                                                           | Stops the deployment |
+|-----------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------|----------------------|
+| `create`                    | There is no product with the name; the deployment creates it from the spec.                                                                       | No                   |
+| `no changes`                | The product matches the spec.                                                                                                                     | No                   |
+| `change`                    | The product differs in something RavenDB Cloud can change: instance type, disk size, storage type, IOPS, or throughput.                           | Until approved       |
+| `impossible`                | The tier, provider, region, release channel, or disk layout differ, or the disk size is one RavenDB Cloud cannot move to.                         | Yes                  |
+| `name`                      | A terminated product, or one still being terminated, holds the name.                                                                              | Yes                  |
+| `allowed IPs`               | A declared IP range is not allowed on the product.                                                                                                | Yes                  |
+| `wide allowed IPs`          | A declared IP range is wider than `/16` (IPv4) or `/48` (IPv6).                                                                                   | No                   |
+| `unreachable`               | The product does not answer the machine that deploys.                                                                                             | Yes                  |
+| `other certificates`        | The product has certificates this AppHost does not issue; the deployment leaves them alone.                                                       | No                   |
+| `attach`                    | The product the AppHost attaches to exists; the deployment uses it as it is.                                                                      | No                   |
+| `missing`                   | The attached product does not exist.                                                                                                              | Yes                  |
+| `error`, `awaiting payment` | RavenDB Cloud could not set the product up, or waits for a payment. See the portal.                                                               | Yes                  |
+| `no target`                 | An application is not deployed with Docker Compose, or has more than one compute environment.                                                     | Yes                  |
+| A line without a label      | A value is missing, not valid, or not offered: the allowed IP ranges, the `Subdomain`, or a spec value. The line says what RavenDB Cloud accepts. | Yes                  |
+
+<Admonition type="note" title="">
+#### A disk that RavenDB Cloud grew:
+RavenDB Cloud grows a product's disk when it fills up, and a disk never shrinks.
+* The plan then stops with `impossible`: set the disk size in the AppHost to the size the plan shows.  
+  That size is accepted even when it is not one of the sizes offered for new products.
+* To make the disk bigger yourself, set one of the sizes RavenDB Cloud lists for that disk.  
+  The plan names these sizes when the AppHost asks for another size.
+</Admonition>
 
 <ContentFrame>
 
@@ -290,15 +307,6 @@ never from configuration files, so a committed file cannot approve future change
 In CI, set the variable only in a job that a person approves.
 
 </ContentFrame>
-
-<Admonition type="note" title="">
-#### A disk that RavenDB Cloud grew:
-RavenDB Cloud grows a product's disk when it fills up, and a disk never shrinks.
-* The plan then stops with `impossible`: set the disk size in the AppHost to the size the plan shows.  
-  That size is accepted even when it is not one of the sizes offered for new products.
-* To make the disk bigger yourself, set one of the sizes RavenDB Cloud lists for that disk.  
-  The plan names these sizes when the AppHost asks for another size.
-</Admonition>
 
 </Panel>
 
@@ -323,8 +331,11 @@ to the databases the application references, and to no other database.
 * The certificates are named `aspire.<application>` on a managed product, and `aspire.<client name>.<application>`
   on an attached product.
 * The previous certificates are revoked once the applications run with the new ones.
-* The deployment revokes only certificates it issued.  
-  A certificate that only shares the name, such as one with `Operator` clearance created in the Studio, is left alone.
+* The deployment revokes only certificates that match the ones it issues: named as above, with **ValidUser** clearance,
+  and with **Admin** access only to databases the AppHost declares.  
+  A certificate that only shares the name, such as one with `Operator` clearance created in Studio, is left alone.
+* The applications' certificates are written in plain text to `aspire-output/.env.<environment>` on the machine that deploys.  
+  Keep that folder out of source control and out of CI artifacts.
 
 <Admonition type="note" title="">
 Admin access to a database includes its ongoing tasks.  
@@ -338,7 +349,7 @@ A task that an application creates, such as an ETL task, keeps running after the
 
 To create databases and application certificates, the deployment uses the product's client certificate,
 which it downloads through the [Cloud API](/cloud/cloud-api).  
-The deployment never gives this certificate to an application, and deletes it when the deployment ends.
+The deployment never gives this certificate to an application, and never writes it to the deployment's output files.
 
 </ContentFrame>
 
@@ -350,6 +361,8 @@ RavenDB Cloud accepts connections only from a product's allowed IP ranges,
 and the Cloud API sets these ranges only when it creates the product.  
 A product the deployment creates gets the ranges declared in the AppHost with `WithAllowedIps`.
 
+* Creating a product requires at least one declared range.  
+  Without one the plan stops the deployment, because the Cloud API cannot add ranges later.
 * On every deployment, the plan checks that each declared range is allowed on the product,
   and that the product answers the machine that deploys.  
   Add a missing range in the RavenDB Cloud portal.
@@ -396,8 +409,3 @@ cloud =>
 * A product the AppHost is attached to is never terminated.
 
 </Panel>
-
-<Admonition type="note" title="">
-The full reference, including continuous deployment and troubleshooting, is available in the package's
-[README](https://github.com/CommunityToolkit/Aspire/tree/main/src/CommunityToolkit.Aspire.Hosting.RavenDB.Cloud).
-</Admonition>

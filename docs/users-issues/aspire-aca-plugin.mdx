@@ -8,14 +8,15 @@ description: "Understand the file system incompatibility between RavenDB and Azu
 We've been receiving questions about running RavenDB on Aspire with Azure Container Apps plugin. 
 While it is possible to run RavenDB on Azure Container Apps, we **strongly discourage** it for production workloads.
 
-To run the server on a managed RavenDB instead, use RavenDB Cloud: the Aspire RavenDB Cloud integration deploys it with `aspire deploy`,
-for applications deployed with Docker Compose. See [Aspire: Deploy to RavenDB Cloud](../integrations/aspire/deploy-to-ravendb-cloud.mdx).
-
 - Azure Container Apps is not a good fit for RavenDB, as it supports only network file systems (e.g. `smb2`, `nfs`), which are not supported by RavenDB, as they are not durable enough to guarantee the durability of the writes required by RavenDB.
 - We've been testing different scenarios, and sometimes data was lost, sometimes the database was not able to start at all, not being able to acquire a lock on file
 - We've been encountering random exceptions, like the one below:
 
 ![](./assets/aca-2.png)
+
+To run RavenDB as a managed service instead, use RavenDB Cloud: the Aspire RavenDB Cloud integration deploys the server there
+with `aspire deploy`, for applications deployed with Docker Compose.
+See [Aspire: Deploy to RavenDB Cloud](../integrations/aspire/deploy-to-ravendb-cloud.mdx).
 
 ### Port and protocol issues
 

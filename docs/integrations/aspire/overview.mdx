@@ -97,7 +97,7 @@ await builder.build().run();
 <br/>
 
 `aspire run` starts the RavenDB container and creates the databases declared with `ensureCreated`.  
-For the full AppHost API, such as data volumes and secured servers, see
+For the full AppHost API, such as data volumes and secure servers, see
 [Set up RavenDB in the AppHost](https://aspire.dev/integrations/databases/ravendb/ravendb-host/) on aspire.dev.
 
 </Panel>
@@ -114,7 +114,7 @@ builder.AddRavenDBClient("orders");
 
 The application then gets `IDocumentStore`, `IDocumentSession`, and `IAsyncDocumentSession` from dependency injection.
 
-The client reads the node URLs, the database name, and the client certificate of a secured server from configuration,
+The client reads the node URLs, the database name, and the client certificate of a secure server from configuration,
 which the AppHost provides.  
 The same application code therefore works with the local container and with a server on RavenDB Cloud.
 
