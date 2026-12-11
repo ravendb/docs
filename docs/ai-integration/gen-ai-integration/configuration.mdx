@@ -1,0 +1,86 @@
+---
+title: "GenAI Integration: Configuration"
+description: "Configure how long a RavenDB GenAI task can spend handling each context object's request."
+sidebar_label: "Configuration"
+sidebar_position: 6
+see_also:
+     - title: "GenAI Integration: Overview"
+       link: "ai-integration/gen-ai-integration/overview"
+       source: "docs"
+       path: "AI Integration > GenAI Integration"
+     - title: "Create GenAI Task: API"
+       link: "ai-integration/gen-ai-integration/create-gen-ai-task/create-gen-ai-task_api"
+       source: "docs"
+       path: "AI Integration > GenAI Integration > Create GenAI Task"
+     - title: "ETL Configuration"
+       link: "server/configuration/etl-configuration"
+       source: "docs"
+       path: "Server > Configuration"
+     - title: "AI features configuration options"
+       link: "ai-integration/configuration"
+       source: "docs"
+       path: "AI Integration"
+---
+
+import Admonition from '@theme/Admonition';
+import ContentFrame from '@site/src/components/ContentFrame';
+
+<Admonition type="note" title="">
+
+* For an overview of configuration keys and the different ways to set them,
+  see the [Configuration overview](../../server/configuration/configuration-options.mdx) article.
+
+* The following configuration key is available for **GenAI tasks**:
+  * [Ai.GenAi.GenAiSendToModelTimeoutInSec](#aigenaigenaisendtomodeltimeoutinsec)  
+
+* GenAI tasks also use [ETL.MaxFallbackTimeInSec](../../server/configuration/etl-configuration.mdx#etlmaxfallbacktimeinsec),
+  which limits the delay before a task in fallback mode retries a failed batch.
+  RavenDB may add up to 10% to the base retry delay to spread out retries.
+
+</Admonition>
+
+---
+
+<ContentFrame>
+
+### Ai.GenAi.GenAiSendToModelTimeoutInSec
+
+* This key specifies the maximum time, in seconds, for handling a context object's request.  
+  Each request has its own timeout.
+
+* The timer starts when RavenDB begins handling the context object's request, after any wait for another request to finish.
+  The timeout covers the whole exchange with the model for that context object,
+  including downloading attachments kept in remote storage and any follow-up calls to the model.  
+
+* When a context object times out, RavenDB cancels the request and records an error for the document.  
+  The context object is **not** [marked as processed](../../ai-integration/gen-ai-integration/overview.mdx#tracking-of-processed-document-parts),
+  so the next time the task processes the document, it retries that context object.  
+
+  * If every context object in the batch that wasn't already processed timed out or hit another transient error,  
+    the task enters fallback mode and retries the batch after a delay.
+
+  * If only some of the context objects that still needed processing timed out or hit another transient error,
+    the task saves any successful results. For each document with a transient failure, it sets the `@refresh`
+    metadata property to 10 minutes later, unless the document already has that property.  
+
+    Adding `@refresh` updates the document, so the task can retry the failed context objects in a later batch
+    before the scheduled refresh. If document refresh is enabled for the database,
+    [refreshing the document](../../documents/document-refresh/client-api.mdx#the-refresh-process) updates it again,
+    giving the task another chance to retry context objects that still need processing.  
+    If a context object in the batch hit a provider rate limit, the task then also enters fallback mode.  
+
+* After a timeout, the task limits processing to one model request at a time and can gradually raise the limit
+  back to the configured [MaxConcurrency](../../ai-integration/gen-ai-integration/create-gen-ai-task/create-gen-ai-task_api.mdx#genaiconfiguration) as later batches complete without transient errors.
+
+* The timeout also applies to **Test model** runs in Studio.  
+
+* Raise this value if the model needs more time to respond,  
+  for example when context objects are large or include attachments.
+
+---
+
+- **Type**: `int`
+- **Default**: `60`
+- **Scope**: Server-wide or per database
+
+</ContentFrame>
