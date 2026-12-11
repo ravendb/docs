@@ -1,0 +1,134 @@
+---
+title: "Aspire: Overview"
+sidebar_label: "Overview"
+description: "Use the Aspire Community Toolkit's RavenDB integrations to run RavenDB in an Aspire application during development, connect the application's code to it, and deploy it to RavenDB Cloud."
+sidebar_position: 0
+see_also:
+     - title: "Aspire: Deploy to RavenDB Cloud"
+       link: "integrations/aspire/deploy-to-ravendb-cloud"
+       source: "docs"
+       path: "Integrations > Aspire"
+     - title: "Integrating RavenDB with .NET Aspire"
+       link: "https://ravendb.net/articles/integrating-ravendb-with-net-aspire-project-for-enhanced-development"
+       source: "external"
+---
+
+import Admonition from '@theme/Admonition';
+import Tabs from '@theme/Tabs';
+import TabItem from '@theme/TabItem';
+import Panel from "@site/src/components/Panel";
+import ContentFrame from "@site/src/components/ContentFrame";
+
+# Aspire: Overview
+<Admonition type="note" title="">
+
+* [Aspire](https://aspire.dev) lets you describe an application and the services it uses in code, in a project called
+  the **AppHost**.  
+  `aspire run` runs the application and its services on your machine, and `aspire deploy` deploys them.
+
+* The [Aspire Community Toolkit](https://github.com/CommunityToolkit/Aspire) provides three RavenDB packages,
+  maintained by the RavenDB team: one that runs RavenDB in the AppHost, one that connects the application's code to it,
+  and one that deploys it to RavenDB Cloud.
+
+* In this article:
+   * [The RavenDB packages](#the-ravendb-packages)
+   * [Running RavenDB in the AppHost](#running-ravendb-in-the-apphost)
+   * [Connecting the application](#connecting-the-application)
+   * [Deploying to RavenDB Cloud](#deploying-to-ravendb-cloud)
+
+</Admonition>
+
+<Panel heading="The RavenDB packages">
+
+| Package                                                                                                                       | Used in     | Purpose                                                                               |
+|-------------------------------------------------------------------------------------------------------------------------------|-------------|---------------------------------------------------------------------------------------|
+| [CommunityToolkit.Aspire.Hosting.RavenDB](https://www.nuget.org/packages/CommunityToolkit.Aspire.Hosting.RavenDB)             | AppHost     | Runs a RavenDB server in a container during `aspire run`, and declares its databases. |
+| [CommunityToolkit.Aspire.RavenDB.Client](https://www.nuget.org/packages/CommunityToolkit.Aspire.RavenDB.Client)               | Application | Registers the document store and sessions, with health checks and tracing.            |
+| [CommunityToolkit.Aspire.Hosting.RavenDB.Cloud](https://www.nuget.org/packages/CommunityToolkit.Aspire.Hosting.RavenDB.Cloud) | AppHost     | Deploys the server to RavenDB Cloud during `aspire deploy`.                           |
+
+</Panel>
+
+<Panel heading="Running RavenDB in the AppHost">
+
+Add the hosting package to the AppHost:
+
+```shell
+aspire add CommunityToolkit.Aspire.Hosting.RavenDB
+```
+<br/>
+
+Then declare the RavenDB server and its databases,  
+and reference a database from every application that uses it:
+
+<Tabs groupId='apphostLanguage'>
+<TabItem value="csharp" label="C#">
+
+```csharp
+var builder = DistributedApplication.CreateBuilder(args);
+
+var orders = builder.AddRavenDB("ravendb")
+    .AddDatabase("orders", ensureCreated: true);
+
+builder.AddProject<Projects.Api>("api")
+    .WithReference(orders)
+    .WaitFor(orders);
+
+builder.Build().Run();
+```
+
+</TabItem>
+<TabItem value="typescript" label="TypeScript">
+
+```typescript
+const builder = await createBuilder();
+
+const ravendb = await builder.addRavenDB("ravendb");
+const orders = await ravendb.addDatabase("orders", { ensureCreated: true });
+
+const api = await builder.addDotnetProject("api", "../Api/Api.csproj");
+await api.withReference(orders);
+await api.waitFor(orders);
+
+await builder.build().run();
+```
+
+</TabItem>
+</Tabs>
+<br/>
+
+`aspire run` starts the RavenDB container and creates the databases declared with `ensureCreated`.  
+For the full AppHost API, such as data volumes and secure servers, see
+[Set up RavenDB in the AppHost](https://aspire.dev/integrations/databases/ravendb/ravendb-host/) on aspire.dev.
+
+</Panel>
+
+<Panel heading="Connecting the application">
+
+In the application, add the client package and register the client under the name the AppHost references
+the database by:
+
+```csharp
+builder.AddRavenDBClient("orders");
+```
+<br/>
+
+The application then gets `IDocumentStore`, `IDocumentSession`, and `IAsyncDocumentSession` from dependency injection.
+
+The client reads the node URLs, the database name, and the client certificate of a secure server from configuration,
+which the AppHost provides.  
+The same application code therefore works with the local container and with a server on RavenDB Cloud.
+
+For the client's settings, and for applications written in other languages, see
+[Connect to RavenDB](https://aspire.dev/integrations/databases/ravendb/ravendb-connect/) on aspire.dev.
+
+</Panel>
+
+<Panel heading="Deploying to RavenDB Cloud">
+
+With the RavenDB Cloud package, `aspire run` keeps running the local container,
+while `aspire deploy` runs the server on RavenDB Cloud and gives every application
+the product's node URLs and a client certificate of its own.
+
+See [Aspire: Deploy to RavenDB Cloud](../aspire/deploy-to-ravendb-cloud.mdx).
+
+</Panel>
