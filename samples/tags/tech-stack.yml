@@ -8,6 +8,8 @@ nextjs:
     label: "Next.js"
 python:
     label: "Python"
+fastapi:
+    label: "FastAPI"
 java:
     label: "Java"
 php:
