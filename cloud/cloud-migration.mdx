@@ -1,7 +1,7 @@
 ---
 title: "Cloud: Migration"
 sidebar_label: Migration
-description: "Migrate databases to and from RavenDB Cloud using live instance import, file import, or backup restore between any RavenDB versions."
+description: "Migrate databases to and from RavenDB Cloud using live instance import or file import between any RavenDB versions."
 sidebar_position: 5
 ---
 
@@ -30,7 +30,7 @@ You can easily migrate your database using the [import data from RavenDB](../7.2
 In order to do so, the **source server** needs to have the **destination server's cluster certificate**.
 
 Open the [Management Studio](../7.2/studio/overview) of each server.
-Each server's Studio is available in the [Portal](../cloud/portal/cloud-portal.mdx#cloud-portal)'s 
+Each server's Studio is available in the [Portal](../cloud/portal/cloud-portal.mdx)'s 
 [Product tab](../cloud/portal/cloud-portal-products-tab.mdx#managing-an-existing-product).  
 
 Learn how to [install the certificate and access RavenDB Cloud Studio](../cloud/cloud-overview.mdx#ravendb-studio---graphic-user-interface) if this is your first time using Cloud Studio.
@@ -59,7 +59,7 @@ In the Destination Server, create or select an empty database and open its **Tas
 2. Select **Import Data**.  
 3. Select the **From RavenDB** tab.  
 4. Select the destination server.  
-5. **Make sure that you are not writing over data that you want to keep**. One option is [to start a new database with the studio](https://ravendb.net/docs/article-page/5.2/csharp/studio/database/create-new-database/general-flow).  If you create a new one, choose the new database server in step 4 (above).  
+5. **Make sure that you are not writing over data that you want to keep**. One option is [to start a new database with the studio](../7.2/studio/database/create-new-database/general-flow).  If you create a new one, choose the new database server in step 4 (above).  
 6. Enter the URL of the source server and choose which data to migrate.  
 7. Click **Migrate Database**  
 
@@ -70,9 +70,10 @@ In the Destination Server, create or select an empty database and open its **Tas
 ## Import From File
   
 Another option is to [export a database](../7.2/studio/database/tasks/export-database) from the source server in the
-`.ravenDBDump` format, and upload it to another database using the
+`.ravendbdump` format, and upload it to another database using the
 [import data from file](../7.2/studio/database/tasks/import-data/import-data-file) operation.
 This option doesn't require passing certificates:  
+
 #### First export the data from source server  
 
 ![Export Data to File](./assets/studio-view-export-database-tofile-steps.png)
@@ -83,6 +84,7 @@ This option doesn't require passing certificates:
 4. Select desired options.  
  Note that **Encrypt Exported File** is off by default.  
 5. After choosing which data to export, click **Export Database**.  
+
 #### Next import the data to destination server from file
 
 ![Import Data from File](./assets/studio-view-import-fromfile-steps.png)
@@ -90,7 +92,7 @@ This option doesn't require passing certificates:
 1. In the destination server, go to **Tasks** tab.  
 2. Select **Import Data**.  
 3. **Make sure that you are not writing over data that you want to keep**.  
- One option is [to start a new database with the studio](https://ravendb.net/docs/article-page/5.2/csharp/studio/database/create-new-database/general-flow).  
+ One option is [to start a new database with the studio](../7.2/studio/database/create-new-database/general-flow).  
 4. Select the `.ravendbdump` file that you previously exported from the source server.  
 5. Select desired options.  
  **If you encrypted while exporting** make sure to select **imported file is encrypted**.  

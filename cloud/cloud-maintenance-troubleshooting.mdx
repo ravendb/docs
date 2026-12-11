@@ -57,10 +57,10 @@ they happen. See [Alerts](#alerts).
 ## Nodes Availability
 
 The **Nodes Availability** section shows the availability status of each node within your cluster.
-It provides a real-time, visual overview of how reliably each node has performed over the *last 30 days*.
+It provides a visual overview of how reliably each node has performed over the *last 30 days*, refreshed daily.
 
 Each node is represented by a gauge showing its availability percentage, helping you quickly assess the overall health of your system.
-The availability is calculated based on whether the node has been up and responsive.
+The availability is 100% minus the share of time in which the node was not responding, rounded to two decimal places.
 
 ### Availability Status Thresholds
 
@@ -236,3 +236,9 @@ This is by design, but worth knowing before you rely on an alert:
 If your alerts matter to your operations, prefer a **shared alias** over an individual's mailbox as a rule's only
 recipient. An alias is not affected when people join or leave the account.
 </Admonition>
+
+## Maintenance operations
+
+Operations that take a node down - such as patching, resizing, storage changes and restarts - wait until the rest of
+the cluster can safely run without that node. On a multi-node product, a node restart you request from the
+[Maintenance Zone](./portal/cloud-portal-products-tab.mdx#maintenance-and-danger-zones) does not go ahead otherwise.

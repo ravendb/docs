@@ -79,23 +79,31 @@ form opens with the email already filled in.
 See [Login with Google, GitHub or Microsoft](../cloud/cloud-overview.mdx#login-with-google-github-or-microsoft).
 </Admonition>
 
-1. **Email**
+Subscribing through [AWS Marketplace](../cloud/cloud-aws-marketplace.mdx) or
+[Microsoft Azure Marketplace](../cloud/cloud-microsoft-azure-marketplace.mdx) uses a shorter version of this wizard,
+without the billing and payment steps.
+
+1. **Email address**
 2. **Account information**
 3. **Billing information**
 4. **Payment information**
 5. **Summary**
-#### 1. Email
+#### 1. Email address
 ![Registration page: Email Address](./assets/registration-page-email-address.png)
 
 - Provide your email address.
-- Read the **terms & conditions** and the **privacy policy**.
-- Click the **Continue** button.
+- Click the **Continue** button. By continuing, you agree to the **Terms & Conditions** and confirm that you have read
+  the **Privacy Policy**, both linked under the field.
 #### 2. Account information
-![Registration page: Domain Name](./assets/registration-page-domain-name-and-account-type.png)
+![Registration page: Account information - domain name and the Regular and HIPAA account types](./assets/registration-page-domain-name-and-account-type.png)
 
-- Enter an unoccupied domain name of your choice, that would be used for your cloud products.  
-  The domain name is typically your organization or project name and will be used in all your products' URLs. The procedure will check this name's availability.
-- Select your account type. For typical purposes, select the **Regular** button. If you need a *HIPAA-compliant* account, select the **HIPAA** button.
+- Under *Configure your account domain name*, enter an unoccupied domain name of your choice, that would be used for
+  your cloud products.  
+  The domain name is typically your organization or project name and will be used in all your products' URLs.
+  It can contain letters, digits and hyphens, and cannot start or end with a hyphen. The page checks the name's
+  availability and shows *Domain name is taken.* if it is already in use.
+- Under *Select account type*, select **Regular** for typical purposes, or **HIPAA** if you need a *HIPAA-compliant*
+  account. Selecting **HIPAA** opens the *HIPAA Business Associate Agreement*; click **Sign Agreement** to accept it.
 - Click the **Continue** button.
 #### 3. Billing information
 ![Registration page: Billing information](./assets/registration-page-billing-information.png)
@@ -104,7 +112,7 @@ See [Login with Google, GitHub or Microsoft](../cloud/cloud-overview.mdx#login-w
 - Click the **Continue** button.
 
 <Admonition type="info" title="">
-Click the **Skip Billing Information** button if you prefer to evaluate the cloud service for now using the free product.
+Click the **Skip billing information** button if you prefer to evaluate the cloud service for now using the free product.
 </Admonition>
 #### 4. Payment information
 ![Registration page: Payment information](./assets/registration-page-payment-information.png)
@@ -118,14 +126,16 @@ Click the **Skip Billing Information** button if you prefer to evaluate the clou
 - If you have a promo code, enter it under **Redeem offer** and click **Apply**.  
   Some promo codes require billing information. If you skipped it, the page asks you to enter it or to try another code.
 - Confirm you're not a robot, and click the **Create account** button to register your cloud account.
-- You’ll receive an email with sign in link which allows you to sign in to the RavenDB Cloud portal.
 
-![Registration page: Thank you page](./assets/registration-page-thank-you.png)
-#### Signing up will send you a message with a link to your email.
+![Registration page: Check your inbox page](./assets/registration-page-thank-you.png)
+#### Sign in with the link from your email
 
-- The sign-up process will send a registration link to your email.
+- The *Check your inbox* page opens, and we send a sign-in link to your email address.
 - Click the link to enter your account. No password required.
-- The link will expire after a while, use the [login page](../cloud/cloud-overview.mdx#login-to-your-account) to re-visit your account.
+- If the address already has a RavenDB Cloud account, the page reads *Account for this email already exists*, and the
+  email contains a sign-in link to that account.
+- The link expires after a while. Use the [login page](../cloud/cloud-overview.mdx#login-to-your-account) to
+  re-visit your account.
 
 
 
@@ -135,20 +145,27 @@ To access your account, click [https://cloud.ravendb.net/user/login](https://clo
 
 You can sign in with a **magic link** sent to your email, or by using your
 **Google**, **GitHub** or **Microsoft** account. If your organization has set up
-[External SSO](../cloud/cloud-sso.mdx), you sign in through your organization's identity provider instead.
+[External SSO](../cloud/cloud-sso.mdx) and added you as an SSO user, you sign in through your organization's
+identity provider instead.
 
 ![Login page](./assets/login-page-oauth-buttons.png)
 
 The links at the bottom of the sign-in pages open the **Terms of Use**, the **Privacy Policy** and the
 **Cookie settings**.
 
+When a new [What's New](/cloud/whats-new) entry is published, the Portal shows it in a *What's new* window the next
+time you open it. Click **Read more** for the full entry. You can reopen the latest entry at any time from
+**What's new** at the bottom of the Portal sidebar.
+
 #### Login with a magic link
 
 - Enter the same email address you provided during registration, confirm you're not a robot, and
-  click the **Continue with email** button
+  click the **Continue with email** button.
 
 
 * The login procedure will send you a message with a link. Click the link to enter your account, no password required.
+* If you turned on [two-factor authentication](../cloud/cloud-security.mdx#sign-in-with-2fa), enter the code from
+  your authenticator app.
 
   <Admonition type="note" title="">
   The magic link is expirable to make sure each visit is logged and keep account activity trackable and more secure.  
@@ -166,9 +183,13 @@ account. The login page shows **Sign in with Google**, **Sign in with GitHub** a
 [**Sign in with External SSO**](../cloud/cloud-overview.mdx#login-with-external-sso) button.
 
 - Click the button for the provider you want to use.
-- Authorize RavenDB Cloud at that provider.
+- Authorize RavenDB Cloud at that provider.  
+  GitHub also asks for read access to your profile, which RavenDB Cloud uses to check whether two-factor
+  authentication is on for your GitHub account. If you authorized RavenDB Cloud on GitHub before, GitHub asks you
+  to authorize it once more.
 - You are returned to RavenDB Cloud and signed in to the account whose email address matches the one
-  reported by the provider.
+  reported by the provider. If you turned on RavenDB Cloud two-factor authentication, you may be asked for your
+  authenticator code first - see the [2FA note](#2fa-with-google-github-or-microsoft) below.
 
 <Admonition type="note" title="">
 Your RavenDB Cloud account is identified by **email address**. Signing in with Google, GitHub or Microsoft
@@ -214,12 +235,17 @@ If sign-in cannot be completed you stay on the login page with an explanation. T
 | *Provider* authentication failed | Authorization failed or was cancelled at the provider. Retry, or use a magic link. |
 | This sign-in method is currently unavailable | That provider is temporarily not configured. Use another provider or a magic link. |
 | Your account doesn't allow sign-in with *method*. Sign in another way. | Your account has [blocked that sign-in method](../cloud/portal/cloud-portal-account-tab.mdx#sign-in-methods). Use a method it allows, or ask the account owner. |
+| This account is temporarily locked. Please try again later. | Too many failed attempts locked the sign-in for a while. Wait, then retry. |
+| We could not sign you in. Please try again. | The sign-in failed after the provider authorized you. Retry, or contact [Support](../cloud/cloud-support.mdx) if it keeps failing. |
 
 You can fall back to the [magic link](../cloud/cloud-overview.mdx#login-to-your-account) sign-in, unless your account
 has [blocked it](../cloud/portal/cloud-portal-account-tab.mdx#sign-in-methods).
 
-<Admonition type="info" title="2FA">
-Users are responsible for enabling and maintaining Two-Factor Authentication (2FA) at the provider they sign in with - Google, GitHub or Microsoft.
+<Admonition type="info" title="2FA with Google, GitHub or Microsoft" id="2fa-with-google-github-or-microsoft" href="#2fa-with-google-github-or-microsoft">
+If you turned on RavenDB Cloud [two-factor authentication](../cloud/cloud-security.mdx#mfa), signing in with Google,
+GitHub or Microsoft may also ask for your authenticator code. You can skip that step when the account you sign in with
+has its own multi-factor authentication enabled and the provider confirms it at sign-in.
+See [Sign in with 2FA](../cloud/cloud-security.mdx#sign-in-with-2fa).
 </Admonition>
 
 **No Cloud account for the email**
@@ -250,7 +276,7 @@ See [Signing in with SSO](../cloud/cloud-sso.mdx#signing-in-with-sso).
 ## Instances, Provisioning and RavenDB Products
 #### Cloud Instances
 
-A cloud instance is a RavenDB server, allocated for you on a cloud provider like AWS or Azure.  
+A cloud instance is a RavenDB server, allocated for you on a cloud provider: AWS, Azure or Google Cloud Platform.  
 Your cloud instances are fully managed by RavenDB Cloud, including security, monitoring, backups, and patches.  
 You get operator-level access to your RavenDB instances and can perform most admin operations on your own.
 #### Provisioning
@@ -272,10 +298,14 @@ while those of a higher-grade production cluster are [reserved](../cloud/cloud-o
 There are three types of RavenDB cloud products. They are explained in detail in the
 [Tiers and Instances ](../cloud/cloud-instances.mdx) section, in the meantime - here are
 a few words about each.
+Development and Production products can also be deployed as
+[Serverless](../cloud/cloud-instances.mdx#a-serverless-cloud-product) products, which adjust their size to the
+workload automatically.
 #### The Free Tier  
 This tier offers a single product: a single-node RavenDB cloud server designated for experiments and evaluation.  
 It is operated by a low-end instance that is shared with other users and is equipped with the community subset of RavenDB features.  
-You can have only one free instance in your account. If you don't use your free instance for 30 days, it will be terminated.
+You can have only one free instance in your account. If you don't use your free instance for 30 days, we send you a
+warning email, and if it stays unused, it is terminated 7 days later.
 #### The Development Tier  
 The development tier offers a set of server configurations that can handle increasingly
 higher CPU load. All configurations are single-node servers, but a development server is equipped

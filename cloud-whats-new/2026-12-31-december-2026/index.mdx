@@ -1,0 +1,103 @@
+---
+title: "December 2026 - Cloud updates now come to you"
+description: "The Portal now shows what's new in RavenDB Cloud, marketplace sign-up takes the same three steps as a direct sign-up, two-factor authentication also covers Google, GitHub and Microsoft sign-in, and data disk products get a smaller operating system disk."
+slug: december-2026
+image: ./cover-dec2026.jpg
+---
+
+![The What's new item, highlighted in the Portal's side menu](./cover-dec2026.webp)
+
+- **What's New in the Portal:** A new entry like this one now opens in the Portal after you sign in, and *What's new* in the side menu shows it again at any time.
+- **Marketplace sign-up, step by step:** Subscribing through AWS or Azure Marketplace takes the same three steps as a direct sign-up, and checks your domain name before you submit.
+- **2FA for Google, GitHub and Microsoft sign-in:** With RavenDB Cloud two-factor authentication on, these sign-ins ask for your code unless the provider confirms multi-factor authentication.
+- **Leaner data disk products:** Data disk products get a 16 GB operating system disk, GCP adds Standard storage, and the migration dialog shows your new price.
+- **Safer maintenance:** Before a node is taken down, RavenDB Cloud checks that the rest of the cluster keeps every database available.
+- **User managers work together:** A user manager can now edit the product access of another user manager.
+
+{/* truncate */}
+
+## What's New in the Portal
+
+When RavenDB Cloud publishes a new entry here, the Portal shows it in a *What's new* window the next time you open it:
+the features of the deployment, each with one line about it, and **Read more**, which opens the full entry on this site.
+
+- **Once per entry:** the window appears once for each new entry in each browser. Close it and it stays closed until
+  the next entry. A login created after an entry was published is not shown that entry.
+- **Always one click away:** **What's new** in the side menu, above **Help center**, opens the newest entry again. For
+  10 days after an entry is published, the item is highlighted.
+
+[The Portal's side menu](/cloud/portal/cloud-portal#whats-new)
+
+## Marketplace sign-up, step by step
+
+Subscribing to RavenDB Cloud through **AWS Marketplace** or **Microsoft Azure Marketplace** now takes you through the
+same steps as a direct sign-up: **Email address**, **Account information** and **Summary**, where you check the
+details of your subscription and click **Create account**.
+
+![The Account information step of the AWS Marketplace registration](./aws-marketplace-registration-account-information.webp)
+
+- **Your domain name, checked before you submit:** a domain name that is already taken is flagged on the Account
+  information step.
+- **Azure keeps your input:** if the registration is rejected, the page stays open with the reason instead of sending
+  you to the login page.
+- **Already have an account?** To move an existing account to a marketplace subscription, open *Already have a RavenDB
+  Cloud account?* (AWS) or *Looking for your Subscription ID?* (Azure) on the first step and send the IDs shown there
+  to support. You don't need to finish the registration.
+
+[AWS Marketplace](/cloud/cloud-aws-marketplace) · [Microsoft Azure Marketplace](/cloud/cloud-microsoft-azure-marketplace)
+
+## 2FA for Google, GitHub and Microsoft sign-in
+
+If you turned on RavenDB Cloud two-factor authentication, signing in with **Google**, **GitHub** or **Microsoft** now
+asks for your authenticator code as well, unless the provider confirms that you signed in with multi-factor
+authentication. GitHub confirms it when two-factor authentication is on for your GitHub account. Google and Microsoft
+confirm it when they report a multi-factor sign-in, which they don't always do.
+
+![The two-factor authentication page with the code boxes and Remember me](./login-two-factor-authentication.webp)
+
+- **Remember this browser:** select **Remember me** on the two-factor authentication page to skip the code in that
+  browser next time.
+- **GitHub asks once more:** the first GitHub sign-in after the update asks you to authorize RavenDB Cloud again,
+  because it now also reads whether your GitHub account has two-factor authentication on.
+- **Paste your code:** the 6-digit code can be pasted or autofilled into the code boxes, and the arrow keys move
+  between them.
+- **External SSO is unchanged:** signing in through your organization's identity provider still doesn't ask for the
+  RavenDB Cloud code.
+
+[Two-factor authentication](/cloud/cloud-security#mfa)
+
+## Leaner data disk products
+
+Products that keep their data on a data disk now get a smaller operating system disk: **16 GB** on AWS and GCP and
+**32 GB** on Azure, on Standard storage. This applies to new products and to products that migrate to a data disk.
+
+![The Data Disk migration dialog with the new monthly price](./portal-product-details-migrate-to-data-disk-price.webp)
+
+- **Standard storage on GCP:** GCP products can now use **Standard** storage (Balanced persistent disks) as well as
+  Premium. You pick the type when you create the product; it cannot be changed later.
+- **Smaller Azure data disks:** Azure data disks now start at 16 GB.
+- **Your price before you migrate:** the *Data Disk migration* dialog shows your new monthly price and how it differs
+  from the current one.
+
+[Data disks](/cloud/cloud-scaling#data-disks)
+
+## Safer maintenance
+
+Resizing a node, changing its storage, migrating it to a data disk, rebuilding, patching or restarting it all take the
+node down for a while. Before each node goes down, RavenDB Cloud now checks the whole cluster: the remaining nodes must
+keep a majority, and every database must stay available on another node. A database copy that failed to load no longer
+counts as available.
+
+- **No database taken offline:** if the check fails, the node keeps running and the change does not go ahead.
+- **Notified when it's really done:** the email about a finished resize or storage extension is sent only after a final
+  check of the whole cluster.
+
+[Scaling and rolling updates](/cloud/cloud-scaling#scaling-updown---general)
+
+## User managers work together
+
+A member with **Account with User Management** who is not the account owner can now edit the product access of another
+member with the same role, within the permissions they hold themselves. That member's roles stay locked, and only the
+account owner can remove them from the account.
+
+[Product permissions](/cloud/cloud-account#product-permissions)

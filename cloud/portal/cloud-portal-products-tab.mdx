@@ -113,12 +113,13 @@ Enter your billing details and click **Next**.
 ![New Product: Billing](./assets/portal-product-create-billing-section.png)
 
 #### D. New Product: Customize
-Choose your product's display name, release channel and allowed IP addresses.
+Choose your product's display name, release channel and allowed IP addresses. For *Development* and *Production*
+products, also choose the subdomain of your product's address in **Account Domain Name**.
 
 ![New Product: Customize](./assets/portal-product-create-customize-section.png)
 
 The **Display Name** is simply the name that would appear in your Cloud Products tab.  
-<Admonition type="note" title="Important " id="important" href="#important">
+<Admonition type="note" title="Important " id="important-allowed-ips" href="#important-allowed-ips">
   The **Allowed IPs** section determines which addresses would be allowed to manage your database.  
   This adds an important layer to your database security on the network level.
   You can read more about it in the [Security](../cloud-security.mdx#access-your-product) page.
@@ -153,7 +154,6 @@ The **Metrics** and **Cluster Health** buttons — on both the product list and 
 This allows you to analyse your cluster incidents for a selected *time period*, *cluster node*, *severity*, *category* and *event status*.  
 In addition, **Cluster Health** generates suggestions for a selected *cluster node* based on incident trends that can help resolve cluster stability issues.
 The view also shows node availability for the last 30 days and a history of product type changes.  
-It's useful for analysing usage, instance overload and traffic.  
 
 More details can be found [here](../cloud-maintenance-troubleshooting.mdx#cluster-health).
 
@@ -216,26 +216,33 @@ You can view your configuration and change your product's instance type and stor
 
 ![Manage Product tab](./assets/portal-product-details-instance-parameters.png)
 * **Change Instance Type**  
-  Use sliders to set your desired configuration. This can be changed later as you need to scale to changing data processing needs.
+  Click **Change instance type** and use the sliders to set your desired configuration. This can be changed later as
+  you need to scale to changing data processing needs.
 
 ![Manage Product: Scale](./assets/portal-product-details-edit-tier.png)
 
-  <Admonition type="note" title="Important " id="important" href="#important">
+  <Admonition type="note" title="Important " id="important-serverless-instance-type" href="#important-serverless-instance-type">
     Changing instance type for Serverless product is not possible. 
   </Admonition>
 
   More details can be found [here](../cloud-scaling.mdx#scaling---change-instance-type).
 * **Change Storage**  
-  Use this slider to modify your product's storage.  
+  Click **Change storage** and use the slider to modify your product's storage.  
 
 ![Manage Product: Change Storage](./assets/portal-product-details-edit-storage.png)
 
-  Disk can be migrated to **Data Disk** using *Migrate disk* button.
+  If **Change instance type** or **Change storage** is disabled, hover it to see why - for example, a yearly contract,
+  or a product with a custom setup, which only Support can change.
 
-![Manage Product: Storage](./assets/portal-product-details-storage.png)
+  To move your data to a separate data disk, click **Migrate to data disk**. The *Data Disk migration* dialog shows the
+  new monthly price and how it differs from your current price (hover the info icon to see both). Confirm with
+  **Migrate disk**. Nodes are migrated one at a time, and the process can take several hours.
+
+![Storage card with the Migrate to data disk button](./assets/portal-product-details-storage.png)
 
   When eligible, the *Storage* section also shows an **Upgrade to Premium V2** button to upgrade
-  the disk to **Azure Premium SSD v2**.
+  the disk to **Azure Premium SSD v2**. Neither **Migrate to data disk** nor **Upgrade to Premium V2** is shown for a
+  product with a custom setup.
 
 ![Storage section with Upgrade to Premium V2 button](./assets/portal-product-details-storage-upgrade-to-premium-v2.png)
 
@@ -336,9 +343,13 @@ More details can be found in the [Security](../cloud-security.mdx#access-your-pr
 
 You can view features available for your product, enable, disable and configure them here.  
 
-<Admonition type="note" title="Important " id="important" href="#important">
+<Admonition type="note" title="Important " id="important-configure-features" href="#important-configure-features">
 After enabling features some of them must be configured to work properly.
 </Admonition>
+
+The **Enable** dialog states what the feature costs for your product. If a button is disabled, hover it to see why -
+for example, **Autoscaling** and **Automatic Storage Extension** cannot be enabled or configured on a product with a
+custom setup.
 
 ![Manage Features: Configure or disable features](./assets/portal-product-features-enabled.png)
 
@@ -400,16 +411,23 @@ The support badge and the request/compare panel are shown only to users with the
 You can restart your product nodes, deploy additional tools and terminate your product here.
 
 ![Manage Product: Maintenance and Termination](./assets/portal-product-details-maintenance-and-termination.png)
+
+Both cards are locked; click **Unblock** to enable their buttons.
+
 * **Maintenance Zone**  
-  Use this tab to restart selected node and deploy RavenDB tools. For *Serverless* products, you can switch to regular deployment.
+  Use this card's **Restart Node** button to restart a selected node, and **Deploy Tools** to deploy RavenDB tools
+  (the button then shows **Tools Deployed**). For *Serverless* products, **Switch to regular deployment** is also
+  available.  
+  On a multi-node product, a node is restarted only when the rest of the cluster can safely run without it; otherwise
+  the node is not restarted. Try again later, or contact Support.
   
 <Admonition type="danger" title="">
 Changing your product deployment type is **irreversible**.
 </Admonition>
 
 ![Manage Product: Maintenance Zone](./assets/portal-product-details-maintenance-zone.png)
-* **Danger Zone**  
-  Use this tab's **Terminate** button to eliminate your cluster.
+* **Danger zone**  
+  Use this card's **Terminate Instance** button to eliminate your cluster.
 
 ![Manage Product: Terminate](./assets/portal-product-details-terminate-product.png)
 

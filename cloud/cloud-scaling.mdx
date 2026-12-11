@@ -23,7 +23,7 @@ Instance cannot be moved between Tiers, but data can be [migrated](cloud-migrati
 two RavenDB instances using:   
 - [Import/Export](cloud-migration#import-from-live-ravendb-instance)  
 - Restoring from [Backup](cloud-backup-and-restore#restore-mandatory-backup-files)  
-- [Replication](https://ravendb.net/docs/article-page/6.0/csharp/studio/database/tasks/ongoing-tasks/external-replication-task)
+- [Replication](../7.2/studio/database/tasks/ongoing-tasks/external-replication-task)
 
 * In this page:  
   * [Scaling Up/Down - General](../cloud/cloud-scaling.mdx#scaling-updown---general)  
@@ -40,24 +40,37 @@ and click the **Manage** button for the product you want to change.
 
 ![Manage product](./portal/assets/portal-product-list-manage-button.png)
 
-In the main section, you can find controls to **Change Instance Type** or **Change Storage**.  
+In the main section, you can find the **Change instance type** and **Change storage** buttons.  
 
 <Admonition type="note" title="">
-The scaling buttons are presented only for [Development](../cloud/cloud-instances.mdx#a-development-cloud-server) and 
+The scaling buttons are enabled for [Development](../cloud/cloud-instances.mdx#a-development-cloud-server) and 
 [Production](../cloud/cloud-instances.mdx#a-production-cloud-cluster) products.  
-The [Free](../cloud/cloud-instances.mdx#a-free-cloud-node) product doesn't show them because its Tier includes only one configuration.  
+The [Free](../cloud/cloud-instances.mdx#a-free-cloud-node) product shows them disabled, because its Tier includes only
+one configuration.  
+A [Serverless](../cloud/cloud-instances.mdx#a-serverless-cloud-product) product has no **Change instance type** button,
+because it resizes automatically.  
+A disabled button shows the reason in its tooltip - for example a yearly contract, a **PN** instance type, or missing
+[**Manager** (or **Admin**) permissions](./cloud-account.mdx#permission-presets).  
+Products with a custom setup arranged with support show both buttons disabled; contact support to scale them.  
 </Admonition>
 
 ![Scaling buttons](./assets/portal-product-edit-storage-and-instance-type-area.png)
 
-**1.** Click [Change Instance Type](../cloud/cloud-scaling.mdx#scaling---change-instance-type) to reconfigure your product.  
-**2.** Click [Change Storage](../cloud/cloud-scaling.mdx#scaling---change-storage) to modify your product's storage parameters.  
+**1.** Click [Change instance type](../cloud/cloud-scaling.mdx#scaling---change-instance-type) to reconfigure your product.  
+**2.** Click [Change storage](../cloud/cloud-scaling.mdx#scaling---change-storage) to modify your product's storage parameters.  
 
 <Admonition type="info" title="">
 Scaling a [Development](../cloud/cloud-instances.mdx#a-development-cloud-server) product **brings it down**
 temporarily, while its single-node instance is being reconfigured.  
 Scaling a [Production](../cloud/cloud-instances.mdx#a-production-cloud-cluster) product does **not** bring it down,
 because it is a multi-node cluster and the nodes are updated in a **rolling update** - one node at a time.  
+
+Before each node of a Production cluster is taken down, RavenDB Cloud checks that the remaining nodes keep a majority,
+that all database copies are healthy, and that every database stays available on another node. If the check fails,
+the node is left running and the change stops. The confirmation email is sent only after a final cluster health check
+passes. The same checks guard storage changes, the Premium SSD v2 upgrade, data disk migration,
+[Automatic Storage Extension](./cloud-features.mdx#automatic-storage-extension) and
+[Autoscaling](./cloud-features.mdx#autoscaling).  
 </Admonition>
 
 <Admonition type="warning" title="">
@@ -73,12 +86,15 @@ To avoid IO throttling by the instance type, make sure to use an instance type a
 
 ## Scaling - Change Instance Type
 
-Use the **CPU Priority** and **Cluster Size** slide bars to compose a configuration 
+Use the **CPU priority** and **Cluster Size** slide bars to compose a configuration 
 that would allow your product to properly handle its expected workload.  
-The **CPU Priority** slide bar offers only the priorities your product can switch to.
+The **CPU priority** slide bar offers only the priorities your product can switch to.
 
 <Admonition type="info" title="">
-Scaling product to P60 or P70 can be done only via support request.
+Scaling product to P60 or P70 can be done only via support request. When you pick a type above P50, the form shows a
+link to create one.  
+With [Autoscaling](./cloud-features.mdx#autoscaling) enabled, the new instance type must stay within the autoscaling
+range.
 </Admonition>
 
 ![Scaling instance type](./portal/assets/portal-product-details-edit-tier.png)
@@ -95,7 +111,8 @@ migration. A PN product cannot change its instance type in the Portal; to scale 
 
 ![Email notification about an instance type change](./assets/email-instance-type-changed.png)
 
-Once you upscale or downscale, you will receive an email notification of this operation.
+Once the change completes and the cluster passes its final health check, you will receive an email notification of
+this operation.
 
 ## Scaling - Change Storage 
 
@@ -108,6 +125,9 @@ depending on the cloud provider in question. Pick either to change your current 
 instance type offers for new disks. This applies to AWS and Azure products, including those with a separate
 [data disk](#data-disks), with two exceptions: an Azure **Premium SSD v2** disk cannot switch to another storage
 type, and Serverless products use Standard storage only.
+
+On *GCP*, the storage type is chosen when the product is created and cannot be changed afterwards; only the capacity
+can.
 
 On Azure, switching a data disk from Standard to Premium in a region that supports
 [Premium SSD v2](#azure-premium-ssd-v2) makes it a **Premium SSD v2** disk, which cannot be switched back. The
@@ -126,7 +146,9 @@ next available size once disk usage passes a threshold you set.
 
 <Admonition type="warning" title="Storage modification rate">
 Storage changes are rate limited per product: at least **6 hours** must pass between two changes on *AWS*, and
-**12 hours** on *Azure* **Premium** disks. Until the window elapses the storage form reports how long is left.
+**12 hours** on *Azure* **Premium** and **Premium SSD v2** disks. *GCP* and *Azure* **Standard** disks have no such
+limit. Until the window elapses, the **Change storage** button is disabled and its tooltip shows when the next change
+is possible.
 </Admonition>
 
 ### AWS Disks
@@ -136,7 +158,10 @@ Storage changes are rate limited per product: at least **6 hours** must pass bet
 The performance of **Standard** Disks is always the same, regardless of Disk size.
 The parameters are **3000 IOPS** and **125 MB/s** of **Throughput**.
 
-For **Premium** Disks, the **IOPS** parameter is set to **500** by default. The **Throughput** parameter is based on the number of IOPS you have with the maximum of 4000MB/s.
+For **Premium** Disks, the **IOPS** parameter is set to **500** by default and can be raised up to 1,000 IOPS per GB
+of disk size, with a maximum of 256,000. The **Throughput** parameter follows from the number of IOPS (0.256 MB/s per
+IOPS), with a maximum of **4,000 MB/s**.
+
 #### AWS Premium - IOPS customization
 
 The **Premium** Disk type on **AWS** lets you choose the number of **IOPS** (Input/Output Operations Per Second) that the instance can handle.
@@ -146,16 +171,19 @@ The **Premium** Disk type on **AWS** lets you choose the number of **IOPS** (Inp
 <Admonition type="info" title="">
 The cost per IOPS is dependent on the selected region.
 </Admonition>
+
 ### Azure Disks
 
 #### Azure Standard & Premium - Default Performance
 
-The performance of **Standard** Disks is always the same, regardless of Disk size.
-The parameters are **500 IOPS** and **100 MB/s** of **Throughput**.
+**Standard** Disks of up to 4,096 GB provide **500 IOPS** and **100 MB/s** of **Throughput**, regardless of their size.
+An 8,192 GB disk provides **2,000 IOPS** and **400 MB/s**, and a 16,384 GB disk provides **4,000 IOPS** and
+**600 MB/s**.
 
 The performance of **Premium** Disks increases with their size.
 
 For more details please visit the [Pricing page](https://cloud.ravendb.net/pricing).
+
 #### Azure Premium - Azure Performance Tier customization
 
 To handle events that temporarily require higher 
@@ -220,11 +248,12 @@ In a region that supports **Premium SSD v2**, you start using it in one of these
    [Managing an Existing Product](../cloud/portal/cloud-portal-products-tab.mdx#change-instance-type-and-storage)
    in the portal documentation.
 
-![Upgrade to Azure Premium SSD v2 modal with IOPS and Throughput fields](./assets/portal-product-details-upgrade-to-premium-v2-modal.png)
+![Upgrade to Azure Premium SSD v2 dialog showing the IOPS and Throughput that will be applied](./assets/portal-product-details-upgrade-to-premium-v2-modal.png)
 
 The upgrade is performed **node by node**. Each node being migrated is briefly unavailable, and the
 full operation may take **multiple hours** to complete. The migration uses your current **IOPS** and
-**Throughput** values; you can adjust them afterwards from the storage settings.
+**Throughput** values, kept within the Premium SSD v2 range (at least 3,000 IOPS and 125 MB/s); the dialog shows the
+values that will be applied. You can adjust them afterwards from the storage settings.
 
 <Admonition type="info" title="Pricing">
 For **Premium SSD v2**, **IOPS** and **Throughput** are billed separately from disk capacity.
@@ -239,12 +268,17 @@ New **Development** and **Production** products are always created with a data d
 Only **Free** products, **Performance** (PN) instance types and **Serverless** products keep their data on the
 operating system disk.
 
+New products with a data disk get a 16 GB operating system disk on *AWS* and *GCP*, and a 32 GB one on *Azure*.
+On *Azure*, a data disk can be as small as 16 GB.
+
 The use of a data disk is mandatory for deployments requiring more than 1TB of storage.
 
 An existing Development or Production product whose data is still on the operating system disk can be migrated to a
-Data Disk with the **Migrate disk** button. The migration keeps the product's storage type.
+Data Disk: click **Migrate to data disk** in the *Storage* section of the product page (the button is shown only when
+the product is eligible), then confirm with **Migrate disk** in the *Data Disk migration* dialog. The migration keeps
+the product's storage type, and the dialog shows the new monthly price and how it differs from the current one.
 
-![Migrate to data disk modal showing Premium SSD v2 information](./assets/portal-product-details-migrate-to-data-disk-premium-v2.png)
+![Data Disk migration dialog showing the data disk type and the new monthly price](./assets/portal-product-details-migrate-to-data-disk-premium-v2.png)
 
 <Admonition type="info" title="Azure: data disk created as Premium SSD v2">
 On **Azure**, when the product's region supports **Premium SSD v2**, migrating a **Premium** product to a Data Disk
@@ -268,8 +302,17 @@ are not offered for them. Smaller instance types keep their current maximum disk
 
 ### GCP Disks
 
+**GCP** offers two disk types, and the performance of both increases with their size:
+
+* **Standard** (*Balanced persistent disk*) - **3,000 IOPS** plus 6 IOPS per GB, up to 80,000, and **140 MB/s** plus
+  0.28 MB/s per GB.
+* **Premium** (*SSD persistent disk*) - **6,000 IOPS** plus 30 IOPS per GB, up to 100,000, and **240 MB/s** plus
+  0.48 MB/s per GB.
+
+**Throughput** is capped at **1,200 MB/s** for both types.
+
 <Admonition type="info" title="">
-**GCP** offers only **Premium** Disk type.
+On **GCP**, the storage type is chosen when the product is created and cannot be changed afterwards.
 </Admonition>
 
 

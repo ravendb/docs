@@ -33,6 +33,8 @@ If you want to pay for *RavenDB Cloud* services using a credit card associated w
 
 - Monthly invoices are issued by *Microsoft Azure*, not by *RavenDB Cloud*.
 - *Microsoft Azure Cloud Account* offering is limited to *Azure* products.
+- Free tier products are not available.
+- Products can use only the On-Demand contract term.
 - Billing and contact information are fully managed by *Microsoft Azure*. Changing the parameters is not possible via Cloud Portal.
 
 
@@ -83,7 +85,9 @@ Provide the necessary information required to subscribe to the offer:
     When recurring billing is on, your subscription will renew at the end of the billing term.
 
 <Admonition type="danger" title="">
-The **recurring billing** option must be enabled. Otherwise, creating a *Cloud Account* **won't be possible**.
+The **recurring billing** option must be enabled. Otherwise, creating a *Cloud Account* **won't be possible**:
+the RavenDB Cloud page shows *Registration process requires the Recurring billing option enabled. Please enable the
+option and try again.* together with your subscription details, and no registration form.
 </Admonition>
 
 After providing the information, please click **Review + subscribe**.
@@ -100,26 +104,37 @@ Once you have subscribed, the next step is to configure the account in the *Rave
 
 ![RavenDB Cloud subscription panel - redirect to the RavenDB Cloud page](./assets/microsoft-azure-marketplace-cloud-ravendb-offer-almost-done-configuration.png)
 
-Provide the necessary information required to end the registration process:
+You are redirected to the RavenDB Cloud registration page, *Continue your Azure Marketplace registration*, which walks
+you through three steps. If your subscription is already connected to a RavenDB Cloud account, you are taken to the
+login page instead.
 
-![RavenDB Cloud Azure Marketplace Landing Page](./assets/cloud-ravendb-azure-marketplace-landing-page.png)
+![RavenDB Cloud Azure Marketplace registration - Email address step with Looking for your Subscription ID? expanded](./assets/cloud-ravendb-azure-marketplace-landing-page.png)
 
-1.  **Email Address**  
-   Provide an email address that you will use in RavenDB Cloud.
+1.  **Email address**  
+    Enter the email address you will use to sign in to RavenDB Cloud, and click **Continue**. By continuing, you agree
+    to the **Terms & Conditions** and confirm that you have read the **Privacy Policy**.  
+    Use an address that does not already own a RavenDB Cloud account. To pay for an existing account through
+    *Microsoft Azure Marketplace*, request a
+    [conversion](../cloud/cloud-microsoft-azure-marketplace.mdx#conversion-from-a-regular-cloud-account-to-an-azure-marketplace-account)
+    instead. **Looking for your Subscription ID?** shows the ID our support team may ask for. You don't need to
+    finish the registration to get it.
 
-2.  **Domain Name**  
-    Provide a Domain Name for the account.
+2.  **Account information**  
+    Under *Configure your account domain name*, enter an unoccupied domain name for the account. If the name is already
+    in use, the page shows *Domain name is taken.* Under *Select account type*, select **Regular** or **HIPAA**, and
+    click **Continue**.
 
-3.  **Account Type**  
-    Provide an Account Type for the account.
+3.  **Summary**  
+    Check your account information and the **Subscription details** - **First name**, **Last name**, **Plan name** and
+    **Subscription ID**, read from your *Microsoft Azure* account and the subscribed offer. Confirm you're not a robot,
+    and click **Create account**.  
+    If the registration is rejected, the page stays open and shows the reason, so you can correct the data and submit
+    again.
 
-4.  **T&C and privacy policy**  
-    Accept Terms & Conditions and the privacy policy.
+The *Success! You're all set up* page confirms that your account is ready to use. To sign in to the account, click
+**Continue to sign in**.
 
-After providing the information, please click **Sign up**.
-Your account is now ready to use. To sign in to the account, click **Continue to sign in**.
-
-![RavenDB Cloud Azure Marketplace Landing Page - successfully registration](./assets/cloud-ravendb-azure-marketplace-landing-page-thank-you.png)
+![RavenDB Cloud Azure Marketplace registration - Success! You're all set up page](./assets/cloud-ravendb-azure-marketplace-landing-page-thank-you.png)
 
 <Admonition type="info" title="">
 Successful registration process is also confirmed by an email from *Microsoft Azure Marketplace*.
@@ -147,6 +162,8 @@ Successful cancellation process is also confirmed by an email from *Microsoft Az
 
 ## Conversion from a regular Cloud Account to an Azure Marketplace Account
 
-If you would like to convert your existing *Cloud Account* to an *Azure Marketplace Account* to pay for your services using a credit card associated with your *Azure* account, please submit a support request from Cloud Account owner via the *RavenDB Cloud Portal*.
+If you would like to convert your existing *Cloud Account* to an *Azure Marketplace Account* to pay for your services using a credit card associated with your *Azure* account, please submit a support request from Cloud Account owner via the *RavenDB Cloud Portal*.  
+Include the **Subscription ID** shown under **Looking for your Subscription ID?** on the first step of the registration
+page you reach from *Microsoft Azure Marketplace* after subscribing. You don't need to finish the registration.
 
 

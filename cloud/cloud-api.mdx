@@ -15,8 +15,8 @@ import LanguageContent from "@site/src/components/LanguageContent";
 # Cloud: API
 <Admonition type="note" title="">
 
-*RavenDB Cloud API* provides client libraries that allow you to perform API operations. 
-The API is defined using the OpenAPI 3.0 standard. 
+*RavenDB Cloud API* is a REST API for automating operations on your account and products.
+The API is defined using the OpenAPI 3.0 standard, and client libraries are available for C# and node.js.
 
 * In this page:
     * [Swagger & available clients](#swagger--available-clients)
@@ -49,7 +49,7 @@ To manage products as Kubernetes objects, see the [Kubernetes Operator](./cloud-
 |--------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | Account      | Returns Cloud account information - domain name.                                                                                                                                      |
 | Metadata     | Return information about available instance types, regions and release channels.                                                                                                      |
-| Products     | Allows to manage products - restart a node, download a client certificate, change the instance and disk type, terminate a cluster, add or remove an additional node from the cluster. |
+| Products     | Allows to manage products - list products and get their details, create a product, download a client certificate, change the instance type or the storage (type, size, IOPS, throughput), restart a node, add or remove an additional node of a production cluster, and terminate a product. |
 
 More information about available methods, requests and responses can be found in the [Swagger & available clients](#swagger--available-clients) section.
 
@@ -67,19 +67,25 @@ Max expiration period is *12 months* and cannot be longer than this period.
 RavenDB Cloud does not send reminders about upcoming API key expiration.   
 </Admonition>
 
-You can change the expiration date or extend it for another *12 months*.  
+You can edit an active key and set a new expiration date up to *12 months* from today. An expired or deactivated key
+cannot be edited; create a new key instead.  
 For more details, please check the [Edit API Key](../cloud/portal/cloud-portal-api-tab.mdx#edit-api-key) section.
 
 
 
 ## API limitations
 
-You cannot create another product via the *RavenDB Cloud API* if you have **three or more** products.  
+Through the *RavenDB Cloud API*, an account can have up to **three** active paid products by default. Free and
+terminated products do not count. When the quota is reached, creating another product returns
+`412 Precondition Failed`. Free tier products cannot be created through the API.  
 
 <Admonition type="info" title="">
 Contact support to extend the quota.
 </Admonition>
 
 The API limits the number of requests per second. For each IP address and each endpoint, the API can accept **one request per second**.
+A request over the limit gets `429 Too Many Requests`.
+
+Instance type and storage changes are rejected for a product with a custom setup. Contact support to change them.
 
 
