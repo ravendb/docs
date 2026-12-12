@@ -1,0 +1,315 @@
+import Admonition from '@theme/Admonition';
+import Tabs from '@theme/Tabs';
+import TabItem from '@theme/TabItem';
+import CodeBlock from '@theme/CodeBlock';
+import ContentFrame from '@site/src/components/ContentFrame';
+import Panel from '@site/src/components/Panel';
+
+<Admonition type="note" title="">
+    
+* This article explains how to define a connection string to [Ollama](https://ollama.com/blog/embedding-models),      
+  enabling RavenDB to use Ollama models for [Embeddings generation tasks](../../../ai-integration/generating-embeddings/overview.mdx),
+  [Gen AI tasks](../../../ai-integration/gen-ai-integration/overview.mdx), and [AI agents](../../../ai-integration/ai-agents/overview.mdx).    
+    
+* The Studio and Client API examples below define a **per-database** AI connection string.  
+  To define the same provider configuration at the **cluster level**, see [Add a server-wide connection string](../../../integrations/connection-strings/server-wide/add-or-update-connection-string.mdx).    
+
+* In this article:
+  * [Define the connection string - from Studio](../../../ai-integration/connection-strings/ollama.mdx#define-the-connection-string-from-studio)
+    * [Configuring a text embedding model](../../../ai-integration/connection-strings/ollama.mdx#configuring-a-text-embedding-model)
+    * [Configuring a chat model](../../../ai-integration/connection-strings/ollama.mdx#configuring-a-chat-model)
+  * [Define the connection string - from the Client API](../../../ai-integration/connection-strings/ollama.mdx#define-the-connection-string-from-the-client-api)
+  * [Syntax](../../../ai-integration/connection-strings/ollama.mdx#syntax) 
+    
+</Admonition>
+
+<Panel heading="Define the connection string - from Studio">
+
+### Configuring a text embedding model
+
+![connection string to ollama](../assets/ollama-1.png)
+
+1. **Name**  
+   Enter a name for this connection string.
+
+2. **Identifier** (optional)  
+   Learn more about the identifier in the [connection string identifier](../../../ai-integration/connection-strings/overview.mdx#identifier) section.
+
+3. **Model type**  
+   Select "Text embeddings".
+
+4. **Connector**  
+   Select **Ollama** from the dropdown menu.
+
+5. **URI**  
+   Enter the Ollama API URI.
+
+6. **Model**  
+   Specify the Ollama text embedding model to use.
+
+7. **Max concurrent embedding batches** (optional)
+   * Sets the maximum number of embedding batches RavenDB can process concurrently for each embeddings generation task that uses this connection string.  
+   * The limit applies separately to batches of **source-document content** and to batches of **search terms** at query time.
+   * If not specified, RavenDB uses the value of the [Ai.Embeddings.MaxConcurrentBatches](../../../ai-integration/configuration.mdx#aiembeddingsmaxconcurrentbatches) configuration key (default: `4`).
+
+8. Click **Test connection** to confirm the connection string is set up correctly.
+
+9. Click **Save connection string** to store the connection string or **Cancel** to discard changes.
+
+---
+    
+### Configuring a chat model
+
+* When configuring a chat model, the UI displays the same base fields as those used for [text embedding models](../../../ai-integration/connection-strings/ollama.mdx#configuring-a-text-embedding-model),  
+  including the connection string _Name_, optional _Identifier_, _URI_, and _Model_ name.
+
+* Additional settings specific to chat models are:  
+  _API key_, _Chat API_, _Thinking mode_, _Reasoning effort_, _Prompt cache key_, and _Temperature_.
+
+![connection string to ollama](../assets/ollama-2.png)
+{/* TODO: retake ollama-2.png to show the API key, Chat API, Reasoning effort, and Prompt cache key fields, and renumber the callouts to match items 1-8 */}
+
+1. **Model type**  
+   Select "Chat".
+
+2. **API key** (optional)  
+   * Enter an API key if your Ollama endpoint requires authentication, for example, an Ollama server behind an authenticating proxy.
+   * RavenDB sends it as a bearer token with chat requests and when fetching the list of available models.  
+     It is not sent with embeddings requests.
+   * Leave this field empty for a standard local Ollama server.
+   * The Java Client API's `OllamaSettings` does not expose this setting.
+     Configure it from Studio or the C# or Node.js Client API.
+
+3. **Model**  
+   Select or enter the Ollama model to use for chat.
+
+4. **Chat API** (optional)  
+
+   * Selects the API that RavenDB sends chat requests to.
+
+   * **Options:**
+     * `Default` - Use Chat Completions.
+     * `Responses` - Use the `/v1/responses` API.  
+       Supported reasoning models can apply the configured reasoning effort while calling tools.
+     * `Chat Completions` - Use the `/v1/chat/completions` API.
+
+   * Select `Responses` only if your Ollama version supports the `/v1/responses` API.
+
+   * The Java Client API's `OllamaSettings` does not expose this setting.
+     Configure it from Studio or the C# or Node.js Client API.
+
+5. **Thinking mode** (optional)  
+   Controls whether RavenDB asks Ollama to turn thinking on or off.  
+   Takes effect only when _Chat API_ is set to `Responses`, on Ollama versions that support it.
+   * `Enabled` - Request thinking for models that support it.
+   * `Disabled` - Request that thinking be turned off.  
+     Models that always think use their lowest supported level.
+   * `Default` - Leave _Thinking mode_ unset.  
+     If _Reasoning effort_ is also empty, Ollama uses the model default.
+   * To choose a specific reasoning level, leave _Thinking mode_ set to `Default` and set _Reasoning effort_.  
+     With Responses, `Enabled` and `Disabled` take precedence over _Reasoning effort_.  
+     With Chat Completions, use _Reasoning effort_ to control thinking.
+
+6. **Reasoning effort** (optional)  
+   
+   * Controls the amount of internal reasoning performed by supported chat models.  
+     Lower values can reduce latency, while higher values can improve results for complex requests.
+   
+   * Select one of the listed values or enter a custom value supported by the selected model.  
+     The listed values are `none`, `minimal`, `low`, `medium`, `high`, `xhigh`, and `max`.
+     Supported values vary by model.  
+     Use Ollama's `/api/show` endpoint to see the values a model supports and its default.
+   
+   * RavenDB sends the reasoning effort with both Chat Completions and Responses.
+   
+   * How RavenDB sends the value:
+     * If no value is specified, RavenDB omits the reasoning effort and the model applies its default.
+     * RavenDB converts only the exact, case-sensitive legacy values `Minimal`, `Low`, `Medium`, and `High` to lowercase before sending them.
+     * All other non-empty values are trimmed and sent without validation or case conversion.  
+       This allows new provider values to be used without waiting for a RavenDB release.  
+       How Ollama applies the value depends on the model.  
+       When Ollama uses a model's thinking metadata to resolve named levels, it applies supported names as supplied and falls back to the model's default for unsupported names.  
+       Other models map values to their own levels; for example, GPT-OSS treats `minimal` as `low`.  
+       See [Ollama's OpenAI compatibility](https://docs.ollama.com/api/openai-compatibility).
+   
+   * The Java Client API's `OllamaSettings` does not expose this setting.
+     Configure it from Studio or the C# or Node.js Client API.
+    
+7. **Prompt cache key** (optional)
+    
+   * Controls whether RavenDB includes the `prompt_cache_key` field in chat requests sent to the AI provider by  
+     [AI agents](../../../ai-integration/ai-agents/overview.mdx) and [GenAI tasks](../../../ai-integration/gen-ai-integration/overview.mdx).
+    
+   * When enabled (set to _True_), RavenDB hashes the [conversation's document ID](../../../ai-integration/ai-agents/overview.mdx#what-is-a-conversation)
+     and sends the hash in the `prompt_cache_key` field with each request.
+    
+   * Ollama's OpenAI-compatible API does not document `prompt_cache_key`,  
+     so a standard Ollama server is not expected to use it.  
+     The setting matters only if your endpoint is a proxy or server that supports the field.
+    
+   * The full conversation content is still sent with every request.  
+     The cache key is only a provider-side optimization hint.  
+     RavenDB does not control the provider's caching behavior.
+    
+   * **Options:**
+     * `Default` - Send the cache key for AI agents, and for GenAI tasks only when they send tools to the model (e.g., query tools).
+        A GenAI task without tools sends each document once, so the key would not help there.  
+     * `True` - Always send the cache key.  
+     * `False` - Never send the cache key.  
+        Set to _False_ if your provider does not support the field and returns errors instead of ignoring it.  
+   
+   * The Java Client API's `OllamaSettings` does not expose this setting.
+     Configure it from Studio or the C# Client API.
+    
+8. **Temperature** (optional)  
+   The temperature setting controls the randomness and creativity of the model’s output.  
+   Enter a value from `0.0` to `2.0`.
+     * Higher values (e.g., `1.0` or above) produce more diverse and creative responses.
+     * Lower values (e.g., `0.2`) result in more focused, consistent, and deterministic output.
+     * If not specified, RavenDB omits `temperature` and Ollama uses the model's default  
+       (`0.8`, unless the model's Modelfile sets another value).  
+       See [Ollama's Modelfile parameters](https://docs.ollama.com/modelfile#valid-parameters-and-values).
+
+---
+
+</Panel>
+
+<Panel heading="Define the connection string - from the Client API">
+
+<Tabs groupId='languageSyntax'>
+<TabItem value="Connection_string_for_text_embedding_model" label="Connection_string_for_text_embedding_model">
+```java
+try (IDocumentStore store = new DocumentStore(
+        // Replace the server URL and database name with your own values.
+        new String[] { "https://your-ravendb-server" }, "YourDatabase")) {
+    store.initialize();
+
+    // Define the connection string to Ollama
+    AiConnectionString connectionString = new AiConnectionString();
+
+    // Connection string Name & Identifier
+    connectionString.setName("ConnectionStringToOllama");
+    connectionString.setIdentifier("identifier-to-the-connection-string"); // optional
+
+    // Model type
+    connectionString.setModelType(AiModelType.TextEmbeddings);
+
+    // Ollama connection settings
+    OllamaSettings ollamaSettings = new OllamaSettings();
+    ollamaSettings.setUri("http://localhost:11434");
+
+    // Name of text embedding model to use
+    ollamaSettings.setModel("mxbai-embed-large");
+
+    // Optionally, override the default maximum number of embedding batches
+    // that can be processed concurrently
+    ollamaSettings.setEmbeddingsMaxConcurrentBatches(10);
+
+    connectionString.setOllamaSettings(ollamaSettings);
+
+    // Deploy the connection string to the server
+    PutConnectionStringOperation<AiConnectionString> putConnectionStringOp =
+        new PutConnectionStringOperation<>(connectionString);
+    PutConnectionStringResult putConnectionStringResult =
+        store.maintenance().send(putConnectionStringOp);
+}
+```
+</TabItem>
+<TabItem value="Connection_string_for_chat_model" label="Connection_string_for_chat_model">
+```java
+try (IDocumentStore store = new DocumentStore(
+        // Replace the server URL and database name with your own values.
+        new String[] { "https://your-ravendb-server" }, "YourDatabase")) {
+    store.initialize();
+
+    // Define the connection string to Ollama
+    AiConnectionString connectionString = new AiConnectionString();
+
+    // Connection string Name & Identifier
+    connectionString.setName("ConnectionStringToOllama");
+    connectionString.setIdentifier("identifier-to-the-connection-string"); // optional
+
+    // Model type
+    connectionString.setModelType(AiModelType.Chat);
+
+    // Ollama connection settings
+    OllamaSettings ollamaSettings = new OllamaSettings();
+    ollamaSettings.setUri("http://localhost:11434");
+
+    // Name of chat model to use
+    ollamaSettings.setModel("qwen3:8b");
+
+    // Optionally, set the model's temperature
+    ollamaSettings.setTemperature(0.4);
+
+    connectionString.setOllamaSettings(ollamaSettings);
+
+    // Deploy the connection string to the server
+    PutConnectionStringOperation<AiConnectionString> putConnectionStringOp =
+        new PutConnectionStringOperation<>(connectionString);
+    PutConnectionStringResult putConnectionStringResult =
+        store.maintenance().send(putConnectionStringOp);
+}
+```
+</TabItem>
+</Tabs>
+
+</Panel>
+
+<Panel heading="Syntax">
+
+<TabItem value="ollama_settings" label="ollama_settings">
+```java
+public final class AiConnectionString extends ConnectionString {
+    private String identifier;
+    private AiModelType modelType;
+    private OllamaSettings ollamaSettings;
+    // getters and setters, e.g.:
+    // setName(), setIdentifier(), setModelType(), setOllamaSettings()
+}
+
+public enum AiModelType {
+    TextEmbeddings,
+    Chat
+}
+
+public final class OllamaSettings extends AbstractAiSettings {
+
+    // Constructors:
+    // OllamaSettings()
+    // OllamaSettings(String uri, String model)
+
+    // The base URI of your Ollama server
+    // For a local setup, use: "http://localhost:11434"
+    private String uri;
+
+    // The name of the model to use
+    private String model;
+
+    // Relevant only for CHAT models:
+    // Controls whether RavenDB asks Ollama to turn thinking on or off.
+    // Takes effect only when using Responses.
+    // * true  - request thinking for models that support it.
+    // * false - request that thinking be turned off.
+    // * null  - not sent; Ollama uses the reasoning effort if one is set, otherwise the model's default.
+    private Boolean think; // optional
+
+    // Relevant only for CHAT models:
+    // Controls the randomness and creativity of the model's output.
+    // If null, RavenDB omits temperature and the model uses its default.
+    // RavenDB rejects negative temperatures.
+    private Double temperature; // optional
+
+    // getters and setters
+}
+
+public abstract class AbstractAiSettings {
+    // Maximum number of embedding batches that can be processed concurrently
+    private Integer embeddingsMaxConcurrentBatches; // optional
+
+    // getters and setters
+}
+```
+</TabItem>
+    
+</Panel>

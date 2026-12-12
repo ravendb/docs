@@ -131,7 +131,7 @@ public class AiConnectionString
     ...
 }
 
-public class OpenAiSettings : AbstractAiSettings
+public class OpenAiSettings : OpenAiChatApiSettings
 {
     public string ApiKey { get; set; }
     public string Endpoint { get; set; }
@@ -139,6 +139,8 @@ public class OpenAiSettings : AbstractAiSettings
     public int? Dimensions { get; set; }
     public string OrganizationId { get; set; }
     public string ProjectId { get; set; }
+    public OpenAiChatApiType? ChatApi { get; set; }
+    public string ReasoningEffort { get; set; }
 }
 ```
 </TabItem>
@@ -154,10 +156,14 @@ public class AiConnectionString
     ...
 }
 
-public class OllamaSettings : AbstractAiSettings
+public class OllamaSettings : OpenAiChatApiSettings
 {
     public string Model { get; set; }
     public string Uri { get; set; }
+    public string ApiKey { get; set; }
+    public OpenAiChatApiType? ChatApi { get; set; }
+    public bool? Think { get; set; }
+    public string ReasoningEffort { get; set; }
 }
 ```
 </TabItem>
