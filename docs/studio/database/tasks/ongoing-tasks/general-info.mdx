@@ -20,7 +20,7 @@ import ContentFrame from "@site/src/components/ContentFrame";
 * Ongoing tasks are **work tasks** defined for the database.
  
 * Each task is assigned a responsible node from the [Database Group nodes](../../../../studio/database/settings/manage-database-group.mdx) to handle the work.  
-    * If not specified by the user, the cluster decides which node will be responsible for the task. See [Members Duties](../../../../studio/database/settings/manage-database-group.mdx#database-group-topology---members-duties).  
+    * If you do not select a responsible node, the cluster will assign one to the task (see [Member node duties](../../../../studio/database/settings/manage-database-group.mdx#member-node-duties)).  
     * If a node is down, the cluster will reassign the work to another node.  
 
 * Once enabled, an **ongoing task** runs in the background and executes its defined 
