@@ -125,7 +125,7 @@ import Panel from '@site/src/components/Panel';
 
 ---
 
-* **Define quantization and expiration -  
+* <a id="define-quantization-expiration-and-chunk-text-storage"/> **Define quantization, expiration, and chunk text storage -  
   for the generated embeddings from the source documents**:
 
     ![Create embeddings generation task - quantization and expiration](../assets/add-ai-task-5.png)
@@ -141,7 +141,14 @@ import Panel from '@site/src/components/Panel';
      These documents contain embeddings generated from the source documents, serving as a cache for these embeddings.  
      The default initial period is `90` days. This period may be extended when the source documents change.  
      Learn more in [The embeddings cache collection](../../../ai-integration/generating-embeddings/embedding-collections.mdx#the-embeddings-cache-collection).
-  3. **Regenerate embeddings**  
+  3. **Store chunk text**  
+     * Toggle ON to also store the text of each chunk in the embeddings document.  
+       Vector search queries that request highlighting can then return the stored text of matching chunks.  
+       Storing the text uses more disk space. The toggle is OFF by default. Learn more in [Store chunk text](#store-chunk-text).
+     * In a [sharded database](../../../sharding/overview.mdx), a warning icon appears next to the toggle.  
+       Highlighting is not supported in sharded databases, so the stored text is not returned in query results.  
+       You can view it in the [embeddings documents](../../../ai-integration/generating-embeddings/embedding-collections.mdx#the-embeddings-collections).
+  4. **Regenerate embeddings**  
      This toggle is visible only when editing an existing task.  
      Toggle ON to regenerate embeddings for all documents in the collection, as specified by the _Paths_ or _Script_.
 
@@ -169,15 +176,6 @@ import Panel from '@site/src/components/Panel';
      Set the expiration period for documents stored in the `@embeddings-cache` collection.  
      These documents contain embeddings generated from the search terms, serving as a cache for these embeddings.  
      The default period is `14` days. Learn more in [The embeddings cache collection](../../../ai-integration/generating-embeddings/embedding-collections.mdx#the-embeddings-cache-collection).
-
----
-
-<Admonition type="note" title="">
-
-The `storeChunkText` option, which stores the text of each chunk, cannot currently be set in Studio.  
-Set it through the Client API (Node.js client version 7.2.7 or later), as described in [Store chunk text](#store-chunk-text).
-
-</Admonition>
 
 </Panel>
 
@@ -354,10 +352,6 @@ const addAiIntegrationTaskResult =
 
 #### Store chunk text:
 
-<Admonition type="note" title="">
-Storing chunk text is available from RavenDB 7.2.6.
-</Admonition>
-
 * By default, the task stores only the embeddings generated for the text chunks, as attachments of the source document's [embeddings document](../../../ai-integration/generating-embeddings/embedding-collections.mdx#the-embeddings-collections).
   The text of the chunks is not stored.
 
@@ -375,8 +369,7 @@ Storing chunk text is available from RavenDB 7.2.6.
   such as new or modified documents.
   To store the chunk text of documents the task has already processed, [reprocess the existing documents](#reprocess-existing-documents).
 
-* `storeChunkText` cannot currently be set in Studio.  
-  Set it through the Client API, using Node.js client version 7.2.7 or later.
+* You can also enable this option in Studio, using the [_Store chunk text_ toggle](#define-quantization-expiration-and-chunk-text-storage).
 
 * For example, the following task generates embeddings from the `Notes` field of _Employee_ documents  
   and stores the text of each chunk:
@@ -435,6 +428,15 @@ Storing chunk text is available from RavenDB 7.2.6.
     
       ![Edit embeddings generation task 1](../assets/add-ai-task-7.png)
 
+* **Store chunk text**:  
+  Changing the _Store chunk text_ toggle does not turn ON _Regenerate embeddings for all documents_ automatically.  
+  * Without regenerating, the change applies only to documents the task processes from that point on,  
+    such as new or modified documents.
+  * To apply the change to documents the task has already processed,  
+    turn ON _Regenerate embeddings for all documents_ before saving, as the hint below the toggle says.  
+    This applies to both enabling and disabling the option:
+    when the task reprocesses a document while the option is disabled, it removes the document's stored chunk text.    
+    
 * **Regenerate embeddings for all documents**:  
   This toggle appears only when editing a task.  
   If it is ON when you save the task, the task processes all documents in its collection again,  
@@ -445,11 +447,8 @@ Storing chunk text is available from RavenDB 7.2.6.
   * You can turn the toggle OFF before saving.
   * The Client API never resets the task automatically: updating the task does not reset it.
   * For reprocessing when switching between _Paths_ and _Script_, see the [Client API explanation](#modify-the-task---from-the-client-api) below.    
-    ![Edit embeddings generation task 2](../assets/add-ai-task-8.png)
-
-* **Store chunk text**:  
-  Currently, Studio has no control for `storeChunkText`.  
-  Saving the task in Studio keeps the `storeChunkText` value that was set through the Client API.
+    
+![Edit embeddings generation task 2](../assets/add-ai-task-8.png)
 
 </ContentFrame>
 
@@ -528,8 +527,8 @@ Storing chunk text is available from RavenDB 7.2.6.
 * If you enable `storeChunkText` without resetting the task or changing its source mode, the task continues from its saved progress.
   Only documents it processes from that point on, such as new or modified documents, get stored chunk text.
 
-* You can also reprocess the documents from Studio: edit the task and toggle ON [Regenerate embeddings](#configuring-an-embeddings-generation-task-from-studio).  
-  Saving the task in Studio keeps the `storeChunkText` value that was set through the Client API.
+* You can also enable the option and reprocess the documents from Studio:  
+  edit the task, toggle ON both [_Store chunk text_ and _Regenerate embeddings_](#define-quantization-expiration-and-chunk-text-storage), and save.
 
 * Learn more about updating a task in [Modify the task - from Studio](#modify-the-task---from-studio)
   and [Modify the task - from the Client API](#modify-the-task---from-the-client-api).
