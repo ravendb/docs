@@ -656,7 +656,8 @@ where vector.search(tags_embedded_as_base_64, $queryVectorBase64)
 
 * RavenDB also allows you to search for documents whose content is similar to an **existing document**:  
 
-   * To do so, use the RQL `forDoc` method and specify the existing document ID. See the example below.
+   * To do so, use the `vector_search_text_for_document` method and specify the existing document ID.  
+     See the example below.
 
    * When performing a dynamic vector query over a field, index-entries are generated in the auto-index, 
      one per document in the collection. Each index-entry contains the document ID and the embedding vector for the queried field.  
@@ -666,6 +667,25 @@ where vector.search(tags_embedded_as_base_64, $queryVectorBase64)
    * The results will include documents whose indexed embeddings are most similar to the one stored in the referenced document’s index-entry.
 
 <Tabs groupId='languageSyntax'>
+<TabItem value="query" label="query">
+```python
+similar_products = list(
+        session.query(object_type=Product)
+        # Perform a vector search
+        # Call the 'vector_search_text_for_document' method
+        .vector_search_text_for_document(
+            # Specify the document field in which to search for similar values
+            "Name",
+            # Provide the document ID for which you want to find similar documents.
+            # The embedding stored in the auto-index for the specified document
+            # will be used as the "query vector".
+            "Products/7-A",
+            minimum_similarity=0.82,
+        )
+        .wait_for_non_stale_results()
+    )
+```
+</TabItem>
 <TabItem value="raw_query" label="raw_query">
 ```python
 similar_products = list(
@@ -773,6 +793,18 @@ def vector_search_text(
 ) -> DocumentQuery[_T]:
     ...
 
+def vector_search_text_for_document(
+        self,
+        embedding_field: str,
+        document_id: str,
+        target_quantization: VectorEmbeddingType = VectorSearch.DEFAULT_EMBEDDING_TYPE,
+        minimum_similarity: float = None,
+        number_of_candidates: int = None,
+        is_exact: bool = VectorSearch.DEFAULT_IS_EXACT,
+        embedding_generation_task_identifier: str = None,
+) -> DocumentQuery[_T]:
+    ...
+
 def vector_search_with_base64(
         self,
         embedding_field: str,
@@ -846,6 +878,16 @@ def vector_search_with_text_field(
         is_exact: bool = VectorSearch.DEFAULT_IS_EXACT,
 ) -> DocumentQuery[_T]:
     ...
+
+def vector_search_with_field_for_document(
+        self,
+        index_embedding_field: str,
+        document_id: str,
+        minimum_similarity: float = None,
+        number_of_candidates: int = None,
+        is_exact: bool = VectorSearch.DEFAULT_IS_EXACT,
+) -> DocumentQuery[_T]:
+    ...
 ```
 <br/>
     
@@ -854,6 +896,7 @@ def vector_search_with_text_field(
 | **embedding_field**                      | `str`                                                                                              | Name of the document field whose content or embeddings are used for the vector search (e.g. `"Name"`, `"tags_embedded_as_single"`).                                                       |
 | **index_embedding_field**                | `str`                                                                                              | The name of the index-field that vector search will be performed on.                                                                                                                      |
 | **vector**<br/>**search_term**           | <ul><li><code>str</code></li><li><code>List[float]</code></li><li><code>List[int]</code></li></ul> | Query value (for text methods - the search string, for numeric methods - the embedding/vector value passed to the search).                                                                |
+| **document_id**                          | `str`                                                                                              | ID of the document whose indexed embedding is used as the query vector.                                                                                                                   |
 | **embedding_generation_task_identifier** | `str`                                                                                              | Identifier of the embeddings generation task to use when querying pre-generated embeddings.                                                                                               |
 | **target_quantization**                  | `VectorEmbeddingType`                                                                              | The desired target quantization format.                                                                                                                                                   |
 | **minimum_similarity**                   | `float`                                                                                            | Minimum similarity between the queried value and the indexed value for the vector search to match.                                                                                        |

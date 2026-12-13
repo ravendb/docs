@@ -1358,14 +1358,34 @@ or vector.search(vector_from_text, $searchTerm2, 0.8)
 * Similar to [querying for similar documents using a dynamic query](../../../ai-integration/vector-search/vector-search-using-dynamic-query.mdx#dynamic-vector-search-querying-for-similar-documents),  
   you can **query a static-index for similar documents** by specifying a document ID in the vector search.
 
-* The following example queries the static-index defined in [this example](#indexing-raw-text) above.
-  The document for which we want to find similar documents is specified by the document ID passed to the RQL `forDoc` method.
+* The following example queries the static-index defined in [this example](#indexing-raw-text) above.  
+  The document for which we want to find similar documents is specified by the document ID passed to the `vector_search_with_field_for_document` method.
 
 * RavenDB retrieves the embedding that was indexed for the queried field in the specified document and uses it as the query vector for the similarity comparison.
 
 * The results will include documents whose indexed embeddings are most similar to the one stored in the referenced document’s index-entry.
 
 <Tabs groupId='languageSyntax'>
+<TabItem value="query" label="query">
+```python
+similar_products = list(
+        session.query_index_type(Products_ByVector_Text, Product)
+        # Perform a vector search
+        # Call the 'vector_search_with_field_for_document' method
+        .vector_search_with_field_for_document(
+            # Specify the index-field in which to search for similar values
+            "vector_from_text",
+            # Provide the document ID for which you want to find similar documents.
+            # The embedding stored in the index for the specified document
+            # will be used as the "query vector".
+            "Products/7-A",
+            # Optionally, specify the minimum similarity value
+            minimum_similarity=0.82,
+        )
+        .wait_for_non_stale_results()
+    )
+```
+</TabItem>
 <TabItem value="raw_query" label="raw_query">
 ```python
 similar_products = list(
