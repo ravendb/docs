@@ -1,0 +1,636 @@
+---
+title: "Renewing RavenDB Certificates in Kubernetes"
+tags: [kubernetes, security, administration]
+icon: "certificate"
+description: "Renew RavenDB server certificates in Kubernetes with Let's Encrypt, your own CA, or an air-gapped cluster, and make sure every renewal ends up in the Secret the pods load it from."
+published_at: 2026-12-11
+see_also:
+  - title: "Certificate Renewal & Rotation"
+    link: "server/security/authentication/certificate-renewal-and-rotation"
+    source: "docs"
+    path: "Server > Security > Authentication"
+  - title: "Manual Certificate Configuration"
+    link: "server/security/authentication/certificate-configuration"
+    source: "docs"
+    path: "Server > Security > Authentication"
+  - title: "Kubernetes Operator"
+    link: "start/containers/kubernetes-operator"
+    source: "docs"
+    path: "Getting Started > Containers"
+  - title: "RavenDB Kubernetes Operator: Secured Cluster Setup Guide"
+    link: "./the-ravendb-kubernetes-operator-way"
+    source: "guides"
+  - title: "RavenDB Client Certificates with Vault-Backed Key Reuse"
+    link: "./ravendb-client-certificates"
+    source: "guides"
+proficiency_level: "Expert"
+author: "Paweł Lachowski"
+---
+
+import Admonition from '@theme/Admonition';
+import Tabs from '@theme/Tabs';
+import TabItem from '@theme/TabItem';
+import CodeBlock from '@theme/CodeBlock';
+import LanguageSwitcher from "@site/src/components/LanguageSwitcher";
+import LanguageContent from "@site/src/components/LanguageContent";
+import Image from "@theme/IdealImage";
+
+Server certificates expire, so a secured RavenDB cluster has to renew them regularly. In Kubernetes there is one more thing to consider. Pods are disposable. Kubernetes can restart a pod, move it to another machine or recreate it at any time, so anything that has to outlive a pod, the certificate included, is kept by the cluster rather than inside a container. Renewing the certificate is part of the routine upkeep of such a deployment. You get a new certificate and make sure it ends up where the cluster keeps it, so that every pod started afterwards uses it.
+
+This guide uses the RavenDB Kubernetes Operator. The Operator deploys and runs a RavenDB cluster from a single `RavenDBCluster` resource. It creates the StatefulSets, Services and storage, mounts the server certificates into the pods from Kubernetes Secrets, and configures the scripts RavenDB uses to load and save them.
+
+There are three common setups, and they differ mainly in who renews the certificate. With Let's Encrypt, RavenDB renews it by itself, as long as the cluster can reach the internet. With your own certificate, your CA issues the new one and you hand it to RavenDB. In an air-gapped cluster there is no internet access at all, so the certificate is renewed outside the cluster and carried in.
+
+The guide is written for RavenDB 7.2 and the RavenDB Kubernetes Operator 2.2.0. If you run an older Operator, upgrade it first. Running pods pick up its new scripts within about two minutes, without a restart.
+
+## Where the certificate lives
+
+Before renewing anything, it helps to know where the certificate is stored, because that is where every renewal has to end up.
+
+Kubernetes keeps small pieces of sensitive data, such as passwords, keys and certificates, in Secrets. A Secret is stored by the cluster, not by any pod or machine, so it survives pod restarts and node failures. The Operator keeps each server certificate in a Secret under the key `server.pfx` and mounts it into the RavenDB pod as a file, `/ravendb/certs/server.pfx`. Whichever machine a pod starts on, RavenDB loads the certificate from that file.
+
+So the copy in the Secret is the one that matters. If RavenDB switches to a renewed certificate but the Secret still holds the old one, the next pod restart brings the old certificate back. That is why every renewal in this guide ends with the new certificate stored in the Secret.
+
+A few things about mounted Secrets affect how you do that:
+
+* The mounted file is read-only. RavenDB can't write a renewed certificate into it, so the certificate is saved through the Kubernetes API instead.
+* Changes arrive with a delay. After a Secret is updated, the mounted file in each pod changes up to about two minutes later. Until then, the pod still reads the old file. A Secret mounted with `subPath` is never updated, so mount it as a directory.
+* Whatever writes the Secret last wins. A `helm upgrade` that passes the original certificate file, or a GitOps tool that syncs an old copy, quietly undoes a renewal. So does the older `ravendb/helm-charts` chart, which copies the setup-package certificate into the Secret at every pod start. If you still deploy with that chart, move to the Operator before relying on renewal.
+
+Anyone who can read these Secrets has the server's private key, so keep access to them as narrow as possible.
+
+## How RavenDB picks up a new certificate
+
+Before we go back to Kubernetes, let's take a closer look at what RavenDB itself provides for loading, renewing and saving its certificate. Every renewal in this guide, with or without the Operator, relies on them.
+
+### The certificate hooks
+
+RavenDB never reads a certificate from Kubernetes directly. Instead, it calls small executables, called hooks, and lets them talk to Kubernetes:
+
+| Setting | Called | On | What it must do |
+| :---- | :---- | :---- | :---- |
+| Security.Certificate.Load.Exec | At startup, then on every hourly check | Every node | Print the certificate as raw PFX bytes to stdout |
+| Security.Certificate.Renew.Exec | On every hourly check | The leader | Print the certificate the cluster should run, as raw PFX bytes |
+| Security.Certificate.Change.Exec | After a cluster-wide replacement | Every node | Read the new certificate from stdin, one line of base64 PFX, and save it |
+
+Each hook must exit with code 0 within `Security.Certificate.Exec.TimeoutInSec` (30 seconds by default), and every certificate it handles is a PFX file without a password.
+
+In Kubernetes, `Load.Exec` reads the certificate from the Secret, and `Change.Exec` saves a renewed certificate back into it. `Renew.Exec` is optional. You only need it to hand RavenDB a certificate you renewed yourself.
+
+Don't load the certificate with `Security.Certificate.Path` in Kubernetes, even though pointing it at the mounted Secret works at first. A cluster-wide replacement writes the renewed certificate back to that file, and the Secret volume is read-only, so the replacement fails on that node. Use the hooks, and leave `Path` unset.
+
+### The hourly check
+
+RavenDB doesn't wait to be told about a new certificate. It looks for one on its own in a certificate refresh cycle, called the hourly check in this guide, which runs one minute after a node starts and then every hour:
+
+1. Each node calls `Load.Exec`. If it returns a different certificate from the one the node runs, that node switches to it on its own. No other node is told.
+2. If `Load.Exec` returns the running certificate, the leader looks for a renewal. In Let's Encrypt mode it renews the certificate when it is due. Otherwise it calls `Renew.Exec`, if one is set.
+3. If the leader got a new certificate, it starts a cluster-wide replacement.
+
+Timing matters in Kubernetes. The first check runs one minute after a pod starts, and a changed Secret can take up to about two minutes to reach the mounted files. A check that runs before the file changes still reads the old one.
+
+### The cluster-wide replacement
+
+A node that switches on its own, as in step 1, causes trouble in a cluster, because the other nodes don't know its new certificate yet. A cluster-wide replacement avoids that. RavenDB registers the new certificate in the cluster, sends it to every node, and the nodes switch together once all of them confirm. They switch without waiting for every node when fewer than 3 days are left before expiry, or right away when you turn on Replace immediately in Studio or pass `replaceImmediately=true` to the API. Each node then calls `Change.Exec` to save the new certificate.
+
+The leader starts a replacement after a renewal, as in step 3. You can also start one yourself, from Studio (Manage Server > User Access Management > Manage user access > Replace server certificates) or with `POST /admin/certificates/replace-cluster-cert`.
+
+### When the save fails
+
+`Change.Exec` is what gets the renewed certificate into the Secret. When it fails, RavenDB writes *Unable to notify executable about the cluster certificate change* to the server log, switches to the new certificate anyway, and reports *The server certificate was successfully replaced in the entire cluster*.
+
+Because the Secret still holds the old certificate, the next hourly check finds it. `Load.Exec` returns a certificate that differs from the running one, and the node switches back. A pod restart does the same. Since RavenDB reported success, a failed save usually goes unnoticed until the old certificate is back.
+
+### How nodes trust each other during a switch
+
+This part explains why the steps in the next chapters have to happen in a certain order. A node accepts a peer whose certificate is the same as its own, or one that is registered in the cluster. During a cluster-wide replacement both the old and the new certificate are registered, so nothing breaks. When nodes switch one by one instead, for example because only the Secret was updated, a node that already switched is rejected by the nodes that haven't, and the other way round. The one exception is a certificate that keeps the old private key and comes from the same issuer. RavenDB trusts that one through its public key pinning hash.
+
+Setting `Security.WellKnownIssuers.Admin` to your CA certificate avoids this: RavenDB then trusts every certificate that CA issues. It also gives every such certificate cluster admin access, so use it only with a CA that issues certificates for RavenDB and nothing else.
+
+## Let's Encrypt: RavenDB renews the certificate
+
+In this setup you don't renew anything yourself. RavenDB requests the new certificate, the cluster switches to it, and `Change.Exec` stores it in the Secret. Your part is to make sure that each of these steps can run, and to check that the save worked.
+
+A Let's Encrypt certificate created with the RavenDB Setup Wizard [renews itself](/7.2/server/security/authentication/lets-encrypt-certificates). RavenDB starts the renewal when 30% of the certificate's lifetime is left, which is 27 days for a 90-day certificate. The server-wide `AcmeRenewalThresholdPercentage` setting (`RAVEN_AcmeRenewalThresholdPercentage` in a container) controls this threshold.
+
+Automatic renewal needs:
+
+* Outbound HTTPS access to Let's Encrypt and to `api.ravendb.net`, which manages the DNS records of your RavenDB domain.
+* A license that allows automatic renewal. Without it, RavenDB raises an alert when the certificate is due, and you renew it from Studio.
+
+A Let's Encrypt certificate you obtained yourself, outside the Setup Wizard, does not renew automatically. Treat it as your own certificate.
+
+### With the Operator
+
+The Operator already configures the hooks, so a Let's Encrypt cluster renews out of the box. This section shows what it sets up and what can still go wrong.
+
+For `mode: LetsEncrypt`, each node has its own Secret with the certificate under the key `server.pfx`. The `ravendb-cluster` chart names them from `secrets.nodeCerts.namePrefix`, so `ravendb-certs` gives `ravendb-certs-a`, `ravendb-certs-b` and `ravendb-certs-c`, and the `RavenDBCluster` resource refers to them like this:
+
+```yaml
+spec:
+  mode: LetsEncrypt
+  email: admin@example.com
+  nodes:
+    - tag: a
+      certSecretRef: ravendb-certs-a
+    - tag: b
+      certSecretRef: ravendb-certs-b
+    - tag: c
+      certSecretRef: ravendb-certs-c
+```
+
+It also configures the hooks and the service account they run as:
+
+| What | Value | Purpose |
+| :---- | :---- | :---- |
+| RAVEN_Security_Certificate_Load_Exec | /ravendb/scripts/get-server-cert.sh | Prints /ravendb/certs/server.pfx, the node's mounted Secret |
+| RAVEN_Security_Certificate_Change_Exec | /ravendb/scripts/update-cert.sh | Writes the renewed certificate into the node's Secret |
+| RAVEN_Security_Certificate_Exec_TimeoutInSec | 60 | Gives the scripts more time |
+| Service account | ravendb-ops-sa | May read and update Secrets in the namespace |
+
+The scripts live in the `ravendb-cert-hook` ConfigMap, which the Operator owns. Changes you make to it are overwritten.
+
+The `update-cert.sh` script writes the renewed certificate into the Secret through the Kubernetes API, so it needs no internet access. If it fails, the Secret keeps the old certificate, and the hourly check switches the node back to it. The script logs to `cert-update.log` in the RavenDB user's home directory:
+
+```bash
+kubectl -n ravendb exec ravendb-a-0 -c ravendb -- sh -c 'cat "$HOME/cert-update.log"'
+```
+
+Two things can still undo a renewal: `helm upgrade` and timing. First, helm upgrades. If you installed the cluster with the `ravendb-cluster` chart and passed the node certificates with `--set-file secrets.nodeCerts.files.<tag>=...`, every `helm upgrade` writes those files back into the Secrets. With `--reuse-values` and no new files, it writes back the files from the last install or upgrade. Pass the certificates that are in the Secrets now, not the ones from the setup package:
+
+```bash
+for tag in a b c; do
+  kubectl -n ravendb get secret ravendb-certs-$tag -o jsonpath='{.data.server\.pfx}' \
+    | base64 -d > current-$tag.pfx
+done
+
+helm upgrade my-cluster ravendb-operator/ravendb-cluster -n ravendb --reuse-values \
+  --set-file secrets.nodeCerts.files.a=current-a.pfx \
+  --set-file secrets.nodeCerts.files.b=current-b.pfx \
+  --set-file secrets.nodeCerts.files.c=current-c.pfx
+```
+
+Second, timing. The Secret can take up to about two minutes to reach the pods after the script updates it. If a node's hourly check falls inside that window, the node reads the old file and goes back to the old certificate for up to an hour. After each renewal, compare the certificate each node serves with its Secret, as shown in [Verify the renewal](#verify-the-renewal). To fix a node that went back, run its check again:
+
+```bash
+curl -X POST "https://a.example.com/admin/certificates/refresh" \
+  --cert admin.crt --key admin.key
+```
+
+Send the request to the node that went back. It reads the Secret again and switches to the renewed certificate.
+
+### Without the Operator
+
+Without the Operator, you set up the hooks yourself: one that loads the certificate from the Secret and one that saves it there. RavenDB renews the certificate the same way.
+
+Both hooks below call the Kubernetes API with `curl` and the pod's service account token, as the Operator's `update-cert.sh` does. `Load.Exec` reads the Secret through the API too, so unlike the Operator's `get-server-cert.sh` it never returns a stale copy of the mounted file. `curl`, `jq` and `base64` are part of the `ravendb/ravendb` image.
+
+Give each node its own Secret, named after its pod, with the node's certificate from the setup package under `server.pfx`:
+
+```bash
+kubectl -n ravendb create secret generic ravendb-cert-ravendb-0 \
+  --from-file=server.pfx=setup-package/A/cluster.server.certificate.example.pfx
+```
+
+Put the hooks in a ConfigMap mounted at `/hooks`:
+
+```yaml
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: ravendb-cert-hooks
+  namespace: ravendb
+data:
+  # Security.Certificate.Load.Exec: reads the Secret through the API,
+  # so it never returns a stale copy of the mounted file.
+  load.sh: |
+    #!/bin/bash
+    set -euo pipefail
+    sa=/var/run/secrets/kubernetes.io/serviceaccount
+    curl -sS --fail --max-time 20 --cacert "$sa/ca.crt" \
+      -H "Authorization: Bearer $(cat "$sa/token")" \
+      "https://kubernetes.default.svc/api/v1/namespaces/$(cat "$sa/namespace")/secrets/ravendb-cert-$POD_NAME" \
+      | jq -r '.data["server.pfx"]' | base64 -d
+  # Security.Certificate.Change.Exec: saves the renewed certificate.
+  change.sh: |
+    #!/bin/bash
+    set -euo pipefail
+    read -r new_cert_b64
+    sa=/var/run/secrets/kubernetes.io/serviceaccount
+    curl -sS --fail --max-time 20 --cacert "$sa/ca.crt" \
+      -H "Authorization: Bearer $(cat "$sa/token")" \
+      -H "Content-Type: application/merge-patch+json" -X PATCH \
+      --data "{\"data\":{\"server.pfx\":\"${new_cert_b64}\"}}" \
+      "https://kubernetes.default.svc/api/v1/namespaces/$(cat "$sa/namespace")/secrets/ravendb-cert-$POD_NAME" \
+      > /dev/null
+```
+
+Then point the RavenDB container at the hooks. Add these settings next to your usual server URL and license settings:
+
+```yaml
+env:
+  - name: POD_NAME
+    valueFrom:
+      fieldRef:
+        fieldPath: metadata.name
+  - name: RAVEN_Setup_Mode
+    value: "LetsEncrypt"
+  - name: RAVEN_Security_Certificate_LetsEncrypt_Email
+    value: "admin@example.com"
+  - name: RAVEN_Security_Certificate_Load_Exec
+    value: /hooks/load.sh
+  - name: RAVEN_Security_Certificate_Change_Exec
+    value: /hooks/change.sh
+volumeMounts:
+  - name: hooks
+    mountPath: /hooks
+    readOnly: true
+# under the pod spec:
+volumes:
+  - name: hooks
+    configMap:
+      name: ravendb-cert-hooks
+      defaultMode: 0555
+```
+
+The hooks need permission to read and update the certificate Secrets, and nothing more. Give the RavenDB pods a Role for exactly those Secrets:
+
+```yaml
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: ravendb-cert
+  namespace: ravendb
+rules:
+  - apiGroups: [""]
+    resources: ["secrets"]
+    resourceNames: ["ravendb-cert-ravendb-0", "ravendb-cert-ravendb-1", "ravendb-cert-ravendb-2"]
+    verbs: ["get", "patch"]
+```
+
+Bind the Role to the service account the StatefulSet uses.
+
+### Check and trigger renewal
+
+With either setup, you can see when the next renewal is due and start one early, for example to test the whole path before the real renewal:
+
+| To | Use |
+| :---- | :---- |
+| See when RavenDB will renew | GET /admin/certificates/letsencrypt/renewal-date |
+| Renew now | POST /admin/certificates/letsencrypt/force-renew, or the Renew now button in Studio (Manage Server > User Access Management) |
+| Follow a replacement in progress | GET /admin/certificates/replacement/status |
+
+All three need a client certificate with Cluster Admin access.
+
+## Your own certificate: you renew it
+
+Here your CA issues the new certificate, and RavenDB has no way of knowing it exists, so you deliver it yourself. That means preparing the file, putting it into the Secret, and having the whole cluster switch to it at once.
+
+### Prepare the certificate
+
+RavenDB checks a certificate before it switches to it, so start by making sure the new one passes. It needs:
+
+* Subject Alternative Names for every node URL. With a headless Service, a wildcard such as `*.ravendb.ravendb.svc.cluster.local` covers every pod.
+* Key Usage: Digital Signature.
+* Enhanced Key Usage: Server Authentication (OID 1.3.6.1.5.5.7.3.1). Client Authentication has been optional since RavenDB 6.2.10, so no 7.2 release requires it.
+* PFX format without a password.
+
+If your CA delivers a password-protected PFX, convert it:
+
+```bash
+openssl pkcs12 -in renewed-protected.pfx -nodes -passin pass:"$PFX_PASSWORD" \
+  | openssl pkcs12 -export -out renewed.pfx -passout pass:
+```
+
+Check the file before you deliver it:
+
+```bash
+openssl pkcs12 -in renewed.pfx -passin pass: -nokeys \
+  | openssl x509 -noout -subject -issuer -enddate -fingerprint -sha1 \
+    -ext subjectAltName,extendedKeyUsage
+```
+
+If the certificate fails RavenDB's own check, Studio shows an alert and the cluster keeps the current one.
+
+Deliver the renewed certificate several days before the old one expires. When fewer than 3 days are left, RavenDB completes a replacement even if some nodes haven't confirmed, and those nodes have to be set up again by hand. If the certificate has already expired, follow [Recover from an expired certificate](/7.2/server/security/authentication/recover-from-expired-certificate) instead.
+
+If the new certificate comes from a different CA, make sure it is trusted first: update the CA certificate Secret (`secrets.caCert` in the `ravendb-cluster` chart) and your clients' trust stores, then renew.
+
+### With the Operator
+
+With the Operator, a renewal is two steps: put the new certificate into the Secret, then start a cluster-wide replacement. The order matters, as explained after the steps.
+
+For your own certificate, the cluster uses `mode: None`, which the Operator documentation calls self-signed mode. All nodes share one Secret, and the CA certificate gets one of its own. In the chart values these are `secrets.clusterCert` and `secrets.caCert`, and the `RavenDBCluster` resource refers to them like this:
+
+```yaml
+spec:
+  mode: None
+  clusterCertSecretRef: ravendb-cert
+  caCertSecretRef: ravendb-ca-cert
+```
+
+The Operator sets the same hooks as in Let's Encrypt mode.
+
+1. Update the Secret.
+
+```bash
+kubectl -n ravendb create secret generic ravendb-cert \
+  --from-file=server.pfx=renewed.pfx \
+  --dry-run=client -o yaml | kubectl apply -f -
+```
+
+Wait until every pod sees the new file, usually within two minutes. The fingerprint must match the one you printed for `renewed.pfx`:
+
+```bash
+for p in ravendb-a-0 ravendb-b-0 ravendb-c-0; do
+  kubectl -n ravendb exec $p -c ravendb -- sh -c \
+    'openssl pkcs12 -in /ravendb/certs/server.pfx -passin pass: -nokeys | openssl x509 -noout -fingerprint -sha1'
+done
+```
+
+2. Start a cluster-wide replacement.
+
+Do it as soon as the Secret has reached the pods. Use Studio, or the API with your admin client certificate:
+
+```bash
+curl -X POST "https://a.example.com/admin/certificates/replace-cluster-cert" \
+  --cert admin.crt --key admin.key --cacert ca.crt \
+  -H "Content-Type: application/json" \
+  -d "{\"Name\": \"server-2027\", \"Certificate\": \"$(base64 -w 0 renewed.pfx)\"}"
+```
+
+If you don't have `admin.crt` and `admin.key` yet, extract them from `client.pfx` in the admin client certificate Secret (`secrets.clientCert` in the chart):
+
+```bash
+openssl pkcs12 -in client.pfx -passin pass: -nokeys -out admin.crt
+openssl pkcs12 -in client.pfx -passin pass: -nocerts -nodes -out admin.key
+```
+
+Each step has its own job. The API call makes all nodes switch together, so they keep trusting each other. The Secret makes the switch permanent, because the next hourly check or pod restart loads whatever the Secret holds. The Operator documentation shows only the API call, which also ends with the Secret updated when `update-cert.sh` succeeds. Updating the Secret yourself first means the hooks never read an old certificate after the switch. The script then finds the Secret already up to date and exits with an error, so the server log shows *Unable to notify executable about the cluster certificate change*. Here that is expected.
+
+Don't wait long between the steps. Once the Secret has reached the pods, a node whose hourly check runs before your API call switches on its own, and the other nodes reject it until they switch too. For the same reason, updating only the Secret, for example with `helm upgrade` and a renewed file, makes each node switch at its own hourly check, and nodes on different certificates can reject each other for up to an hour. Always follow a Secret update with the API call.
+
+If the `ravendb-cluster` chart created `ravendb-cert`, the `helm upgrade` rule from the Let's Encrypt chapter applies here too: pass the renewed file in every later upgrade, with `--set-file secrets.clusterCert.file=renewed.pfx`.
+
+After each renewal, check the result as shown in [Verify the renewal](#verify-the-renewal). If a node went back to the old certificate, send `POST /admin/certificates/refresh` to that node.
+
+### Without the Operator: the two-Secret design
+
+Without the Operator, you can go one step further and let RavenDB run the whole switch. You deliver the certificate by replacing one Secret, and RavenDB does the rest, with a cluster-wide replacement every time. Like the Operator's scripts, it needs no `kubectl` and no internet access inside the cluster.
+
+The design uses two Secrets, so that a delivered certificate can't reach the nodes before the cluster is ready to switch:
+
+| Secret | Written by | Read by | Holds |
+| :---- | :---- | :---- | :---- |
+| ravendb-cert-incoming | Your delivery process only | Renew.Exec, through a volume | The certificate the cluster should run |
+| ravendb-cert-current | Change.Exec only | Load.Exec, through the API | The certificate the cluster runs now |
+
+A delivered certificate is visible only to `Renew.Exec`, so it always goes through the leader and a cluster-wide replacement. It reaches `Load.Exec` only after the whole cluster has switched. To roll back, deliver the previous certificate the same way.
+
+Create both Secrets with the current certificate:
+
+```bash
+for s in ravendb-cert-current ravendb-cert-incoming; do
+  kubectl -n ravendb create secret generic "$s" \
+    --from-file=server.pfx=initial.pfx \
+    --dry-run=client -o yaml | kubectl apply -f -
+done
+```
+
+Give the RavenDB pods and the delivery process access to one Secret each:
+
+```yaml
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: ravendb
+  namespace: ravendb
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: ravendb-cert-current
+  namespace: ravendb
+rules:
+  - apiGroups: [""]
+    resources: ["secrets"]
+    resourceNames: ["ravendb-cert-current"]
+    verbs: ["get", "patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: ravendb-cert-current
+  namespace: ravendb
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: ravendb-cert-current
+subjects:
+  - kind: ServiceAccount
+    name: ravendb
+    namespace: ravendb
+---
+# Bind this Role to the identity your delivery process uses.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: ravendb-cert-delivery
+  namespace: ravendb
+rules:
+  - apiGroups: [""]
+    resources: ["secrets"]
+    resourceNames: ["ravendb-cert-incoming"]
+    verbs: ["get", "patch", "update"]
+```
+
+Next come the three hooks. `Load.Exec` and `Change.Exec` work as in the Let's Encrypt chapter, but on `ravendb-cert-current`. `Renew.Exec` reads the delivered certificate from the mounted volume:
+
+```yaml
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: ravendb-cert-hooks
+  namespace: ravendb
+data:
+  # Security.Certificate.Load.Exec: every node, at startup and hourly.
+  load.sh: |
+    #!/bin/bash
+    set -euo pipefail
+    sa=/var/run/secrets/kubernetes.io/serviceaccount
+    curl -sS --fail --max-time 20 --cacert "$sa/ca.crt" \
+      -H "Authorization: Bearer $(cat "$sa/token")" \
+      "https://kubernetes.default.svc/api/v1/namespaces/$(cat "$sa/namespace")/secrets/ravendb-cert-current" \
+      | jq -r '.data["server.pfx"]' | base64 -d
+  # Security.Certificate.Renew.Exec: the leader, hourly.
+  renew.sh: |
+    #!/bin/bash
+    exec cat /certs/incoming/server.pfx
+  # Security.Certificate.Change.Exec: every node, after a cluster-wide replacement.
+  # Can run more than once for one rotation, so it must be idempotent.
+  change.sh: |
+    #!/bin/bash
+    set -euo pipefail
+    read -r new_cert_b64
+    sa=/var/run/secrets/kubernetes.io/serviceaccount
+    curl -sS --fail --max-time 20 --cacert "$sa/ca.crt" \
+      -H "Authorization: Bearer $(cat "$sa/token")" \
+      -H "Content-Type: application/merge-patch+json" -X PATCH \
+      --data "{\"data\":{\"server.pfx\":\"${new_cert_b64}\"}}" \
+      "https://kubernetes.default.svc/api/v1/namespaces/$(cat "$sa/namespace")/secrets/ravendb-cert-current" \
+      > /dev/null
+```
+
+The StatefulSet needs three environment variables and two volumes. Leave `Security.Certificate.Path` unset, and mount the incoming Secret as a directory, because `subPath` mounts are never updated:
+
+```yaml
+spec:
+  template:
+    spec:
+      serviceAccountName: ravendb
+      containers:
+        - name: ravendb
+          image: ravendb/ravendb:7.2-ubuntu-latest
+          env:
+            - name: RAVEN_Security_Certificate_Load_Exec
+              value: /hooks/load.sh
+            - name: RAVEN_Security_Certificate_Renew_Exec
+              value: /hooks/renew.sh
+            - name: RAVEN_Security_Certificate_Change_Exec
+              value: /hooks/change.sh
+          volumeMounts:
+            - name: hooks
+              mountPath: /hooks
+              readOnly: true
+            - name: cert-incoming
+              mountPath: /certs/incoming
+              readOnly: true
+      volumes:
+        - name: hooks
+          configMap:
+            name: ravendb-cert-hooks
+            defaultMode: 0555
+        - name: cert-incoming
+          secret:
+            secretName: ravendb-cert-incoming
+```
+
+With this in place, delivering a renewed certificate is one command, the only step outside the cluster:
+
+```bash
+kubectl -n ravendb create secret generic ravendb-cert-incoming \
+  --from-file=server.pfx=renewed.pfx \
+  --dry-run=client -o yaml | kubectl apply -f -
+```
+
+The rest happens automatically. Within about two minutes the file in every pod is updated. At the leader's next hourly check, `Renew.Exec` returns the new certificate and the cluster-wide replacement starts. All nodes switch together, and `Change.Exec` saves the certificate to `ravendb-cert-current`. The new certificate is active within the hour.
+
+To apply it right away, run the check on the leader:
+
+```bash
+node=https://ravendb-0.ravendb.ravendb.svc.cluster.local:8443
+leader=$(curl -sS --cert admin.crt --key admin.key --cacert ca.crt "$node/cluster/topology" \
+  | jq -r ".Topology.Members[.Leader]")
+curl -sS --cert admin.crt --key admin.key --cacert ca.crt -X POST "$leader/admin/certificates/refresh"
+```
+
+The request must go to the leader, because the leader is the node that calls `Renew.Exec`.
+
+## Air-gapped clusters: renew outside, deliver inside
+
+An air-gapped cluster has no route to the internet. That rules out Let's Encrypt, because RavenDB has to reach Let's Encrypt and `api.ravendb.net` for every renewal. Use a certificate from your own CA or a commercial CA instead, and renew it outside the cluster. The procedures from the previous chapter still work. Only the way the certificate gets into the cluster changes.
+
+### With the Operator
+
+Since version 2.2.0, the Operator's scripts talk to the Kubernetes API directly and download nothing, so the procedure from [Your own certificate](#your-own-certificate-you-renew-it) works unchanged: update the Secret yourself, then start the replacement.
+
+### Without the Operator
+
+Use the two-Secret design as it is. Its hooks only talk to the Kubernetes API inside the cluster.
+
+### Getting the certificate in
+
+That leaves the question of how the renewed certificate gets into the network. Whatever carries it only has to replace one Secret: `ravendb-cert-incoming` for the two-Secret design, or `ravendb-cert` for the Operator, followed by the replacement call. The usual options depend on how your network is set up:
+
+| Setup | How the certificate gets in |
+| :---- | :---- |
+| A host reaches both the internet and the cluster API, such as a CI runner or bastion host | A scheduled pipeline renews the certificate with the CA, converts it if needed, and applies the Secret with a kubeconfig limited to that Secret. |
+| No host reaches both sides | The certificate is renewed outside, brought in through the site's approved transfer channel, and applied by an administrator inside the network. |
+| A secrets manager runs inside the network | The certificate is stored there, and the existing sync into Kubernetes, for example External Secrets Operator, keeps the Secret up to date under the server.pfx key. |
+
+If a GitOps tool such as Argo CD or Flux manages these Secrets, let it manage only the Secret you deliver into, and deliver the certificate through Git. Never let it manage `ravendb-cert-current`, or it will overwrite what `Change.Exec` saves. With the Operator, update the Git copy of `ravendb-cert` with every renewal, for the same reason.
+
+## Verify the renewal
+
+A renewal can report success while a node still serves the old certificate, or while the Secret still holds it. After every renewal, and regularly after that, check both what each node serves and what the Secrets hold.
+
+This script does that for the two-Secret design and exits with a non-zero code on any difference. It needs only `kubectl` and `openssl`. For the Operator, compare each node's served certificate with its Secret instead: `ravendb-cert` in self-signed mode, or `ravendb-certs-<tag>` in Let's Encrypt mode.
+
+```bash
+#!/bin/bash
+set -euo pipefail
+ns=${NAMESPACE:-ravendb}
+domain=${DOMAIN:-ravendb.$ns.svc.cluster.local}
+port=${PORT:-8443}
+
+secret_thumbprint() {
+  kubectl -n "$ns" get secret "$1" -o jsonpath='{.data.server\.pfx}' | base64 -d \
+    | openssl pkcs12 -passin pass: -nokeys 2>/dev/null \
+    | openssl x509 -noout -fingerprint -sha1 | cut -d= -f2 | tr -d :
+}
+
+served_thumbprint() {
+  local host="ravendb-$1.$domain"
+  kubectl -n "$ns" exec ravendb-0 -- bash -c \
+    "echo | timeout 10 openssl s_client -connect $host:$port -servername $host 2>/dev/null \
+     | openssl x509 -noout -fingerprint -sha1 | cut -d= -f2 | tr -d :"
+}
+
+current=$(secret_thumbprint ravendb-cert-current)
+incoming=$(secret_thumbprint ravendb-cert-incoming)
+echo "persisted (ravendb-cert-current):  $current"
+echo "delivered (ravendb-cert-incoming): $incoming"
+
+status=0
+replicas=$(kubectl -n "$ns" get statefulset ravendb -o jsonpath='{.spec.replicas}')
+for ((i = 0; i < replicas; i++)); do
+  served=$(served_thumbprint "$i" || true)
+  if [ "$served" = "$current" ]; then
+    echo "ravendb-$i serving: $served  OK"
+  else
+    echo "ravendb-$i serving: ${served:-<unreachable>}  MISMATCH with persisted"
+    status=1
+  fi
+done
+
+if [ "$current" != "$incoming" ]; then
+  echo "Delivered certificate not yet applied. Expected within an hour of delivery."
+  status=2
+fi
+exit $status
+```
+
+Run it on a schedule, for example as a CronJob or from your monitoring, so a node that serves the wrong certificate raises an alert before the old one expires.
+
+## Troubleshooting
+
+Most renewal problems come down to a failed save or bad timing, both explained in [How RavenDB picks up a new certificate](#how-ravendb-picks-up-a-new-certificate). Look up what you see in the table:
+
+| Symptom | Cause | Fix |
+| :---- | :---- | :---- |
+| The old certificate is back after a pod restart. | The renewed certificate never reached the Secret because Change.Exec failed. | Put the current certificate in the Secret. Check the server log for why Change.Exec failed. |
+| The old certificate is back without a restart, up to an hour after a renewal. | The hourly check read an old certificate from the Secret: the save failed, or the check ran before the updated Secret reached the pod. | Make sure the Secret holds the new certificate, then send POST /admin/certificates/refresh to that node. |
+| Nodes reject each other after a renewal, for example after updating only the Secret with helm upgrade. | Nodes switched one by one and run different certificates. | Start a cluster-wide replacement with the new certificate, or run the check on each node that hasn't switched yet. |
+| Cannot write certificate in the server log. | Security.Certificate.Path points to a read-only Secret volume. | Load and save the certificate with the hooks, and leave Path unset. |
+| No path or executable has been configured in the server log. | A cluster-wide replacement found no Change.Exec and no Path. No node switches. | Configure Change.Exec. |
+| The save failed but RavenDB reported success. | Change.Exec errors are only logged, as Unable to notify executable about the cluster certificate change. | Search the server log for that message after every renewal, then check that the Secret holds the new certificate. With the Operator, also read `cert-update.log`. There the message can be harmless, because `update-cert.sh` also fails when the Secret already holds the certificate. |
+
+## Client certificates
+
+After a server renewal, your clients usually need no changes.
+
+Server certificate renewals don't affect client certificates. A client certificate's identity is its own key pair and issuer, registered with the cluster separately, so a server renewal, even one with a new key pair, needs no change on the client side.
+
+Client certificates you renew yourself are a separate task, covered in [RavenDB Client Certificates with Vault-Backed Key Reuse](./ravendb-client-certificates). One of them needs care with the Operator: the admin client certificate, which Operator 2.2.0 makes a new cluster trust by its thumbprint. To replace it, register the new certificate in RavenDB first, then update its Secret (`secrets.clientCert` in the chart).
+
+Clients do need to trust the CA that issues the server certificate. While renewals come from the same CA, nothing changes for them. If the CA introduces a new issuing certificate or root, distribute it to your clients before you deliver the first server certificate signed by it.
