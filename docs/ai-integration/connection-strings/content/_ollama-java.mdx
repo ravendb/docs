@@ -67,7 +67,6 @@ import Panel from '@site/src/components/Panel';
   _API key_, _Chat API_, _Thinking mode_, _Reasoning effort_, _Prompt cache key_, and _Temperature_.
 
 ![connection string to ollama](../assets/ollama-2.png)
-{/* TODO: retake ollama-2.png to show the API key, Chat API, Reasoning effort, and Prompt cache key fields, and renumber the callouts to match items 1-8 */}
 
 1. **Model type**  
    Select "Chat".
@@ -78,7 +77,7 @@ import Panel from '@site/src/components/Panel';
      It is not sent with embeddings requests.
    * Leave this field empty for a standard local Ollama server.
    * The Java Client API's `OllamaSettings` does not expose this setting.
-     Configure it from Studio or the C# or Node.js Client API.
+     Configure it from Studio or the C# Client API.
 
 3. **Model**  
    Select or enter the Ollama model to use for chat.
@@ -96,7 +95,7 @@ import Panel from '@site/src/components/Panel';
    * Select `Responses` only if your Ollama version supports the `/v1/responses` API.
 
    * The Java Client API's `OllamaSettings` does not expose this setting.
-     Configure it from Studio or the C# or Node.js Client API.
+     Configure it from Studio or the C# Client API.
 
 5. **Thinking mode** (optional)  
    Controls whether RavenDB asks Ollama to turn thinking on or off.  
@@ -133,7 +132,7 @@ import Panel from '@site/src/components/Panel';
        See [Ollama's OpenAI compatibility](https://docs.ollama.com/api/openai-compatibility).
    
    * The Java Client API's `OllamaSettings` does not expose this setting.
-     Configure it from Studio or the C# or Node.js Client API.
+     Configure it from Studio or the C# Client API.
     
 7. **Prompt cache key** (optional)
     

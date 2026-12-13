@@ -108,24 +108,19 @@ import Panel from '@site/src/components/Panel';
    Enter the name of the Google AI model to use for chat completions.
 
 4. **Prompt cache key** (optional)
-    
-   * Controls whether RavenDB includes the `prompt_cache_key` field in chat requests sent to the AI provider by  
-     [AI agents](../../../ai-integration/ai-agents/overview.mdx) and [GenAI tasks](../../../ai-integration/gen-ai-integration/overview.mdx).
-    
-   * When enabled (set to _True_), RavenDB hashes the [conversation's document ID](../../../ai-integration/ai-agents/overview.mdx#what-is-a-conversation)
-     and sends the hash in the `prompt_cache_key` field with each request.
-    
-   * By default, RavenDB does not send the cache key to Google AI, because Google's OpenAI-compatible API can return an error for this field.
-     Set this option to _True_ only if your endpoint supports the field.
-    
-   * The full conversation content is still sent with every request.
-     The cache key is only a provider-side optimization hint. RavenDB does not control the provider's caching behavior.
-    
-   * **Options:**
-     * `Default` - `False` (Disabled for Google AI).  
-     * `True` - Always send the cache key.  
-     * `False` - Never send the cache key.  
-        Set to _False_ if your provider does not support the field and returns errors instead of ignoring it.
+
+   Controls whether RavenDB includes the `prompt_cache_key` field in chat requests from
+   [AI agents](../../../ai-integration/ai-agents/overview.mdx) and
+   [GenAI tasks](../../../ai-integration/gen-ai-integration/overview.mdx).
+
+   * `Default` has the same effect as `False` for Google AI.
+   * `True` sends a hash of the [conversation's document ID](../../../ai-integration/ai-agents/overview.mdx#what-is-a-conversation) as the cache key.  
+     Select `True` only if your endpoint supports this field.  
+     Google's OpenAI-compatible API can reject requests that include it.  
+   * `False` omits the cache key.
+
+   The cache key can help the provider reuse cached prompt content, but caching is up to the provider.  
+   RavenDB still sends the conversation content with each request.
 
 </Panel>
 

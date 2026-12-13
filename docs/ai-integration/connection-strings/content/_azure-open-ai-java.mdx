@@ -78,7 +78,6 @@ import Panel from '@site/src/components/Panel';
 * Additional settings specific to chat models are: _Chat API_, _Reasoning effort_, _Prompt cache key_, and _Temperature_.
     
 ![connection string to azure open ai](../assets/azure-open-ai-2.png)
-{/* TODO: retake azure-open-ai-2.png to show the Chat API and Reasoning effort fields, and renumber the callouts to match items 1-6 */}
 
 1. **Model type**  
    Select "Chat".
@@ -100,7 +99,7 @@ import Panel from '@site/src/components/Panel';
    * Select `Chat Completions` if your Azure OpenAI deployment does not support the Responses API.
 
    * The Java Client API's `AzureOpenAiSettings` does not expose this setting.
-     Configure it from Studio or the C# or Node.js Client API.
+     Configure it from Studio or the C# Client API.
 
 4. **Reasoning effort** (optional)  
    
@@ -123,7 +122,7 @@ import Panel from '@site/src/components/Panel';
        Providers match the value exactly; use lowercase values.
    
    * The Java Client API's `AzureOpenAiSettings` does not expose this setting.
-     Configure it from Studio or the C# or Node.js Client API.
+     Configure it from Studio or the C# Client API.
     
 5. **Prompt cache key** (optional)
     

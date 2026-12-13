@@ -92,7 +92,6 @@ import Panel from '@site/src/components/Panel';
 * Additional settings specific to chat models are: _Chat API_, _Reasoning effort_, _Prompt cache key_, and _Temperature_.
 
 ![connection string to open ai](../assets/open-ai-2.png)
-{/* TODO: retake open-ai-2.png to show the Chat API field, and renumber the callouts to match items 1-6 */}
 
 1. **Model type**  
    Select "Chat".
@@ -113,9 +112,6 @@ import Panel from '@site/src/components/Panel';
 
    * For an endpoint other than `api.openai.com`,  
      select `Responses` only if the provider supports the `/responses` API.
-
-   * The Python Client API's `OpenAiSettings` does not expose this setting.
-     Configure it from Studio or the C# or Node.js Client API.
 
 4. **Reasoning effort** (optional)  
    
@@ -241,6 +237,11 @@ connection_string = AiConnectionString(
         endpoint="https://api.openai.com/v1",
         # Name of chat model to use
         model="gpt-5.1",
+        # Optionally, select the API for chat requests.
+        # If unset, RavenDB uses Responses when the endpoint is empty
+        # or its host is 'api.openai.com'.
+        # RavenDB uses Chat Completions for any other endpoint.
+        chat_api=OpenAiChatApiType.RESPONSES,
         # Optionally, set the reasoning effort supported by the selected model.
         # Since GPT-5.1 accepts temperature only with 'none',
         # this example leaves temperature unset.
@@ -274,7 +275,7 @@ class AiConnectionString(ConnectionString):
     ):
         ...
 
-class OpenAiSettings(OpenAiBaseSettings):
+class OpenAiSettings(OpenAiChatApiSettings):
     def __init__(
         self,
         api_key: str = None,  # required
@@ -309,6 +310,37 @@ class OpenAiSettings(OpenAiBaseSettings):
         # and sends the hash as the cache key.
         # By default, RavenDB sends it for AI agents and for GenAI tasks that send tools to the model.
         enable_prompt_cache: bool = None,
+        # Relevant only for CHAT models:
+        # The API that chat requests are sent to.
+        # If None, RavenDB uses Responses when the endpoint is empty or its host is 'api.openai.com'.
+        # It uses Chat Completions for any other endpoint.
+        chat_api: OpenAiChatApiType = None,
+    ):
+        super().__init__(
+            api_key,
+            endpoint,
+            model,
+            dimensions,
+            temperature,
+            embeddings_max_concurrent_batches,
+            enable_prompt_cache,
+            reasoning_effort,
+            chat_api,
+        )
+        ...
+
+class OpenAiChatApiSettings(OpenAiBaseSettings, ABC):
+    def __init__(
+        self,
+        api_key: str = None,
+        endpoint: str = None,
+        model: str = None,
+        dimensions: int = None,
+        temperature: float = None,
+        embeddings_max_concurrent_batches: int = None,
+        enable_prompt_cache: bool = None,
+        reasoning_effort: str = None,
+        chat_api: OpenAiChatApiType = None,
     ):
         super().__init__(
             api_key, endpoint, model, dimensions, temperature, embeddings_max_concurrent_batches, enable_prompt_cache
@@ -332,6 +364,10 @@ class OpenAiBaseSettings(AbstractAiSettings, ABC):
 class AbstractAiSettings:
     def __init__(self, embeddings_max_concurrent_batches: int = None):
         ...
+
+class OpenAiChatApiType(enum.Enum):
+    RESPONSES = "Responses"               # The '/responses' API
+    CHAT_COMPLETIONS = "ChatCompletions"  # The '/chat/completions' API
 ```
 </TabItem>
 

@@ -44,8 +44,10 @@ import Panel from '@site/src/components/Panel';
 
 6. **Endpoint** (optional)  
    Select or enter the Hugging Face endpoint for generating embeddings from text.  
-   If not specified, the default endpoint is used.  
-   (`https://api-inference.huggingface.co/`)
+   If not specified, RavenDB uses  
+   `https://router.huggingface.co/hf-inference/models/<model>/pipeline/feature-extraction`,  
+   where `<model>` is the value of the _Model_ field.  
+   A custom endpoint must be the full URL that RavenDB sends embedding requests to.
 
 7. **Model**  
    Specify the Hugging Face text embedding model to use.
@@ -83,7 +85,6 @@ try (IDocumentStore store = new DocumentStore(
     // Hugging Face connection settings
     HuggingFaceSettings huggingFaceSettings = new HuggingFaceSettings();
     huggingFaceSettings.setApiKey("your-api-key");
-    huggingFaceSettings.setEndpoint("https://api-inference.huggingface.co/");
     huggingFaceSettings.setModel("sentence-transformers/all-MiniLM-L6-v2");
 
     // Optionally, override the default maximum number of embedding batches

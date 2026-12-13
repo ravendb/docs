@@ -65,7 +65,6 @@ import CodeBlock from '@theme/CodeBlock';
   _API key_, _Chat API_, _Thinking mode_, _Reasoning effort_, _Prompt cache key_, and _Temperature_.
 
 ![connection string to ollama](../assets/ollama-2.png)
-{/* TODO: retake ollama-2.png to show the API key, Chat API, Reasoning effort, and Prompt cache key fields, and renumber the callouts to match items 1-8 */}
 
 1. **Model type**  
    Select "Chat".
@@ -75,8 +74,6 @@ import CodeBlock from '@theme/CodeBlock';
    * RavenDB sends it as a bearer token with chat requests and when fetching the list of available models.  
      It is not sent with embeddings requests.
    * Leave this field empty for a standard local Ollama server.
-   * The Python Client API's `OllamaSettings` does not expose this setting.
-     Configure it from Studio or the C# or Node.js Client API.
 
 3. **Model**  
    Select or enter the Ollama model to use for chat.
@@ -92,9 +89,6 @@ import CodeBlock from '@theme/CodeBlock';
      * `Chat Completions` - Use the `/v1/chat/completions` API.
 
    * Select `Responses` only if your Ollama version supports the `/v1/responses` API.
-
-   * The Python Client API's `OllamaSettings` does not expose this setting.
-     Configure it from Studio or the C# or Node.js Client API.
 
 5. **Thinking mode** (optional)  
    Controls whether RavenDB asks Ollama to turn thinking on or off.  
@@ -129,9 +123,6 @@ import CodeBlock from '@theme/CodeBlock';
        When Ollama uses a model's thinking metadata to resolve named levels, it applies supported names as supplied and falls back to the model's default for unsupported names.  
        Other models map values to their own levels; for example, GPT-OSS treats `minimal` as `low`.  
        See [Ollama's OpenAI compatibility](https://docs.ollama.com/api/openai-compatibility).
-   
-   * The Python Client API's `OllamaSettings` does not expose this setting.
-     Configure it from Studio or the C# or Node.js Client API.
     
 7. **Prompt cache key** (optional)
     
@@ -155,9 +146,6 @@ import CodeBlock from '@theme/CodeBlock';
      * `True` - Always send the cache key.  
      * `False` - Never send the cache key.  
         Set to _False_ if your provider does not support the field and returns errors instead of ignoring it.  
-   
-   * The Python Client API's `OllamaSettings` does not expose this setting.
-     Configure it from Studio or the C# Client API.
     
 8. **Temperature** (optional)  
    The temperature setting controls the randomness and creativity of the model’s output.  
@@ -219,6 +207,14 @@ connection_string = AiConnectionString(
         uri="http://localhost:11434",
         # Name of chat model to use
         model="qwen3:8b",
+        # Optionally, select the API for chat requests.
+        # If unset, RavenDB uses Chat Completions.
+        chat_api=OpenAiChatApiType.RESPONSES,
+        # Optionally, turn the model's thinking on or off.
+        # Takes effect only when using Responses.
+        # To choose a specific reasoning level instead,
+        # leave think unset and set reasoning_effort.
+        think=True,
         # Optionally, set the model's temperature
         temperature=0.4,
     ),
@@ -246,11 +242,12 @@ class AiConnectionString(ConnectionString):
         model_type: AiModelType = None,
     ): ...
 
-class OllamaSettings(AbstractAiSettings):
+class OllamaSettings(OpenAiChatApiSettings):
     def __init__(
         self,
         # The base URI of your Ollama server
         # For a local setup, use: "http://localhost:11434"
+        # uri and the inherited endpoint hold the same value.
         uri: str = None,  # required
 
         # The name of the model to use
@@ -270,12 +267,81 @@ class OllamaSettings(AbstractAiSettings):
         # RavenDB rejects negative temperatures.
         temperature: float = None,
         embeddings_max_concurrent_batches: int = None,
+
+        # Relevant only for CHAT models:
+        # Set it if your Ollama endpoint requires authentication.
+        # Sent as a bearer token with chat requests and when fetching the list of models,
+        # not with embeddings requests.
+        api_key: str = None,
+
+        # Relevant only for CHAT models:
+        # Controls the amount of internal reasoning performed by supported models.
+        # Sent with both Chat Completions and Responses.
+        # None or whitespace omits the setting.
+        reasoning_effort: str = None,
+
+        # Relevant only for CHAT models:
+        # The API that chat requests are sent to.
+        # If None, RavenDB uses Chat Completions.
+        chat_api: OpenAiChatApiType = None,
+
+        # Relevant only for CHAT models:
+        # Controls whether the 'prompt_cache_key' field is included in chat requests.
+        # When enabled, RavenDB hashes the conversation's document ID
+        # and sends the hash as the cache key.
+        # By default, RavenDB sends it for AI agents and for GenAI tasks that send tools to the model.
+        # Ollama's OpenAI-compatible API does not document this field.
+        enable_prompt_cache: bool = None,
+    ):
+        super().__init__(
+            api_key=api_key,
+            endpoint=uri,
+            model=model,
+            temperature=temperature,
+            embeddings_max_concurrent_batches=embeddings_max_concurrent_batches,
+            enable_prompt_cache=enable_prompt_cache,
+            reasoning_effort=reasoning_effort,
+            chat_api=chat_api,
+        )
+        ...
+
+class OpenAiChatApiSettings(OpenAiBaseSettings, ABC):
+    def __init__(
+        self,
+        api_key: str = None,
+        endpoint: str = None,
+        model: str = None,
+        dimensions: int = None,
+        temperature: float = None,
+        embeddings_max_concurrent_batches: int = None,
+        enable_prompt_cache: bool = None,
+        reasoning_effort: str = None,
+        chat_api: OpenAiChatApiType = None,
+    ):
+        super().__init__(
+            api_key, endpoint, model, dimensions, temperature, embeddings_max_concurrent_batches, enable_prompt_cache
+        )
+        ...
+
+class OpenAiBaseSettings(AbstractAiSettings, ABC):
+    def __init__(
+        self,
+        api_key: str = None,
+        endpoint: str = None,
+        model: str = None,
+        dimensions: int = None,
+        temperature: float = None,
+        embeddings_max_concurrent_batches: int = None,
+        enable_prompt_cache: bool = None,
     ):
         super().__init__(embeddings_max_concurrent_batches)
         ...
 
-
 class AbstractAiSettings:
     def __init__(self, embeddings_max_concurrent_batches: int = None): ...
+
+class OpenAiChatApiType(enum.Enum):
+    RESPONSES = "Responses"               # The '/responses' API
+    CHAT_COMPLETIONS = "ChatCompletions"  # The '/chat/completions' API
 ```
 </TabItem>

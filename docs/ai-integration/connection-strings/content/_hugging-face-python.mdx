@@ -42,8 +42,10 @@ import CodeBlock from '@theme/CodeBlock';
 
 6. **Endpoint** (optional)  
    Select or enter the Hugging Face endpoint for generating embeddings from text.  
-   If not specified, the default endpoint is used.  
-   (`https://api-inference.huggingface.co/`)
+   If not specified, RavenDB uses  
+   `https://router.huggingface.co/hf-inference/models/<model>/pipeline/feature-extraction`,  
+   where `<model>` is the value of the _Model_ field.  
+   A custom endpoint must be the full URL that RavenDB sends embedding requests to.
 
 7. **Model**  
    Specify the Hugging Face text embedding model to use.
@@ -74,7 +76,6 @@ connection_string = AiConnectionString(
     # Hugging Face connection settings
     huggingface_settings=HuggingFaceSettings(
         api_key="your-api-key",
-        endpoint="https://api-inference.huggingface.co/",
         model="sentence-transformers/all-MiniLM-L6-v2",
     ),
 )
