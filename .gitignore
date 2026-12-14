@@ -11,6 +11,9 @@
 src/typescript/iconName.ts
 scripts/ai/*.json
 
+# Generated reports (scripts/report-language-coverage.js)
+/reports/language-coverage/
+
 # Misc
 .DS_Store
 .env.local

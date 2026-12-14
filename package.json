@@ -15,6 +15,7 @@
         "write-translations": "docusaurus write-translations",
         "write-heading-ids": "docusaurus write-heading-ids",
         "generate-icon-types": "node scripts/generate-icon-types.js",
+        "report:languages": "node scripts/report-language-coverage.js",
         "validate-redirects": "tsx scripts/validate-redirects.ts",
         "test": "tsx --test \"src/plugins/**/__tests__/**/*.test.ts\" \"src/lib/**/__tests__/**/*.test.ts\" \"src/typescript/**/__tests__/**/*.test.ts\"",
         "typecheck": "tsc",
