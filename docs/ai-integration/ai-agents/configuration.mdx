@@ -1,15 +1,19 @@
 ---
-title: "AI agents: Configuration"
-sidebar_label: "Configuration options"
+title: "AI Agents: Configuration"
+sidebar_label: "Configuration"
 description: "Configuration keys of AI agents: the tool-response token threshold and the prompts used to summarize a conversation."
 sidebar_position: 6
+see_also:
+     - title: "AI features configuration options"
+       link: "ai-integration/configuration"
+       source: "docs"
+       path: "AI Integration"
 ---
 
 import Admonition from '@theme/Admonition';
 import Panel from "@site/src/components/Panel";
 import ContentFrame from "@site/src/components/ContentFrame";
 
-# AI agents: Configuration
 <Admonition type="note" title="">
 
 * This page explains configuration options related to **AI agents**.  
@@ -54,7 +58,6 @@ an agent sends to the LLM after a tool call contains more tokens than the set nu
 - **Scope**: Server-wide or per database
 
 </ContentFrame>
-
 <ContentFrame>
 
 ### Ai.Agent.Trimming.Summarization.SummarizationResultPrefix
@@ -67,7 +70,6 @@ This text and the summary replace the summarized messages in the conversation.
 - **Scope**: Server-wide or per database
 
 </ContentFrame>
-
 <ContentFrame>
 
 ### Ai.Agent.Trimming.Summarization.SummarizationTaskBeginningPrompt
@@ -98,7 +100,6 @@ RavenDB builds a summarization request from the following parts:
 - **Scope**: Server-wide or per database
 
 </ContentFrame>
-
 <ContentFrame>
 
 ### Ai.Agent.Trimming.Summarization.SummarizationTaskEndPrompt
