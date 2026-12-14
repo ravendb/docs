@@ -14,6 +14,10 @@ While it is possible to run RavenDB on Azure Container Apps, we **strongly disco
 
 ![](./assets/aca-2.png)
 
+To run RavenDB as a managed service instead, use RavenDB Cloud: the Aspire RavenDB Cloud integration deploys the server there
+with `aspire deploy`, for applications deployed with Docker Compose.
+See [Aspire: Deploy to RavenDB Cloud](../integrations/aspire/deploy-to-ravendb-cloud.mdx).
+
 ### Port and protocol issues
 
 Let's consider a simple `AppHost.cs` file, that runs an unsecured instance of RavenDB inside Aspire:
