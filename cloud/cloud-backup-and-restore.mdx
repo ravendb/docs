@@ -117,12 +117,13 @@ and backups made for a database hosted in the US are kept in the US.
 </Admonition>
 
 <Admonition type="note" title="Backup location - GDPR/DPA consideration" id="backup-location-gdpr-dpa-consideration" href="#backup-location-gdpr-dpa-consideration">
-Upon backup geographically closest AWS S3 bucket is used for backup storage e.g. :
+Backups are stored in the AWS S3 bucket geographically closest to your cluster, e.g.:
 
 - if your RavenDB Cloud cluster has been created in Europe, it backs up to AWS S3 buckets in Europe.
 
 - if your RavenDB Cloud cluster has been created in the US, it backs up to AWS S3 buckets in the US.
 </Admonition>
+
 #### Custom-Backup Storage
 [Custom-backup](../cloud/cloud-backup-and-restore.mdx#creating-a-custom-backup) files can be kept using an Amazon service 
 (S3 or S3 Glacier) or a Microsoft service (Azure).  
@@ -180,7 +181,7 @@ Your mandatory backup files are encrypted.
 
 ## Creating a Custom Backup
 
-You can create your own [ongoing backup tasks](https://ravendb.net/docs/article-page/4.2/Csharp/studio/database/tasks/ongoing-tasks/backup-task) 
+You can create your own [ongoing backup tasks](../7.2/backup/create/periodic-tasks/database-backup) 
 on your RavenDB cloud instance, as you would off-cloud.  
 Use your cloud instance's management Studio to create a new task.  
 ![Create Task](./assets/studio-ongoing-tasks-add-task-button.png)  

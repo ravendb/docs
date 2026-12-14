@@ -2,6 +2,7 @@
 title: "November 2026 - Your data on its own disk, up to 16 TB"
 description: "New Development and Production products keep their data on a dedicated data disk, data disks grow up to 16 TB on P50 to P70, and the autoscaling view sums up when your cluster scales up and down."
 slug: november-2026
+image: ./cover-nov2026.jpg
 ---
 
 ![Data Disk migration: higher performance, larger storage and cost optimization](./cover-nov2026.webp)
@@ -33,8 +34,6 @@ products and Serverless products cannot migrate.
 - **Switch storage type later:** on AWS and Azure, a data disk can now switch between Standard and Premium. On Azure,
   switching a Standard data disk to Premium in a region with Premium SSD v2 makes it a Premium SSD v2 disk, which
   cannot be switched back. The storage form warns you before you save.
-- **Indexing follows the data disk:** the indexing batch size is now worked out from the IOPS of the data disk, the
-  disk that holds your data.
 
 Only new Free, Performance (PN) and Serverless products are created with their data on the operating system disk.
 
@@ -43,14 +42,14 @@ Only new Free, Performance (PN) and Serverless products are created with their d
 ## Data disks up to 16 TB
 
 Data disks now go well beyond 4 TB. On the largest Production instance types, **P50**, **P60** and **P70**, a data
-disk can grow up to **16,384 GB**.
+disk can grow up to **16,384 GB**:
 
-| Disk type                               | Sizes above 4 TB                   |
-| --------------------------------------- | ---------------------------------- |
-| AWS, GCP and Azure Premium SSD v2       | 6,144, 8,192, 12,288 and 16,384 GB |
-| Azure Standard SSD and Premium SSD (v1) | 8,192 and 16,384 GB                |
+| Disk type                                                   | Sizes above 4 TB                   |
+| ----------------------------------------------------------- | ---------------------------------- |
+| AWS Standard and Premium, GCP Premium, Azure Premium SSD v2 | 6,144, 8,192, 12,288 and 16,384 GB |
+| Azure Standard SSD and Premium SSD (v1)                     | 8,192 and 16,384 GB                |
 
-Azure bills Standard SSD and Premium SSD (v1) disks by the whole tier that covers their size, so the sizes in between
+Azure bills Standard SSD and Premium SSD (v1) disks by the whole tier that covers their size, so 6,144 and 12,288 GB
 are not offered for them. P40 and smaller instance types keep their current maximum.
 
 [Data disks larger than 4 TB](/cloud/cloud-scaling#data-disks-larger-than-4-tb)

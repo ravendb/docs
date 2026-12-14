@@ -312,12 +312,18 @@ account. If the owner tries to sign in through SSO, the sign-in ends with
 Multi-factor authentication for SSO users is enforced by your identity provider. SSO users cannot turn
 on RavenDB Cloud two-factor authentication; their Profile **Security** page shows
 *Managed by your identity provider* instead. See [MFA](../cloud/cloud-security.mdx#mfa).
+
+Unlike signing in with Google, GitHub or Microsoft, signing in through External SSO never asks for the RavenDB Cloud
+authenticator code.
 </Admonition>
 
 **When SSO sign-in cannot complete**
 
 | Message | What it means |
 |---|---|
+| SSO is not enabled for this account. | Shown on the External sign-in page: the account domain is wrong, or SSO is not set up or not active for the account. |
+| Could not contact the identity provider. Please try again later. | Shown on the External sign-in page: RavenDB Cloud could not read your identity provider's discovery document. Try again later, and check the issuer if it keeps failing. |
+| Couldn't start single sign-on — check your account domain and try again. | Shown on the External sign-in page when sign-in could not start. Check the account domain and retry. |
 | You don't have access to this account yet. Contact your administrator. | No SSO user exists for you on the connection. Ask an administrator to add or provision you. |
 | Your account does not have access to sign in through single sign-on. Contact your administrator. | You are not an active member of the account, or your email domain is not allowed. |
 | Single sign-on is not enabled for this account. | SSO is disabled, or the feature is not active for the account. |
