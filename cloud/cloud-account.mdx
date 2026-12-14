@@ -26,6 +26,8 @@ import LanguageContent from "@site/src/components/LanguageContent";
 ## Account roles
 
 Each account user can be assigned specific roles that extend the range of functions and capabilities.
+Who can assign which roles is described in
+[Who can manage users and permissions](./portal/cloud-portal-users-and-access-tab.mdx#who-can-manage-users-and-permissions).
 
 | **Account role**                 | **Description**                                                                                                                                                                                                                                 |
 |----------------------------------|---------------------------------------------------------------------------------------------------|
@@ -71,7 +73,7 @@ Per-product access is assigned as a single **preset** — you choose one preset 
 **Security admin** is an **add-on** enabled on top of a base preset (Viewer / Operator / Manager / Admin). It is a switch at the bottom of each product's access-level menu, and an icon next to the selected level shows when it is on. It cannot be enabled for **No access**, and it cannot be toggled for a **Custom (legacy)** access level — an access level that predates the presets, shown (and locked) when editing such a user.
 
 <Admonition type="note" title="Security-related features">
-The **Monitoring/OpenTelemetry** and **Power BI** features are a special case. **Enabling or disabling** them requires the **Manager** (or **Admin**) preset **together with** the **Security admin** add-on. To only **configure** such a feature once it is enabled, the **Security admin** add-on is sufficient.
+The **Monitoring/OpenTelemetry** and **Power BI** features are a special case. **Enabling, disabling or configuring** them requires the **Manager** (or **Admin**) preset **together with** the **Security admin** add-on.
 </Admonition>
 
 <Admonition type="warning" title="Effect on product alerts">
@@ -83,8 +85,12 @@ Removing a user from the account — or revoking their permissions for a single 
 Product permissions are managed by the **Account Owner** and by users with the **Account with User Management** role, subject to a **subset rule**:
 
 * A manager can grant or revoke a product permission only for products on which they hold that permission themselves.
+  Otherwise saving fails with *Couldn't save product access. You can only grant or remove permissions you hold yourself.*
 * A user cannot edit their own product permissions.
 * A non-owner cannot edit the Account Owner's permissions.
+* A non-owner manager can edit the product permissions of another user who holds the **Account with User Management**
+  role, but cannot change that user's roles or remove them from the account - only the Account Owner can. The edit
+  panel shows *Only the account owner can change the roles of a user with User Management privileges.*
 
 Permissions are assigned from the [Users & Access](./portal/cloud-portal-users-and-access-tab.mdx) page.
 

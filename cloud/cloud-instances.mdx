@@ -59,7 +59,10 @@ to create a **free**-tier instance.
 
 * The free instance is limited to the [community](https://ravendb.net/buy) subset of features.  
 
-* If you don't use your free instance for over 30 days, it will be terminated.  
+* Free instances run on *AWS*.  
+
+* If you don't use your free instance for 30 days, you will receive a warning email. If it stays unused for 7 more
+  days, it will be terminated.  
 
 
 
@@ -69,7 +72,7 @@ A development server is equipped with all of RavenDB's [features](https://ravend
 but is **not** suitable for production for the following reasons:  
 
 * A single-node configuration (no [replication](../7.2/server/clustering/replication/replication-overview)).
-* [Burstable](../cloud/cloud-overview.mdx#burstable-instances) CPU usage, suitable for small to medium production loads.  
+* [Burstable](../cloud/cloud-overview.mdx#burstable-instances) CPU usage, suitable for small to medium development loads.  
   Burstable instances can become throttled if usage exceeds allocated resources.  
 * Lack of [backup](../cloud/cloud-backup-and-restore.mdx#the-mandatory-backup-routine) procedure.  
 * No [Service Level Agreement](../cloud/cloud-support#available-support-options).  
@@ -108,7 +111,7 @@ availability zones for maximum durability.
 
 RavenDB Cloud also offers **multi-region clusters** to minimize local latency and clusters 
 with a **higher number of nodes** to further distribute the cluster's workload.  
-[Contact Support](https://ravendb.net/contact) to provision customized cloud-based clusters 
+[Contact Support](../cloud/cloud-support.mdx) to provision customized cloud-based clusters 
 with configurations that suit your needs.  
 
 *Production tier* clusters can be also extended by [additional product nodes](../cloud/portal/cloud-portal-products-tab.mdx#nodes-additional-product-nodes).  
@@ -125,11 +128,13 @@ Please be aware that cloud cluster nodes are provided with dynamic IP addresses 
 </Admonition>
 
    
-The production tier offers three instance levels:  
+The production tier offers four instance levels:  
 
-1. [Basic](../cloud/cloud-instances.mdx#1-basic-grade-production-cluster)  
-2. [Standard](../cloud/cloud-instances.mdx#2-standard-grade-production-cluster)  
-3. [Performance](../cloud/cloud-instances.mdx#3-performance-grade-production-cluster)  
+* **Shared** - the **PS10** and **PS20** instance types, the smallest Production configurations. Available on *AWS*
+  and *Azure*.  
+* [Basic](../cloud/cloud-instances.mdx#1-basic-grade-production-cluster)  
+* [Standard](../cloud/cloud-instances.mdx#2-standard-grade-production-cluster)  
+* [Performance](../cloud/cloud-instances.mdx#3-performance-grade-production-cluster)  
 
 <Admonition type="note" title="Backup resource requirements">
 The tier you select must have sufficient compute, memory, and disk resources to run backups on top
@@ -138,6 +143,7 @@ See [Tier Requirements and Failure Disclaimer](../cloud/cloud-backup-and-restore
 for details.
 </Admonition>
 
+<span id="basic-grade-production-cluster"></span>
 #### 1. Basic-grade Production Cluster
 Basic production clusters are [burstable](../cloud/cloud-overview.mdx#burstable-instances).  
 While suitable for low to medium workloads, they trade-off peak efficiency for lower costs.  
@@ -147,6 +153,8 @@ While suitable for low to medium workloads, they trade-off peak efficiency for l
  </Admonition>
 
 ![Production: Basic](./assets/portal-product-create-plan-instance-basic-pb10.png)
+
+<span id="standard-grade-production-cluster"></span>
 #### 2. Standard-grade Production Cluster
 The resources of standard production clusters are [reserved](../cloud/cloud-overview.mdx#reserved-clusters).  
 The cluster can utilize them at all times, and is equipped to handle constant production load.  
@@ -169,9 +177,11 @@ to also understand the impact of the storage type and allocated IOPS on the over
 RavenDB, as a database, is sensitive to I/O latencies resulting from slow storage. If your instances are running into 
 high I/O latencies, RavenDB will alert you to the issue so you can upgrade the type of storage you are using and the 
 number of IOPS reserved for your instances.  
+
+<span id="performance-grade-production-cluster"></span>
 #### 3. Performance-grade Production Cluster
 
-Performance tier cluster are special [reserved](../cloud/cloud-overview.mdx#reserved-clusters) production clusters featuring high-throughput and low latency with a directly mapped local NVMe storage. When multiple NVME disks are available, in order to achieve the best possible throughput and to get as many IOPS as possible, multiple NVME volumes are striped together with RAID0. 
+Performance-grade clusters are special [reserved](../cloud/cloud-overview.mdx#reserved-clusters) production clusters featuring high-throughput and low latency with a directly mapped local NVMe storage. When multiple NVME disks are available, in order to achieve the best possible throughput and to get as many IOPS as possible, multiple NVME volumes are striped together with RAID0. 
 
 <Admonition type="note" title="">
 **Scaling up and ephemeral drives**  
@@ -184,7 +194,7 @@ All products in this category are offered only with high-availability cluster of
 <Admonition type="note" title="">
 **Snapshot backups**
 
-Since this type of RavenDB clusters is designed to hold data of terrabyte order of magnitude, by default PN instance types run backups of type Snapshot to ensure fast data restore.
+Since this type of RavenDB clusters is designed to hold data of terabyte order of magnitude, by default PN instance types run backups of type Snapshot to ensure fast data restore.
 </Admonition>
 
 <Admonition type="note" title="">
@@ -201,7 +211,7 @@ Local NVMe drives on PN clusters are encrypted by default using hardware-based e
 A Serverless product is a fully managed RavenDB cluster that automatically adjusts its size based on
 your actual workload — without you having to choose or change an instance type manually.
 
-It is available for both the **Development** and **Production** tiers and is suited for:
+It is available on *AWS* and *Azure*, for both the **Development** and **Production** tiers, and is suited for:
 
 * Proofs of concept and evaluation.
 * Small production environments with irregular or unpredictable load patterns.
@@ -218,12 +228,13 @@ For instructions on how to create a Serverless product, see
 
 ### Autoscaling
 
-The cluster scales up and down automatically within a band you choose, driven by three sustained signals:
+The cluster scales up and down automatically within a set instance range, driven by three sustained signals:
 **load average**, **available memory** and **IO wait**. Scaling moves one step at a time, a signal counts only once it
 has been sustained, and a grace period after each resize keeps the cluster from flapping between sizes.
 
-Serverless Autoscaling is always enabled, and only its instance range — the lowest and highest type — is configurable;
-the thresholds and grace periods are managed for you. See
+Serverless Autoscaling is always enabled and is managed for you. By default, a Development product scales between
+**Dev10** and **Dev40**, and a Production product between **PS10** and **PB20**. To change the range,
+[contact support](../cloud/cloud-support.mdx). See
 [Serverless Autoscaling](../cloud/cloud-features.mdx#serverless-autoscaling) for details.
 
 ### Billing

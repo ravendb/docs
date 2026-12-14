@@ -29,6 +29,9 @@ The RavenDB Cloud API allows you to automate actions on your RavenDB Cloud produ
 ![The API Tab](./assets/portal-api-overview.png)
 
 You can read more about the *RavenDB Cloud API* in the [API](../../cloud/cloud-api.mdx) page.
+
+The API tab requires the **API Access** [account role](../../cloud/cloud-account.mdx#account-roles). If your account
+has no billing information yet, the tab asks you to provide it first; click **Manage my Account** to do it.
 ### Create API Key
 
 ![Create API Key](./assets/portal-api-empty-api-key-list.png)
@@ -45,6 +48,8 @@ You can read more about the *RavenDB Cloud API* in the [API](../../cloud/cloud-a
 
 **5**. Copy your API Key.  
 **6**. Click the *Close* button.
+
+Supply the key in the `X-Api-Key` HTTP header of your API requests.
 ### Edit API Key
 
 ![Edit API Key](./assets/portal-api-with-api-keys-edit-api-key.png)

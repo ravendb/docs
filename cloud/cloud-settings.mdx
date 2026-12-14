@@ -60,25 +60,30 @@ The factors to consider when adjusting the max indexing batch size:
 * [Size of documents](https://ravendb.net/articles/dealing-with-large-documents-100-mb#:~:text=RavenDB%20can%20handle%20large%20documents,isn't%20a%20practical%20one.)
 * [The Complexity of calculations](../7.2/studio/database/indexes/indexing-performance#common-indexing-issues) that static indexes do.
 * [IOPS](../cloud/cloud-scaling.mdx#scaling---change-storage) - Input/Output Operations Per Second
+
 #### Cloud Indexing Batch Size 
 
 RavenDB Cloud sets batch sizes with the following default formula:  
   `Indexing.MapBatchSize = max(PowerOf2(iops * 5), 1024);`  
 
-`iops` is the IOPS of the disk that holds your data: the [data disk](../cloud/cloud-scaling.mdx#data-disks) when
-your product has one, otherwise the operating system disk.
+`iops` is an estimate based on the storage type and size of the disk that holds your data: the
+[data disk](../cloud/cloud-scaling.mdx#data-disks) when your product has one, otherwise the operating system disk.
+For *AWS* and *Azure* **Premium** disks it is the IOPS you configured; for other disks it is derived from the disk
+size, so it can differ from the disk's actual IOPS. On **PN** instance types the setting is not set, so RavenDB's
+default (no limit) applies.
 
 Explanation of the configuration value:
 
 <Admonition type="note" title="In an instance with IOPS of 500" id="in-an-instance-with-iops-of-500" href="#in-an-instance-with-iops-of-500">
 `max()` = returns the larger of two arguments:  
 
-* `PowerOf2(iops * 5)` = The power of two that's larger than the argument passed  
+* `PowerOf2(iops * 5)` = The smallest power of two that is equal to or larger than the argument passed  
   500 * 5 = 2,500. The next power of two after 2,500 is 2 ^ 12, which is 4,096 documents.  
 * `1024` = minimum number of documents  
 
 In this example, 4,096 is larger than 1024, so the maximum batch size will be 4,096 documents.
 </Admonition>
+
 #### Overriding the Default Setting
 
 Change [cloud configurations in Studio](../7.2/studio/database/indexes/create-map-index#configuration).
