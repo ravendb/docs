@@ -3,7 +3,7 @@ title: "Connection String to Azure OpenAI"
 sidebar_label: "Azure OpenAI"
 description: "Define a RavenDB connection string to Azure OpenAI Service for text embedding generation, chat models, and AI-powered document processing."
 sidebar_position: 2
-supported_languages: ["csharp", "nodejs", "python"]
+supported_languages: ["csharp", "java", "nodejs", "python"]
 see_also:
      - title: "Vector search overview"
        link: "ai-integration/vector-search/overview"
@@ -35,6 +35,7 @@ import LanguageSwitcher from "@site/src/components/LanguageSwitcher";
 import LanguageContent from "@site/src/components/LanguageContent";
 
 import AzureOpenAiCsharp from './content/_azure-open-ai-csharp.mdx';
+import AzureOpenAiJava from './content/_azure-open-ai-java.mdx';
 import AzureOpenAiNodejs from './content/_azure-open-ai-nodejs.mdx';
 import AzureOpenAiPython from './content/_azure-open-ai-python.mdx';
 
@@ -42,6 +43,10 @@ import AzureOpenAiPython from './content/_azure-open-ai-python.mdx';
 
 <LanguageContent language="csharp">
    <AzureOpenAiCsharp />
+</LanguageContent>
+
+<LanguageContent language="java">
+   <AzureOpenAiJava />
 </LanguageContent>
 
 <LanguageContent language="nodejs">
