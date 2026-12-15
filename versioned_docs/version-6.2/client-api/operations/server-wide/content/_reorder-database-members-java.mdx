@@ -1,0 +1,83 @@
+import Admonition from '@theme/Admonition';
+import Panel from "@site/src/components/Panel";
+import ContentFrame from "@site/src/components/ContentFrame";
+
+<Admonition type="note" title="">
+
+* `ReorderDatabaseMembersOperation` allows you to change the order of nodes in the
+  [Database Group Topology](../../../../studio/database/settings/manage-database-group.mdx).
+
+* To make the [Cluster Observer](../../../../server/clustering/distribution/cluster-observer.mdx) keep the order you set,
+  set `fixed` to `true`. Otherwise, the observer may later
+  [randomly reorder the nodes](../../../../server/clustering/distribution/distributed-database.mdx#nodes-order), for example when a node recovers.
+
+* In this article:
+   * [Examples](../../../../client-api/operations/server-wide/reorder-database-members.mdx#examples)
+   * [Syntax](../../../../client-api/operations/server-wide/reorder-database-members.mdx#syntax)
+
+</Admonition>
+
+<Panel heading="Examples">
+
+<ContentFrame>
+
+#### Example: Set a new order
+
+```java
+// Assume that the current order of database group nodes is : ["A", "B", "C"]
+
+// Change the order of database group nodes to : ["C", "A", "B"]
+
+store.maintenance().server().send(new ReorderDatabaseMembersOperation("Northwind",
+    Arrays.asList("C", "A", "B")));
+```
+
+</ContentFrame>
+
+<ContentFrame>
+
+#### Example: Reverse the current order
+
+```java
+// Get the current DatabaseTopology from database record
+DatabaseTopology topology = store.maintenance().server().send(new GetDatabaseRecordOperation("Northwind")).getTopology();
+
+// Reverse the order of database group nodes
+Collections.reverse(topology.getMembers());
+store.maintenance().server().send(new ReorderDatabaseMembersOperation("Northwind", topology.getMembers()));
+```
+
+</ContentFrame>
+
+<ContentFrame>
+
+#### Example: Set a fixed order
+
+```java
+// Set the order of database group nodes to ["C", "A", "B"],
+// and keep this order when the Cluster Observer reorders the nodes
+store.maintenance().server().send(new ReorderDatabaseMembersOperation("Northwind",
+    Arrays.asList("C", "A", "B"),
+    true));
+```
+
+</ContentFrame>
+
+</Panel>
+
+<Panel heading="Syntax">
+
+```java
+public ReorderDatabaseMembersOperation(String database, List<String> order)
+
+public ReorderDatabaseMembersOperation(String database, List<String> order, boolean fixed)
+```
+<br />
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| **database** | `String` | Name of a database to operate on |
+| **order** | `List<String>` | List of node tags of all existing nodes in the database group, listed in the exact order that you wish to have. <br/> Throws `RavenException` if the reordered list doesn't correspond to the existing nodes of the database group |
+| **fixed** | `boolean` | `true`: the Cluster Observer keeps the order in `order`. Whenever the observer reorders the nodes (for example, when it promotes a recovered node back to `Member`), the observer restores the order in `order`. <br/> `false` (the first constructor's value): the order may change later, and the server clears any fixed order set earlier. |
+
+</Panel>
