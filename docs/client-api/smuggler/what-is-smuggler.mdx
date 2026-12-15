@@ -3,7 +3,7 @@ title: "What is Smuggler"
 sidebar_label: What is Smuggler
 description: "Use RavenDB Smuggler to export and import database content including documents, indexes, attachments, and configuration as backup files."
 sidebar_position: 0
-supported_languages: ["csharp", "java", "nodejs"]
+supported_languages: ["csharp", "java", "nodejs", "python"]
 see_also:
      - title: "Backup Task"
        link: "backup/overview"
@@ -17,6 +17,7 @@ import LanguageContent from "@site/src/components/LanguageContent";
 import WhatIsSmugglerCsharp from './content/_what-is-smuggler-csharp.mdx';
 import WhatIsSmugglerJava from './content/_what-is-smuggler-java.mdx';
 import WhatIsSmugglerNodejs from './content/_what-is-smuggler-nodejs.mdx';
+import WhatIsSmugglerPython from './content/_what-is-smuggler-python.mdx';
 
 
 <LanguageSwitcher supportedLanguages={frontMatter.supported_languages} />
@@ -31,6 +32,10 @@ import WhatIsSmugglerNodejs from './content/_what-is-smuggler-nodejs.mdx';
 
 <LanguageContent language="nodejs">
    <WhatIsSmugglerNodejs />
+</LanguageContent>
+
+<LanguageContent language="python">
+   <WhatIsSmugglerPython />
 </LanguageContent>
 
 

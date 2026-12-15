@@ -142,6 +142,7 @@ Backups contain both database-level and cluster-level content, as detailed below
 | Content | Included in [logical backups](../backup/overview.mdx#logical-backup) | Included in [snapshots](../backup/overview.mdx#snapshot-image) |
 |---- | ---- | ---- |
 | [Documents & Revisions](https://ravendb.net/learn/inside-ravendb-book/reader/4.0/3-document-modeling) | ✔ | ✔ |
+| [Artificial documents](../indexes/map-reduce-indexes.mdx#reduce-results-as-artificial-documents) | Artificial documents are backed up, but not restored.<br />After the restore, the map-reduce index that created the artificial documents will generate them again. | ✔ |
 | [Attachments](../document-extensions/attachments/overview.mdx) | ✔ | ✔ |
 | [Counters](../document-extensions/counters/overview.mdx) | ✔ | ✔ |
 | [Time-Series](../document-extensions/timeseries/overview.mdx) | ✔ | ✔ |
