@@ -1,7 +1,7 @@
 ---
 title: "Linux: Setting limits"
 sidebar_label: "Linux: Setting limits"
-description: "Configure Linux system limits for RavenDB including open file descriptors, virtual memory mappings, and process resource constraints."
+description: "Configure Linux limits for RavenDB, including open file descriptors, processes, core dumps, and locked memory, and keep them after a reboot."
 sidebar_position: 3
 ---
 
@@ -11,23 +11,60 @@ import TabItem from '@theme/TabItem';
 import CodeBlock from '@theme/CodeBlock';
 import LanguageSwitcher from "@site/src/components/LanguageSwitcher";
 import LanguageContent from "@site/src/components/LanguageContent";
+import Panel from "@site/src/components/Panel";
+import ContentFrame from "@site/src/components/ContentFrame";
 
 # Linux: Setting limits
-Linux security limits may degrade RavenDB performance, and in an encrypted database even prevent actual functionality, 
-even if physical resources allow higher performance. Additionally, debugging may be affected (i.e. core dump creation).  
 
-Setting these limits in a persistent way can be achieved by editing `/etc/security/limits.conf` to recommended values:  
-```
-* soft     core            unlimited
-* hard     core            unlimited
-* soft     nofile          131070
-* hard     nofile          131070
-* soft     nproc           131070
-* hard     nproc           131070
-* soft     memlock         1000
-* hard     memlock         1000
-```
+<Admonition type="note" title="">
 
-Opening a larger ports range can help RavenDB's machine process a larger number of parallel requests.  
-E.g., this can be achieved using ```sysctl -w net.ipv4.ip_local_port_range="10000 65535"```  
-or by adding ```net.ipv4.ip_local_port_range=1024 65535``` to `/etc/sysctl.conf`.  
+* Linux security limits may degrade RavenDB performance, and in an encrypted database even prevent actual functionality,
+  even if physical resources allow higher performance.  
+  Additionally, debugging may be affected (e.g., core dump creation).
+
+* This article lists the recommended limits and explains where to set them so they apply after a reboot.
+
+* In this article:
+   * [Setting the limits](../../server/kb/linux-setting-limits.mdx#setting-the-limits)
+   * [Opening a larger port range](../../server/kb/linux-setting-limits.mdx#opening-a-larger-port-range)
+
+</Admonition>
+
+<Panel heading="Setting the limits">
+
+The place to set the limits depends on the way you run RavenDB:
+
+* **RavenDB runs as a service**  
+  The **deb** package and the `install-daemon.sh` script install RavenDB as a service.  
+  The service takes its limits from the RavenDB service file, which already sets `LimitNOFILE=65535`, `LimitCORE=infinity`, and `LimitMEMLOCK=infinity`.  
+  Limits set in `/etc/security/limits.conf` do not apply to the service.  
+  To learn how to change a limit by overriding the service file, see [Open file descriptors limit](../../start/installation/system-configuration-recommendations.mdx#open-file-descriptors-limit).
+
+* **RavenDB runs from a shell** (e.g., using `run.sh`)  
+  The RavenDB process takes its limits from the login session that starts it.  
+  To keep the limits after a reboot, set them in `/etc/security/limits.conf` to the following recommended values:
+
+  ```plain
+  * soft     core            unlimited
+  * hard     core            unlimited
+  * soft     nofile          65535
+  * hard     nofile          65535
+  * soft     nproc           131070
+  * hard     nproc           131070
+  * soft     memlock         unlimited
+  * hard     memlock         unlimited
+  ```
+  <br />
+
+  The limits apply to new login sessions.  
+  To learn why encrypted databases need a high `memlock` limit, see [Linux: Setting memlock when using encrypted database](../../server/kb/linux-setting-memlock.mdx).
+
+</Panel>
+
+<Panel heading="Opening a larger port range">
+
+Opening a larger port range can help RavenDB's machine process a larger number of parallel requests.  
+To learn how to set the port range and keep it after a reboot, see [Enlarge local available port range](../../start/installation/system-configuration-recommendations.mdx#enlarge-local-available-port-range)
+and [Kernel parameters](../../start/installation/system-configuration-recommendations.mdx#kernel-parameters).
+
+</Panel>
