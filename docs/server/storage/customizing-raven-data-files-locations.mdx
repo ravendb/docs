@@ -19,10 +19,10 @@ import ContentFrame from "@site/src/components/ContentFrame";
 <Admonition type="note" title="">
 
 * The structure of [RavenDB directories](../../server/storage/directory-structure.mdx) **cannot** be changed. However:  
-   * Path for temporary files can be customized.
-   * Data files can be stored in different locations,  
+   * The path for temporary files can be customized.
+   * Data files can be stored in different locations
      by defining junction points (Windows) or mount points (Linux).  
-   * A script can be used to automate the different location definitions.  
+   * You can use a script to automate the different location definitions.  
 
 * In this article:
    * [Why store data on different devices](../../server/storage/customizing-raven-data-files-locations.mdx#why-store-data-on-different-devices)
@@ -31,18 +31,19 @@ import ContentFrame from "@site/src/components/ContentFrame";
    * [Automate storage definitions](../../server/storage/customizing-raven-data-files-locations.mdx#automate-storage-definitions)
       * [Script example - Basic usage](../../server/storage/customizing-raven-data-files-locations.mdx#script-example---basic-usage)
       * [Script example - Point Indexes to different location](../../server/storage/customizing-raven-data-files-locations.mdx#script-example---point-indexes-to-different-location)
+      * [Script example - Point Journals to different location](../../server/storage/customizing-raven-data-files-locations.mdx#script-example---point-journals-to-different-location)
 
 </Admonition>
 
 <Panel heading="Why store data on different devices">
 
-* A file or directory can be redirected to a different storage location according to its speed, durability, etc.  
+* A file or a directory can be redirected to a different storage location according to its speed, durability, etc.  
 
-* This allows organizing the files based on their usage pattern and the performance of the different devices you own.  
-  i.e. slow devices may cause a slow down when reading from _Raven.voron_.  
+* Redirecting files allows you to organize them based on their usage pattern and the performance of the different devices you own.  
+  e.g., slow devices may cause a slowdown when reading from _Raven.voron_.  
 
 * [Voron components](../../server/storage/directory-structure.mdx#voron-storage-environment) operate concurrently.  
-  Storing them to different locations can help avoid traffic jams and achieve better concurrency.  
+  Storing Voron components in different locations can help avoid I/O contention and achieve better concurrency.  
 
 </Panel>
 
@@ -53,7 +54,7 @@ import ContentFrame from "@site/src/components/ContentFrame";
   Customize the path for these files by setting the [Storage.TempPath](../../server/configuration/storage-configuration.mdx#storagetemppath) configuration option.  
   The temporary files will be written to the combined path `"<Storage.TempPath>/System"`.
 
-* **Databases temporary files**  
+* **Database temporary files**  
   By default, all databases' temporary files are written to the `Temp` folder under each Database directory.  
   Customize the path for these files by setting the [Storage.TempPath](../../server/configuration/storage-configuration.mdx#storagetemppath) configuration option.  
   The temporary files will be written to `"<Storage.TempPath>/Databases/{database-name}"`.
@@ -63,7 +64,7 @@ import ContentFrame from "@site/src/components/ContentFrame";
   Customize the path for these files by setting the [Storage.TempPath](../../server/configuration/storage-configuration.mdx#storagetemppath) configuration option.  
   The temporary files will be written to `"<Storage.TempPath>/Databases/{database-name}/Configuration"`.
 
-* **Indexes temporary files**  
+* **Index temporary files**  
   By default, all indexes' temporary files are written to the `Temp` folder under each Index directory.  
   Customize the path for these files by setting the [Indexing.TempPath](../../server/configuration/indexing-configuration.mdx#indexingtemppath) configuration option.  
 
@@ -73,7 +74,7 @@ import ContentFrame from "@site/src/components/ContentFrame";
 
 <Admonition type="note" title="">
 
-Refer to article [Configuration overview](../../server/configuration/configuration-options.mdx) to learn how to set the configuration keys.
+Refer to the [Configuration overview](../../server/configuration/configuration-options.mdx) article to learn how to set the configuration keys.
 
 </Admonition>
 
@@ -85,9 +86,9 @@ Refer to article [Configuration overview](../../server/configuration/configurati
   This is done by defining **junction points** (Windows) or **mount points** (Linux).
 
 * If data already exists in the directory, and you want to define the junction / mount point,  
-  you need to create a backup of the data first and copy it back into the directory after executing the command.
+  you need to create a backup of the data first, remove the directory, and copy the data back into it after defining the junction / mount point.
 
-* The database must be offline when moving the database folder itself to a new point.  
+* The database must be offline when you move the database folder itself to a new location.  
 
 <ContentFrame>
 
@@ -107,7 +108,7 @@ C:\RavenDB\Server\RavenData\Databases\Northwind>mklink /J Journals E:\Journals\N
 <TabItem value="linux" label="Linux">
 
 ```bash
-ln -s /mnt/FastDrive/Databases/Northwind/Journals ~/RavenDB/Server/RavenData/Databases/Northwind/Journals
+ln -s /mnt/FastDrive/Databases/Northwind/Journals /var/lib/ravendb/data/Databases/Northwind/Journals
 ```
 
 </TabItem>
@@ -119,7 +120,7 @@ ln -s /mnt/FastDrive/Databases/Northwind/Journals ~/RavenDB/Server/RavenData/Dat
 
 #### Example: Moving Indexes
 
-To store the data of all indexes of the _Northwind_ database in the custom location,
+To store the data of all indexes of the _Northwind_ database in a custom location,
 you can use the following command to point the `Indexes` directory to a new location:
 
 <Tabs groupId="os">
@@ -133,7 +134,7 @@ C:\RavenDB\Server\RavenData\Databases\Northwind>mklink /J Indexes D:\Indexes\Nor
 <TabItem value="linux" label="Linux">
 
 ```bash
-ln -s /mnt/FastDrive/Databases/Northwind/Indexes ~/RavenDB/Server/RavenData/Databases/Northwind/Indexes 
+ln -s /mnt/FastDrive/Databases/Northwind/Indexes /var/lib/ravendb/data/Databases/Northwind/Indexes
 ```
 
 </TabItem>
@@ -145,20 +146,31 @@ ln -s /mnt/FastDrive/Databases/Northwind/Indexes ~/RavenDB/Server/RavenData/Data
 
 <Panel heading="Automate storage definitions">
 
-* To help automate the process, we have added the [on directory initialize](../../server/configuration/storage-configuration.mdx#storageondirectoryinitializeexec) configuration option.  
-  Whenever RavenDB **creates a directory**, it will invoke the process that is defined within that configuration.
+* To automate the junction / mount point definitions, use the [on directory initialize](../../server/configuration/storage-configuration.mdx#storageondirectoryinitializeexec) configuration option.  
+  Whenever RavenDB **opens a [storage environment](../../server/storage/directory-structure.mdx#voron-storage-environment)**,
+  it invokes the process defined in the configuration option.  
+  The process can be a script with your own logic that defines junction / mount points as needed.
 
-* The process is called just before the directory is created.  
-  This allows you to create a script with your own logic, defining junction/mount points as needed.  
-* RavenDB will invoke the process with the following params:
+* RavenDB invokes the process after creating the storage environment's directory and the `Temp` and `Journals` directories inside it.  
+  When RavenDB invokes the process for a new database, the database's `Journals` directory is therefore empty
+  and its `Indexes` directory does not exist yet.
 
-    * Params passed by the user: 
-        * User arguments - optional params, set in the [optional user arguments](../../server/configuration/storage-configuration.mdx#storageondirectoryinitializeexecarguments) configuration option
+* RavenDB invokes the process each time it opens a storage environment, including every time it loads an existing database
+  (e.g., when the server restarts or when you enable a disabled database).  
+  Make sure your script checks whether a directory is already a link before linking it.
+
+* If the process exits with a non-zero exit code, RavenDB will not open the storage environment the process was invoked for
+  (e.g., the database will fail to load).
+
+* RavenDB will invoke the process with the following parameters:
+
+    * Parameters passed by the user: 
+        * User arguments - optional parameters, set in the [optional user arguments](../../server/configuration/storage-configuration.mdx#storageondirectoryinitializeexecarguments) configuration option
   
-    * Params passed by RavenDB:
+    * Parameters passed by RavenDB:
         * The environment type (System, Database, Index, Configuration, Compaction)
         * The database name
-        * Path of the `DataDir` directory
+        * Path of the storage environment's directory
         * Path of the `Temp` directory
         * Path of the `Journals` directory
 
@@ -166,8 +178,8 @@ ln -s /mnt/FastDrive/Databases/Northwind/Indexes ~/RavenDB/Server/RavenData/Data
 
 ### Script example - Basic usage
 
-The following is a very simple PowerShell script example, here only to show basic usage.  
-The script is not modifying any file location, it will only print out the value of the script params into a text file.  
+The following simple PowerShell script demonstrates basic usage.  
+The script does not modify any file location, but only appends the values of its parameters to a text file.  
 
 ```powershell
 # script.ps1
@@ -179,7 +191,7 @@ exit 0
 ```
 <br />
 
-The output file _outFile.txt_ is supplied as a user argument.  
+You pass the output file, _outFile.txt_, to the script as a user argument.  
 Add the script path and its user arguments to the _settings.json_ file as follows:
 
 ```json
@@ -193,15 +205,16 @@ Add the script path and its user arguments to the _settings.json_ file as follow
 ```
 <br />
 
-When launching the server and creating the Northwind database with the Northwind sample data, the script is invoked every time a directory is created.  
-Each line in _outFile.txt_ shows the values passed to the script when it was called.
+When you launch the server and create the Northwind database with the Northwind sample data,
+RavenDB invokes the script for the System storage environment and for each of the Northwind database's storage environments.  
+Each line in _outFile.txt_ shows the values RavenDB passed to the script in one invocation.
 
 ```plain
 System System C:\RavenDB\Server\System C:\RavenDB\Server\System\Temp C:\RavenDB\Server\System\Journals
 
-Configuration Northwind C:\RavenDB\Server\Databases\Northwind\Configuration C:\RavenDB\Server\Databases\Northwind\Configuration\Temp C:\RavenDB\Server\Databases\Northwind\Configuration\Journals
-
 Database Northwind C:\RavenDB\Server\Databases\Northwind C:\RavenDB\Server\Databases\Northwind\Temp C:\RavenDB\Server\Databases\Northwind\Journals
+
+Configuration Northwind C:\RavenDB\Server\Databases\Northwind\Configuration C:\RavenDB\Server\Databases\Northwind\Configuration\Temp C:\RavenDB\Server\Databases\Northwind\Configuration\Journals
 
 Index Northwind C:\RavenDB\Server\Databases\Northwind\Indexes\Orders_ByCompany C:\RavenDB\Server\Databases\Northwind\Indexes\Orders_ByCompany\Temp C:\RavenDB\Server\Databases\Northwind\Indexes\Orders_ByCompany\Journals
 
@@ -216,13 +229,16 @@ Index Northwind C:\RavenDB\Server\Databases\Northwind\Indexes\Product_Search C:\
 
 ### Script example - Point Indexes to different location
 
-The following bash script example will point the Indexes data to a new location.  
+The following bash script example will point the `Indexes` directory of each new database to a new location.  
 
-If the environment type is other than 'Database' the script will exit.  
-Else, the script will create a soft link for the `Indexes` directory.  
+If the environment type is other than 'Database', the script will exit.  
+If the `Indexes` directory is already a link, or if the directory already exists as a regular directory
+(e.g., in a database you created before configuring the script), the script will leave the directory in place and exit.  
+Otherwise, the script will create a soft link for the `Indexes` directory.  
 
-After the script is run, the Indexes link will reside under the Database directory (See [Directory Structure](../../server/storage/directory-structure.mdx)).  
-The link will point to the new location set by variable $INDEXES_TARGET_DIR_NAME where all indexes' data will be written.  
+After RavenDB runs the script, the `Indexes` link will reside under the Database directory (see [Directory Structure](../../server/storage/directory-structure.mdx)).  
+The link will point to the new location set by the `INDEXES_TARGET_DIR_NAME` variable.  
+RavenDB will write the data of all indexes to the new location.  
 
 ```bash
 #!/bin/bash
@@ -244,9 +260,9 @@ INDEXES_TARGET_DIR_NAME="${INDEXES_TARGET_DIR}/${DB_NAME}/Indexes"
 
 
 if [ -d "$INDEXES_SOURCE_DIR_NAME" ] && [ ! -L "$INDEXES_SOURCE_DIR_NAME" ]; then
-# If Indexes directory exists then exit - need manual handling
-echo "FATAL: Directory $INDEXES_SOURCE_DIR_NAME already exists."
-exit 1
+# The Indexes directory already exists - leave it in place and exit
+echo "Directory $INDEXES_SOURCE_DIR_NAME already exists, it is left in place."
+exit 0
 fi
 
 if [ -L "$INDEXES_SOURCE_DIR_NAME" ]; then
@@ -270,6 +286,115 @@ Add the script to the _settings.json_ file as follows:
 "Storage.OnDirectoryInitialize.Exec.Arguments" :"/scripts/your-script.sh"
 }
 ```
+
+</ContentFrame>
+
+<ContentFrame>
+
+### Script example - Point Journals to different location
+
+The following script example, in PowerShell (Windows) and bash (Linux), will point the `Journals` directory of each new database to a new location.  
+
+If the environment type is other than 'Database', the script will exit.  
+If the `Journals` directory is already a link, or if the directory already holds journal files
+(e.g., in a database you created before configuring the script), the script will leave the directory in place and exit.  
+Otherwise, the script will replace the empty `Journals` directory with a link (a junction on Windows, a soft link on Linux).  
+
+The link will point to a `<database-name>/Journals` directory under the target directory you set in the script.  
+RavenDB will write the database's journal files to the `<database-name>/Journals` directory.  
+
+<Tabs groupId="os">
+<TabItem value="windows" label="Windows">
+
+```powershell
+# journals.ps1
+param([string]$type, [string]$name, [string]$dataPath, [string]$tempPath, [string]$journalPath)
+
+# Use a directory name as defined on your machine
+$journalsTargetDir = "E:\Journals"
+
+if ($type -ne 'Database') { exit 0 }
+
+$journalsTargetDirName = Join-Path $journalsTargetDir "$name\Journals"
+
+# The Journals directory is already a junction
+if ((Get-Item -LiteralPath $journalPath -Force).LinkType -eq 'Junction') { exit 0 }
+
+# The Journals directory holds journal files - leave it in place and exit
+if (Get-ChildItem -LiteralPath $journalPath -Force) {
+    Write-Output "Directory $journalPath is not empty, it is left in place."
+    exit 0
+}
+
+Remove-Item -LiteralPath $journalPath
+New-Item -ItemType Directory -Path $journalsTargetDirName -Force | Out-Null
+New-Item -ItemType Junction -Path $journalPath -Target $journalsTargetDirName | Out-Null
+exit 0
+```
+<br />
+
+Add the script to the _settings.json_ file as follows:
+
+```json
+{
+    "Setup.Mode": "None",
+    "ServerUrl": "http://127.0.0.1:8080",
+    "License.Eula.Accepted": true,
+    "Storage.OnDirectoryInitialize.Exec" :"powershell",
+    "Storage.OnDirectoryInitialize.Exec.Arguments" :"c:\\scripts\\journals.ps1"
+}
+```
+
+</TabItem>
+<TabItem value="linux" label="Linux">
+
+```bash
+#!/bin/bash
+# bash ./your-script USER_ARGS Database DB_NAME BASE_PATH TEMP_PATH JOURNALS_PATH
+
+# Use a directory name as defined on your machine
+JOURNALS_TARGET_DIR="/mnt/ravendb-journals"
+
+DIR_TYPE="$1"
+DB_NAME="$2"
+JOURNALS_SOURCE_DIR_NAME="$5"
+JOURNALS_TARGET_DIR_NAME="${JOURNALS_TARGET_DIR}/${DB_NAME}/Journals"
+
+if [ "$DIR_TYPE" != 'Database' ]; then
+exit 0
+fi
+
+# The Journals directory is already a link
+if [ -L "$JOURNALS_SOURCE_DIR_NAME" ]; then
+exit 0
+fi
+
+# The Journals directory holds journal files - leave it in place and exit
+if [ -n "$(ls -A "$JOURNALS_SOURCE_DIR_NAME")" ]; then
+echo "Directory $JOURNALS_SOURCE_DIR_NAME is not empty, it is left in place."
+exit 0
+fi
+
+rmdir "$JOURNALS_SOURCE_DIR_NAME"
+mkdir -p "$JOURNALS_TARGET_DIR_NAME"
+ln -s "$JOURNALS_TARGET_DIR_NAME" "$JOURNALS_SOURCE_DIR_NAME"
+```
+<br />
+
+Add the script to the _settings.json_ file as follows:
+
+```json
+{
+    "Setup.Mode": "None",
+    "ServerUrl": "http://127.0.0.1:8080",
+    "License.Eula.Accepted": true,
+    "Storage.OnDirectoryInitialize.Exec" :"bash",
+    "Storage.OnDirectoryInitialize.Exec.Arguments" :"/scripts/journals.sh"
+}
+```
+
+</TabItem>
+</Tabs>
 
 </ContentFrame>
 
