@@ -103,7 +103,7 @@ Because the Secret still holds the old certificate, the next hourly check finds 
 
 ### How nodes trust each other during a switch
 
-This part explains why the steps in the next chapters have to happen in a certain order. A node accepts a peer whose certificate is the same as its own, or one that is registered in the cluster. During a cluster-wide replacement both the old and the new certificate are registered, so nothing breaks. When nodes switch one by one instead, for example because only the Secret was updated, a node that already switched is rejected by the nodes that haven't, and the other way round. The one exception is a certificate that keeps the old private key and comes from the same issuer. RavenDB trusts that one through its public key pinning hash.
+This part explains why the steps in the next chapters have to happen in a certain order. A node accepts a peer whose certificate is the same as its own, or one that is registered in the cluster. During a cluster-wide replacement both the old and the new certificate are registered, so nothing breaks. When nodes switch one by one instead, for example because only the Secret was updated, a node that already switched is rejected by the nodes that haven't, and the other way round.
 
 Setting `Security.WellKnownIssuers.Admin` to your CA certificate avoids this: RavenDB then trusts every certificate that CA issues. It also gives every such certificate cluster admin access, so use it only with a CA that issues certificates for RavenDB and nothing else.
 
