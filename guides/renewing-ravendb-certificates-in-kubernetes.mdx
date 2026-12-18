@@ -170,7 +170,7 @@ helm upgrade my-cluster ravendb-operator/ravendb-cluster -n ravendb --reuse-valu
   --set-file secrets.nodeCerts.files.c=current-c.pfx
 ```
 
-Second, timing. The Secret can take up to about two minutes to reach the pods after the script updates it. If a node's hourly check falls inside that window, the node reads the old file and goes back to the old certificate for up to an hour. After each renewal, compare the certificate each node serves with its Secret, as shown in [Verify the renewal](#verify-the-renewal). To fix a node that went back, run its check again:
+After each renewal, compare the certificate each node serves with its Secret, as shown in [Verify the renewal](#verify-the-renewal). A node that went back to the old certificate has a Secret that still holds it, so its save failed. Put the renewed certificate into that Secret, then run the node's check again:
 
 ```bash
 curl -X POST "https://a.example.com/admin/certificates/refresh" \
