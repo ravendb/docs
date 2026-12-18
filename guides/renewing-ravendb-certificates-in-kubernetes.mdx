@@ -331,26 +331,7 @@ spec:
 
 The Operator sets the same hooks as in Let's Encrypt mode.
 
-1. Update the Secret.
-
-```bash
-kubectl -n ravendb create secret generic ravendb-cert \
-  --from-file=server.pfx=renewed.pfx \
-  --dry-run=client -o yaml | kubectl apply -f -
-```
-
-Wait until every pod sees the new file, usually within two minutes. The fingerprint must match the one you printed for `renewed.pfx`:
-
-```bash
-for p in ravendb-a-0 ravendb-b-0 ravendb-c-0; do
-  kubectl -n ravendb exec $p -c ravendb -- sh -c \
-    'openssl pkcs12 -in /ravendb/certs/server.pfx -passin pass: -nokeys | openssl x509 -noout -fingerprint -sha1'
-done
-```
-
-2. Start a cluster-wide replacement.
-
-Do it as soon as the Secret has reached the pods. Use Studio, or the API with your admin client certificate:
+Start a cluster-wide replacement with the renewed certificate. Use Studio, or the API with your admin client certificate:
 
 ```bash
 curl -X POST "https://a.example.com/admin/certificates/replace-cluster-cert" \
