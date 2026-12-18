@@ -631,6 +631,6 @@ After a server renewal, your clients usually need no changes.
 
 Server certificate renewals don't affect client certificates. A client certificate's identity is its own key pair and issuer, registered with the cluster separately, so a server renewal, even one with a new key pair, needs no change on the client side.
 
-Client certificates you renew yourself are a separate task, covered in [RavenDB Client Certificates with Vault-Backed Key Reuse](./ravendb-client-certificates). One of them needs care with the Operator: the admin client certificate, which Operator 2.2.0 makes a new cluster trust by its thumbprint. To replace it, register the new certificate in RavenDB first, then update its Secret (`secrets.clientCert` in the chart).
+Client certificates you renew yourself are a separate task, covered in [RavenDB Client Certificates with Vault-Backed Key Reuse](./ravendb-client-certificates). One of them needs care with the Operator: the admin client certificate, which the Operator makes a new cluster trust by its thumbprint. To replace it, register the new certificate in RavenDB first, then update its Secret (`secrets.clientCert` in the chart).
 
 Clients do need to trust the CA that issues the server certificate. While renewals come from the same CA, nothing changes for them. If the CA introduces a new issuing certificate or root, distribute it to your clients before you deliver the first server certificate signed by it.
