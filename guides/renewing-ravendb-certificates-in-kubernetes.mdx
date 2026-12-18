@@ -542,7 +542,7 @@ An air-gapped cluster has no route to the internet. That rules out Let's Encrypt
 
 ### With the Operator
 
-Since version 2.2.0, the Operator's scripts talk to the Kubernetes API directly and download nothing, so the procedure from [Your own certificate](#your-own-certificate-you-renew-it) works unchanged: update the Secret yourself, then start the replacement.
+The Operator's scripts talk to the Kubernetes API directly and download nothing, so the procedure from [Your own certificate](#your-own-certificate-you-renew-it) works unchanged: start the replacement with the renewed certificate.
 
 ### Without the Operator
 
