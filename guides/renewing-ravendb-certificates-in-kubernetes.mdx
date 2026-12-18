@@ -284,7 +284,7 @@ All three need a client certificate with Cluster Admin access.
 
 ## Your own certificate: you renew it
 
-Here your CA issues the new certificate, and RavenDB has no way of knowing it exists, so you deliver it yourself. That means preparing the file, putting it into the Secret, and having the whole cluster switch to it at once.
+Here your CA issues the new certificate, and RavenDB has no way of knowing it exists, so you deliver it yourself. That means preparing the file, handing it to the cluster, and having every node switch to it at once.
 
 ### Prepare the certificate
 
