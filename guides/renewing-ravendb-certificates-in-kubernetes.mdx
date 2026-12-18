@@ -183,7 +183,7 @@ Send the request to the node that went back. It reads the Secret again and switc
 
 Without the Operator, you set up the hooks yourself: one that loads the certificate from the Secret and one that saves it there. RavenDB renews the certificate the same way.
 
-Both hooks below call the Kubernetes API with `curl` and the pod's service account token, as the Operator's `update-cert.sh` does. `Load.Exec` reads the Secret through the API too, so unlike the Operator's `get-server-cert.sh` it never returns a stale copy of the mounted file. `curl`, `jq` and `base64` are part of the `ravendb/ravendb` image.
+Both hooks below call the Kubernetes API with `curl` and the pod's service account token, as the Operator's scripts do. `Load.Exec` reads the Secret through the API too, so it never returns a stale copy of the mounted file. `curl`, `jq` and `base64` are part of the `ravendb/ravendb` image.
 
 Give each node its own Secret, named after its pod, with the node's certificate from the setup package under `server.pfx`:
 
