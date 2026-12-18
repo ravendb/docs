@@ -623,7 +623,7 @@ Most renewal problems come down to a failed save or bad timing, both explained i
 | Nodes reject each other after a renewal, for example after updating only the Secret with helm upgrade. | Nodes switched one by one and run different certificates. | Start a cluster-wide replacement with the new certificate, or run the check on each node that hasn't switched yet. |
 | Cannot write certificate in the server log. | Security.Certificate.Path points to a read-only Secret volume. | Load and save the certificate with the hooks, and leave Path unset. |
 | No path or executable has been configured in the server log. | A cluster-wide replacement found no Change.Exec and no Path. No node switches. | Configure Change.Exec. |
-| The save failed but RavenDB reported success. | Change.Exec errors are only logged, as Unable to notify executable about the cluster certificate change. | Search the server log for that message after every renewal, then check that the Secret holds the new certificate. With the Operator, also read `cert-update.log`. There the message can be harmless, because `update-cert.sh` also fails when the Secret already holds the certificate. |
+| The save failed but RavenDB reported success. | Change.Exec errors are only logged, as Unable to notify executable about the cluster certificate change. | Search the server log for that message after every renewal, then check that the Secret holds the new certificate. With the Operator, also read `cert-update.log`. |
 
 ## Client certificates
 
