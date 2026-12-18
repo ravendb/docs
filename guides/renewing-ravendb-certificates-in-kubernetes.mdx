@@ -41,7 +41,7 @@ This guide uses the RavenDB Kubernetes Operator. The Operator deploys and runs a
 
 There are three common setups, and they differ mainly in who renews the certificate. With Let's Encrypt, RavenDB renews it by itself, as long as the cluster can reach the internet. With your own certificate, your CA issues the new one and you hand it to RavenDB. In an air-gapped cluster there is no internet access at all, so the certificate is renewed outside the cluster and carried in.
 
-The guide is written for RavenDB 7.2 and the RavenDB Kubernetes Operator 2.2.0. If you run an older Operator, upgrade it first. Running pods pick up its new scripts within about two minutes, without a restart.
+The guide is written for RavenDB 7.2 and needs the RavenDB Kubernetes Operator 2.2.2 or later. If you run an older Operator, upgrade it first, then restart the RavenDB pods one at a time. A running pod keeps the scripts it started with.
 
 ## Where the certificate lives
 
