@@ -143,7 +143,7 @@ It also configures the hooks and the service account they run as:
 
 | What | Value | Purpose |
 | :---- | :---- | :---- |
-| RAVEN_Security_Certificate_Load_Exec | /ravendb/scripts/get-server-cert.sh | Prints /ravendb/certs/server.pfx, the node's mounted Secret |
+| RAVEN_Security_Certificate_Load_Exec | /ravendb/scripts/get-server-cert.sh | Prints the certificate from the node's Secret, read through the Kubernetes API. Falls back to the mounted file, /ravendb/certs/server.pfx |
 | RAVEN_Security_Certificate_Change_Exec | /ravendb/scripts/update-cert.sh | Writes the renewed certificate into the node's Secret |
 | RAVEN_Security_Certificate_Exec_TimeoutInSec | 60 | Gives the scripts more time |
 | Service account | ravendb-ops-sa | May read and update Secrets in the namespace |
