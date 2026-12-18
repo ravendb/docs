@@ -366,7 +366,7 @@ openssl pkcs12 -in client.pfx -passin pass: -nokeys -out admin.crt
 openssl pkcs12 -in client.pfx -passin pass: -nocerts -nodes -out admin.key
 ```
 
-Each step has its own job. The API call makes all nodes switch together, so they keep trusting each other. The Secret makes the switch permanent, because the next hourly check or pod restart loads whatever the Secret holds. The Operator documentation shows only the API call, which also ends with the Secret updated when `update-cert.sh` succeeds. Updating the Secret yourself first means the hooks never read an old certificate after the switch. The script then finds the Secret already up to date and exits with an error, so the server log shows *Unable to notify executable about the cluster certificate change*. Here that is expected.
+The API call makes all nodes switch together, so they keep trusting each other. Each node then runs `update-cert.sh`, which stores the new certificate in the shared Secret, so the next hourly check or pod restart loads it. The first node to finish writes the Secret, and the others find the certificate already there.
 
 Don't wait long between the steps. Once the Secret has reached the pods, a node whose hourly check runs before your API call switches on its own, and the other nodes reject it until they switch too. For the same reason, updating only the Secret, for example with `helm upgrade` and a renewed file, makes each node switch at its own hourly check, and nodes on different certificates can reject each other for up to an hour. Always follow a Secret update with the API call.
 
