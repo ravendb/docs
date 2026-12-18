@@ -156,7 +156,7 @@ The `update-cert.sh` script writes the renewed certificate into the Secret throu
 kubectl -n ravendb exec ravendb-a-0 -c ravendb -- sh -c 'cat "$HOME/cert-update.log"'
 ```
 
-Two things can still undo a renewal: `helm upgrade` and timing. First, helm upgrades. If you installed the cluster with the `ravendb-cluster` chart and passed the node certificates with `--set-file secrets.nodeCerts.files.<tag>=...`, every `helm upgrade` writes those files back into the Secrets. With `--reuse-values` and no new files, it writes back the files from the last install or upgrade. Pass the certificates that are in the Secrets now, not the ones from the setup package:
+One thing can still undo a renewal: `helm upgrade`. If you installed the cluster with the `ravendb-cluster` chart and passed the node certificates with `--set-file secrets.nodeCerts.files.<tag>=...`, every `helm upgrade` writes those files back into the Secrets. With `--reuse-values` and no new files, it writes back the files from the last install or upgrade. Pass the certificates that are in the Secrets now, not the ones from the setup package:
 
 ```bash
 for tag in a b c; do
