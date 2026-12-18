@@ -550,7 +550,7 @@ Use the two-Secret design as it is. Its hooks only talk to the Kubernetes API in
 
 ### Getting the certificate in
 
-That leaves the question of how the renewed certificate gets into the network. Whatever carries it only has to replace one Secret: `ravendb-cert-incoming` for the two-Secret design, or `ravendb-cert` for the Operator, followed by the replacement call. The usual options depend on how your network is set up:
+That leaves the question of how the renewed certificate gets into the network. Whatever carries it has one thing to do: replace the `ravendb-cert-incoming` Secret for the two-Secret design, or make the replacement call for the Operator. For that call it needs the admin client certificate and a route to a RavenDB node, and a tool that only writes `ravendb-cert` is not enough. The usual options depend on how your network is set up:
 
 | Setup | How the certificate gets in |
 | :---- | :---- |
