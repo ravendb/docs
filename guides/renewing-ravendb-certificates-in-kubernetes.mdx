@@ -318,7 +318,7 @@ If the new certificate comes from a different CA, make sure it is trusted first:
 
 ### With the Operator
 
-With the Operator, a renewal is two steps: put the new certificate into the Secret, then start a cluster-wide replacement. The order matters, as explained after the steps.
+With the Operator, a renewal is one step: start a cluster-wide replacement with the new certificate. The Operator's scripts then store it in the Secret.
 
 For your own certificate, the cluster uses `mode: None`, which the Operator documentation calls self-signed mode. All nodes share one Secret, and the CA certificate gets one of its own. In the chart values these are `secrets.clusterCert` and `secrets.caCert`, and the `RavenDBCluster` resource refers to them like this:
 
