@@ -97,7 +97,7 @@ The leader starts a replacement after a renewal, as in step 3. You can also star
 
 ### When the save fails
 
-`Change.Exec` is what gets the renewed certificate into the Secret. When it fails, RavenDB writes *Unable to notify executable about the cluster certificate change* to the server log, switches to the new certificate anyway, and reports *The server certificate was successfully replaced in the entire cluster*.
+`Change.Exec` is what gets the renewed certificate into the Secret. When it fails, RavenDB writes *Unable to notify executable about the cluster certificate change* to the server log, switches to the new certificate anyway, and reports *The server certificate was successfully replaced in the entire cluster*. The thumbprint in the first message is the old certificate's, not the new one's.
 
 Because the Secret still holds the old certificate, the next hourly check finds it. `Load.Exec` returns a certificate that differs from the running one, and the node switches back. A pod restart does the same. Since RavenDB reported success, a failed save usually goes unnoticed until the old certificate is back.
 
