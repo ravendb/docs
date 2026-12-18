@@ -353,7 +353,7 @@ Don't update the Secret yourself, for example with `helm upgrade` and a renewed 
 
 If the `ravendb-cluster` chart created `ravendb-cert`, the `helm upgrade` rule from the Let's Encrypt chapter applies here too: pass the renewed file in every later upgrade, with `--set-file secrets.clusterCert.file=renewed.pfx`.
 
-After each renewal, check the result as shown in [Verify the renewal](#verify-the-renewal). If a node went back to the old certificate, send `POST /admin/certificates/refresh` to that node.
+After each renewal, check the result as shown in [Verify the renewal](#verify-the-renewal). If a node went back to the old certificate, the save failed: put the renewed certificate into the Secret, then send `POST /admin/certificates/refresh` to that node.
 
 ### Without the Operator: the two-Secret design
 
