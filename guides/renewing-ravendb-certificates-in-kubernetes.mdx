@@ -368,7 +368,7 @@ openssl pkcs12 -in client.pfx -passin pass: -nocerts -nodes -out admin.key
 
 The API call makes all nodes switch together, so they keep trusting each other. Each node then runs `update-cert.sh`, which stores the new certificate in the shared Secret, so the next hourly check or pod restart loads it. The first node to finish writes the Secret, and the others find the certificate already there.
 
-Don't wait long between the steps. Once the Secret has reached the pods, a node whose hourly check runs before your API call switches on its own, and the other nodes reject it until they switch too. For the same reason, updating only the Secret, for example with `helm upgrade` and a renewed file, makes each node switch at its own hourly check, and nodes on different certificates can reject each other for up to an hour. Always follow a Secret update with the API call.
+Don't update the Secret yourself, for example with `helm upgrade` and a renewed file. Each node then switches on its own at its next hourly check, and nodes on different certificates can reject each other for up to an hour. If that has happened, see [Troubleshooting](#troubleshooting).
 
 If the `ravendb-cluster` chart created `ravendb-cert`, the `helm upgrade` rule from the Let's Encrypt chapter applies here too: pass the renewed file in every later upgrade, with `--set-file secrets.clusterCert.file=renewed.pfx`.
 
