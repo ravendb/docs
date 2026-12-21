@@ -9,6 +9,7 @@ import BlogPostItems from "@theme/BlogPostItems";
 import BlogListPageStructuredData from "@theme/BlogListPage/StructuredData";
 import Heading from "@theme/Heading";
 import type { Props } from "@theme/BlogListPage";
+import { getWhatsNewSection } from "@site/src/typescript/whatsNew";
 
 import styles from "./styles.module.css";
 
@@ -30,15 +31,14 @@ function BlogListPageMetadata(props: Props): ReactNode {
 
 function BlogListPageContent(props: Props): ReactNode {
     const { metadata, items, sidebar } = props;
+    const { tagline } = getWhatsNewSection(metadata.permalink);
     return (
         <BlogLayout sidebar={sidebar}>
             <header className={styles.header}>
                 <Heading as="h1" className={styles.title}>
                     What's new
                 </Heading>
-                <p className={styles.tagline}>
-                    Stay informed with the latest enhancements in each RavenDB Cloud deployment.
-                </p>
+                <p className={styles.tagline}>{tagline}</p>
             </header>
             <BlogPostItems items={items} />
             <BlogListPaginator metadata={metadata} />

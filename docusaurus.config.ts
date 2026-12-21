@@ -174,6 +174,28 @@ const config: Config = {
             },
         ],
         [
+            "content-blog",
+            {
+                id: "quill-whats-new",
+                path: "quill-whats-new",
+                // Under /quill so scripts/handle_redirects.js serves it without a version prefix.
+                routeBasePath: "quill/whats-new",
+                // The README.md next to the entry folders is the authoring guide, not an entry.
+                include: ["**/*.mdx"],
+                blogTitle: "What's New in Quill",
+                blogDescription: "New in Quill, one entry per release.",
+                blogSidebarTitle: "All updates",
+                blogSidebarCount: "ALL",
+                showReadingTime: false,
+                feedOptions: {
+                    type: "json",
+                    title: "What's New in Quill",
+                    description: "New in Quill, one entry per release.",
+                    createFeedItems: createWhatsNewFeedItems,
+                },
+            },
+        ],
+        [
             "content-docs",
             {
                 id: "quill",

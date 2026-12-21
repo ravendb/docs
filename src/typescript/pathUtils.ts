@@ -146,7 +146,9 @@ export function getSidebarNav(path: string, versionLabel: string): SidebarNav {
             ? `/${versionLabel}/whats-new`
             : pathType === PathType.Cloud
               ? "/cloud/whats-new"
-              : null;
+              : pathType === PathType.Quill
+                ? "/quill/whats-new"
+                : null;
     const whatsNew = whatsNewPath
         ? [
               activeOnItsPage({
