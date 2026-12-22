@@ -50,9 +50,14 @@ Higher values may improve throughput but can increase latency and require more r
 
 ### Ai.Embeddings.MaxConcurrentBatches
 
-The maximum number of **query embedding batches** that can be processed concurrently.  
-This setting controls the degree of parallelism when sending query embedding requests to AI providers.  
-Higher values may improve throughput but can increase resource usage and may trigger rate limits.
+* The default maximum number of batches RavenDB can send to the embedding model concurrently.  
+  For each embeddings generation task, RavenDB applies this limit separately to batches for source documents and batches for search terms.
+    
+* To override the limit, set `EmbeddingsMaxConcurrentBatches` in the provider settings of the task's AI connection string.
+
+* Higher values may improve throughput, but they can increase resource usage and make external provider rate limits easier to reach.
+
+---
 
 - **Type**: `int`
 - **Default**: `4`
