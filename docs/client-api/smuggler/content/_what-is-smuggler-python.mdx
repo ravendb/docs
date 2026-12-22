@@ -1,0 +1,487 @@
+import Admonition from '@theme/Admonition';
+import Tabs from '@theme/Tabs';
+import TabItem from '@theme/TabItem';
+import Panel from "@site/src/components/Panel";
+import ContentFrame from "@site/src/components/ContentFrame";
+
+<Admonition type="note" title="">
+
+* **Smuggler** moves data between databases.  
+  Use Smuggler to export documents, indexes, and other items from a database,  
+  and to import the exported data into a database.  
+
+* Access Smuggler through the `smuggler` property of your document store.  
+
+* An export writes the selected data to a `.ravendbdump` file (a compressed JSON dump) or to a stream,  
+  or [copies the data into another database](../../../client-api/smuggler/what-is-smuggler.mdx#export_to_database-method).  
+  An import reads exported data from a `.ravendbdump` file or a stream into a database.  
+
+* You can limit a transfer to specific collections and item types,  
+  and use a [transform script](../../../client-api/smuggler/what-is-smuggler.mdx#modify-or-skip-documents-during-export-or-import) to modify or skip documents.  
+
+* To import all the files of a backup folder in a single call,
+  use [import_incremental](../../../client-api/smuggler/what-is-smuggler.mdx#import-a-backup-folder).  
+
+* In this article:
+   * [Run Smuggler on another database](../../../client-api/smuggler/what-is-smuggler.mdx#run-smuggler-on-another-database)
+   * [Export](../../../client-api/smuggler/what-is-smuggler.mdx#export)
+      * [Export specific collections](../../../client-api/smuggler/what-is-smuggler.mdx#export-specific-collections)
+   * [Import](../../../client-api/smuggler/what-is-smuggler.mdx#import)
+      * [Import specific collections](../../../client-api/smuggler/what-is-smuggler.mdx#import-specific-collections)
+   * [Import a backup folder](../../../client-api/smuggler/what-is-smuggler.mdx#import-a-backup-folder)
+   * [Modify or skip documents during export or import](../../../client-api/smuggler/what-is-smuggler.mdx#modify-or-skip-documents-during-export-or-import)
+   * [Syntax](../../../client-api/smuggler/what-is-smuggler.mdx#syntax)
+      * [Methods](../../../client-api/smuggler/what-is-smuggler.mdx#methods)
+      * [Classes](../../../client-api/smuggler/what-is-smuggler.mdx#classes)
+
+</Admonition>
+
+<Panel heading="Run Smuggler on another database">
+
+A document store has a default database, set in its `DocumentStore.database` property.  
+`DocumentStore.smuggler` exports from and imports into this default database.  
+You may need Smuggler to work on a database other than the default database, e.g., to import an export file
+into a new database, or to copy data from one database into another.  
+To run Smuggler on another database, call the `for_database` method with the database name.  
+The method returns a `DatabaseSmuggler` object that works on the named database.  
+This way, you do not need to create a separate document store for each database that Smuggler works on.  
+
+```python
+northwind_smuggler = store.smuggler.for_database("Northwind")
+```
+
+</Panel>
+
+<Panel heading="Export">
+
+To keep a copy of a database's data, or to move the data into another database, export the data.  
+An export writes the selected data to a `.ravendbdump` file or a stream.  
+To copy the data into another database, use the `export_to_database` method.  
+To choose what the export includes, use `DatabaseSmugglerExportOptions`.  
+
+#### Example: export indexes and documents to a file
+
+```python
+# Export only indexes and documents to a file
+options = DatabaseSmugglerExportOptions(
+    operate_on_types={DatabaseItemType.INDEXES, DatabaseItemType.DOCUMENTS}
+)
+
+operation = store.smuggler.export(options, r"C:\ravendb-exports\Northwind.ravendbdump")
+operation.wait_for_completion()
+```
+
+<br />
+
+<ContentFrame>
+
+### Export specific collections
+
+By default, all collections are exported.  
+To export only specific collections, list their names in the `collections` option.  
+
+```python
+# Export only the "Orders" and "Categories" collections to a file
+options = DatabaseSmugglerExportOptions(collections=["Orders", "Categories"])
+
+operation = store.smuggler.export(options, r"C:\ravendb-exports\Northwind.ravendbdump")
+operation.wait_for_completion()
+```
+
+</ContentFrame>
+
+<br />
+
+See [export](../../../client-api/smuggler/what-is-smuggler.mdx#export-method),
+[export_to_database](../../../client-api/smuggler/what-is-smuggler.mdx#export_to_database-method),
+and [DatabaseSmugglerExportOptions](../../../client-api/smuggler/what-is-smuggler.mdx#databasesmugglerexportoptions-class)
+in the [Syntax](../../../client-api/smuggler/what-is-smuggler.mdx#syntax) section.  
+
+</Panel>
+
+<Panel heading="Import">
+
+To load exported data into a database, import the data.  
+An import reads the data from a `.ravendbdump` file or a stream and writes it into the database that Smuggler works on.  
+To choose what the import includes, use `DatabaseSmugglerImportOptions`.  
+
+#### Example: import documents from a file
+
+```python
+# Import only documents from a file
+options = DatabaseSmugglerImportOptions(operate_on_types={DatabaseItemType.DOCUMENTS})
+
+# import the .ravendbdump file that you exported in the export example above
+operation = store.smuggler.import_data(options, r"C:\ravendb-exports\Northwind.ravendbdump")
+operation.wait_for_completion()
+```
+
+<br />
+
+<ContentFrame>
+
+### Import specific collections
+
+By default, all collections are imported.  
+To import only specific collections, list their names in the `collections` option.  
+
+```python
+# Import only the "Orders" and "Categories" collections from the file
+options = DatabaseSmugglerImportOptions(collections=["Orders", "Categories"])
+
+operation = store.smuggler.import_data(options, r"C:\ravendb-exports\Northwind.ravendbdump")
+operation.wait_for_completion()
+```
+
+</ContentFrame>
+
+<br />
+
+See [import_data](../../../client-api/smuggler/what-is-smuggler.mdx#import_data-method) and
+[DatabaseSmugglerImportOptions](../../../client-api/smuggler/what-is-smuggler.mdx#databasesmugglerimportoptions-class)
+in the [Syntax](../../../client-api/smuggler/what-is-smuggler.mdx#syntax) section.  
+
+</Panel>
+
+<Panel heading="Import a backup folder">
+
+A RavenDB backup folder contains one full backup file and any number of incremental backup files accumulated since
+the last full backup.  
+Use `import_incremental` to import all [logical-backup](../../../backup/overview.mdx#logical-backup) files
+from a backup folder into an existing database in a single call, instead of importing each file individually.
+
+After finding all backup files in the specified folder, the method orders them chronologically and imports them in sequence.  
+`import_incremental` imports indexes and subscriptions from the last file only, so the database receives their most recent definitions.
+
+<Admonition type="note" title="">
+`import_incremental` imports your backup into an **existing** database.  
+To create a **new** database from a backup, [restore the backup](../../../backup/restore.mdx).
+</Admonition>
+
+<ContentFrame>
+
+### Example: import a backup folder into an existing database
+
+```python
+# Import all backup files from a backup folder into an existing database
+store.smuggler.import_incremental(
+    DatabaseSmugglerImportOptions(),
+    r"C:\RavenDB\Backups\Northwind.2024-01-15T12-00-00",
+)
+```
+
+</ContentFrame>
+
+<br />
+
+See [import_incremental](../../../client-api/smuggler/what-is-smuggler.mdx#import_incremental-method) and
+[DatabaseSmugglerImportOptions](../../../client-api/smuggler/what-is-smuggler.mdx#databasesmugglerimportoptions-class)
+in the [Syntax](../../../client-api/smuggler/what-is-smuggler.mdx#syntax) section.  
+
+</Panel>
+
+<Panel heading="Modify or skip documents during export or import">
+
+You may need to change documents while exporting or importing them, e.g., to remove a property that holds sensitive data,
+or to leave out specific documents.  
+To do this, write a transform script in JavaScript and pass it in the `transform_script` property of
+[DatabaseSmugglerExportOptions](../../../client-api/smuggler/what-is-smuggler.mdx#databasesmugglerexportoptions-class)
+or [DatabaseSmugglerImportOptions](../../../client-api/smuggler/what-is-smuggler.mdx#databasesmugglerimportoptions-class).  
+The server runs the transform script on each document. In the script, `this` is the current document.  
+To skip a document, throw a `skip` exception, and the server will leave the document out of the export or import.  
+
+Transform scripts run on the same JavaScript engine as [patching operations](../../../documents/patching-documents/patch-a-single-document/api-overview.mdx)
+and use the same syntax.  
+
+```javascript
+var id = this['@metadata']['@id'];
+if (id === 'orders/999-A')
+    // Skip this document
+    throw 'skip';
+
+this.Freight = 15.3;
+```
+
+</Panel>
+
+<Panel heading="Syntax">
+
+## Methods
+
+<ContentFrame>
+
+### Smuggler methods
+
+<Tabs groupId='smuggler-methods'>
+<TabItem value="for_database" label="for_database">
+
+#### `for_database` method
+
+Returns a `DatabaseSmuggler` object that works on a database other than the document store's default database.
+
+```python
+def for_database(self, database_name: str) -> DatabaseSmuggler: ...
+```
+
+<br />
+
+Usage:
+
+```python
+northwind_smuggler = store.smuggler.for_database("Northwind")
+```
+
+<br />
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| **database_name** | `str` | The database that Smuggler will operate on. |
+
+| Return value | |
+|-----------|-------------|
+| `DatabaseSmuggler` | A Smuggler instance scoped to the specified database. |
+
+</TabItem>
+<TabItem value="export" label="export">
+
+#### `export` method
+
+Exports the selected data to a file or a stream.
+
+```python
+def export(
+    self,
+    options: DatabaseSmugglerExportOptions,
+    to_file_or_stream: Union[str, IO[bytes]],
+) -> SmugglerOperation: ...
+```
+
+<br />
+
+Usage:
+
+```python
+operation = store.smuggler.export(options, to_file_or_stream)
+operation.wait_for_completion()
+```
+
+<br />
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| **options** | `DatabaseSmugglerExportOptions` | Options used during the export. See [DatabaseSmugglerExportOptions](../../../client-api/smuggler/what-is-smuggler.mdx#databasesmugglerexportoptions-class). |
+| **to_file_or_stream** | `Union[str, IO[bytes]]` | Path to the file where exported data is written, or a writable binary stream that exported data is written to. <br/> The method creates any missing folders in the path, and does not close a stream. |
+
+| Return value | |
+|-----------|-------------|
+| `SmugglerOperation` | An operation object. Call its `wait_for_completion` method to wait for the export to complete and get the export result as a `SmugglerResult` object. |
+
+</TabItem>
+<TabItem value="export_to_database" label="export_to_database">
+
+#### `export_to_database` method
+
+Exports the selected data into another database.
+
+```python
+def export_to_database(
+    self,
+    options: DatabaseSmugglerExportOptions,
+    to_smuggler: DatabaseSmuggler,
+) -> SmugglerOperation: ...
+```
+
+<br />
+
+Usage:
+
+```python
+operation = store.smuggler.export_to_database(options, to_smuggler)
+operation.wait_for_completion()
+```
+
+<br />
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| **options** | `DatabaseSmugglerExportOptions` | Options used during the export. See [DatabaseSmugglerExportOptions](../../../client-api/smuggler/what-is-smuggler.mdx#databasesmugglerexportoptions-class). |
+| **to_smuggler** | `DatabaseSmuggler` | A `DatabaseSmuggler` instance of the destination database, e.g., `store.smuggler.for_database("Northwind2")`. |
+
+| Return value | |
+|-----------|-------------|
+| `SmugglerOperation` | The import operation in the destination database. Call its `wait_for_completion` method to wait for the import to complete and get the import result as a `SmugglerResult` object. |
+
+<Admonition type="note" title="">
+The client exports the data to a temporary file first, and then imports the file into the destination database.
+</Admonition>
+
+</TabItem>
+<TabItem value="import_data" label="import_data">
+
+#### `import_data` method
+
+Imports data from a file or a stream into the database.
+
+```python
+def import_data(
+    self,
+    options: DatabaseSmugglerImportOptions,
+    from_file_or_stream: Union[str, IO[bytes]],
+) -> SmugglerOperation: ...
+```
+
+<br />
+
+Usage:
+
+```python
+operation = store.smuggler.import_data(options, from_file_or_stream)
+operation.wait_for_completion()
+```
+
+<br />
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| **options** | `DatabaseSmugglerImportOptions` | Options used during the import. See [DatabaseSmugglerImportOptions](../../../client-api/smuggler/what-is-smuggler.mdx#databasesmugglerimportoptions-class). |
+| **from_file_or_stream** | `Union[str, IO[bytes]]` | Path to the file the data is imported from, or a readable binary stream with the data to import. <br/> The method does not close a stream. |
+
+| Return value | |
+|-----------|-------------|
+| `SmugglerOperation` | An operation object. Call its `wait_for_completion` method to wait for the import to complete and get the import result as a `SmugglerResult` object. |
+
+</TabItem>
+<TabItem value="import_incremental" label="import_incremental">
+
+#### `import_incremental` method
+
+Imports the logical-backup files found in a backup folder, in chronological order.
+
+```python
+def import_incremental(
+    self,
+    options: DatabaseSmugglerImportOptions,
+    from_directory: str,
+) -> None: ...
+```
+
+<br />
+
+Usage:
+
+```python
+store.smuggler.import_incremental(options, from_directory)
+```
+
+<br />
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| **options** | `DatabaseSmugglerImportOptions` | Options applied to each file imported from the directory. `TOMBSTONES` and `COMPARE_EXCHANGE_TOMBSTONES` are added automatically. |
+| **from_directory** | `str` | Path to the backup folder containing the backup files to import. |
+
+| Return value | |
+|-----------|-------------|
+| `None` | `import_incremental` returns after all backup files in the folder have been imported. |
+
+</TabItem>
+</Tabs>
+
+</ContentFrame>
+
+## Classes
+
+<ContentFrame>
+
+### Smuggler options classes
+
+<Tabs groupId='smuggler-options-classes'>
+<TabItem value="DatabaseSmugglerExportOptions" label="DatabaseSmugglerExportOptions">
+
+#### `DatabaseSmugglerExportOptions` class
+
+**Options that control what an export includes.**
+
+```python
+class DatabaseSmugglerExportOptions:
+    operate_on_types: Set[DatabaseItemType]
+    operate_on_database_record_types: Set[DatabaseRecordItemType]
+    include_expired: bool
+    include_artificial: bool
+    include_archived: bool
+    remove_analyzers: bool
+    transform_script: str
+    max_steps_for_transform_script: int
+    encryption_key: str
+    collections: List[str]
+    max_read_ops_per_second: Optional[int]
+    skip_corrupted_data: bool
+    compression_algorithm: Optional[ExportCompressionAlgorithm]
+```
+
+<br />
+
+| Property | Type | Description |
+|-----------|------|-------------|
+| **collections** | `List[str]` | List of specific collections to export. If empty, all collections are exported. <br/> Default: `[]` |
+| **operate_on_types** | `Set[DatabaseItemType]` | Indicates what should be exported. <br/> Default: `INDEXES`, `DOCUMENTS`, `REVISION_DOCUMENTS`, `CONFLICTS`, `DATABASE_RECORD`, `REPLICATION_HUB_CERTIFICATES`, `IDENTITIES`, `COMPARE_EXCHANGE`, `ATTACHMENTS`, `COUNTER_GROUPS`, `SUBSCRIPTIONS`, `TIME_SERIES`, `TIME_SERIES_DELETED_RANGES` |
+| **operate_on_database_record_types** | `Set[DatabaseRecordItemType]` | Indicates what should be exported from the database record. <br/> Default: `CLIENT`, `CONFLICT_SOLVER_CONFIG`, `EXPIRATION`, `EXTERNAL_REPLICATIONS`, `PERIODIC_BACKUPS`, `RAVEN_CONNECTION_STRINGS`, `RAVEN_ETLS`, `REVISIONS`, `SETTINGS`, `SQL_CONNECTION_STRINGS`, `SORTERS`, `SQL_ETLS`, `HUB_PULL_REPLICATIONS`, `SINK_PULL_REPLICATIONS`, `TIME_SERIES`, `DOCUMENTS_COMPRESSION`, `ANALYZERS`, `LOCK_MODE`, `OLAP_CONNECTION_STRINGS`, `OLAP_ETLS`, `ELASTIC_SEARCH_CONNECTION_STRINGS`, `ELASTIC_SEARCH_ETLS`, `POSTGRE_SQL_INTEGRATION`, `QUEUE_CONNECTION_STRINGS`, `QUEUE_ETLS`, `INDEXES_HISTORY`, `REFRESH`, `DATA_ARCHIVAL`, `QUEUE_SINKS`, `SNOWFLAKE_ETLS`, `SNOWFLAKE_CONNECTION_STRINGS`, `EMBEDDINGS_GENERATIONS`, `AI_CONNECTION_STRINGS`, `GEN_AI_ETLS`, `AI_AGENTS`, `REMOTE_ATTACHMENTS`, `SCHEMA_VALIDATION`, `CDC_SINKS` |
+| **include_expired** | `bool` | Should expired documents be exported. <br/> Default: `True` |
+| **include_artificial** | `bool` | Should [artificial documents](../../../indexes/map-reduce-indexes.mdx#reduce-results-as-artificial-documents) be exported. <br/> Default: `False` |
+| **include_archived** | `bool` | Should archived documents be exported. <br/> Default: `True` |
+| **remove_analyzers** | `bool` | Should analyzers be removed from indexes. <br/> Default: `False` |
+| **transform_script** | `str` | JavaScript applied to every exported document. See [Modify or skip documents during export or import](../../../client-api/smuggler/what-is-smuggler.mdx#modify-or-skip-documents-during-export-or-import). |
+| **max_steps_for_transform_script** | `int` | Maximum number of steps the transform script can run before failing. <br/> Default: `10000` |
+| **encryption_key** | `str` | Encryption key used to encrypt the exported file. <br/> Default: `None` |
+| **max_read_ops_per_second** | `Optional[int]` | Limits the read-operation rate during the export, to throttle the load placed on the database. <br/> Default: `None` (no limit) |
+| **skip_corrupted_data** | `bool` | When `True`, the export continues if corrupted data is encountered (for example, lost compression dictionaries), recording an error entry in the result report instead of stopping. <br/> Default: `False` |
+| **compression_algorithm** | `Optional[ExportCompressionAlgorithm]` | Compression algorithm used for the exported file: `ZSTD` or `GZIP`. <br/> Default: `None` |
+
+</TabItem>
+<TabItem value="DatabaseSmugglerImportOptions" label="DatabaseSmugglerImportOptions">
+
+#### `DatabaseSmugglerImportOptions` class
+
+**Options that control what an import includes.**
+
+```python
+class DatabaseSmugglerImportOptions:
+    operate_on_types: Set[DatabaseItemType]
+    operate_on_database_record_types: Set[DatabaseRecordItemType]
+    include_expired: bool
+    include_artificial: bool
+    include_archived: bool
+    remove_analyzers: bool
+    transform_script: str
+    max_steps_for_transform_script: int
+    encryption_key: str
+    collections: List[str]
+    max_read_ops_per_second: Optional[int]
+    skip_corrupted_data: bool
+    skip_revision_creation: bool
+```
+
+<br />
+
+| Property | Type | Description |
+|-----------|------|-------------|
+| **collections** | `List[str]` | List of specific collections to import. If empty, all collections are imported. <br/> Default: `[]` |
+| **operate_on_types** | `Set[DatabaseItemType]` | Indicates what should be imported. <br/> Default: `INDEXES`, `DOCUMENTS`, `REVISION_DOCUMENTS`, `CONFLICTS`, `DATABASE_RECORD`, `REPLICATION_HUB_CERTIFICATES`, `IDENTITIES`, `COMPARE_EXCHANGE`, `ATTACHMENTS`, `COUNTER_GROUPS`, `SUBSCRIPTIONS`, `TIME_SERIES`, `TIME_SERIES_DELETED_RANGES` |
+| **operate_on_database_record_types** | `Set[DatabaseRecordItemType]` | Indicates what should be imported into the database record. <br/> Default: `CLIENT`, `CONFLICT_SOLVER_CONFIG`, `EXPIRATION`, `EXTERNAL_REPLICATIONS`, `PERIODIC_BACKUPS`, `RAVEN_CONNECTION_STRINGS`, `RAVEN_ETLS`, `REVISIONS`, `SETTINGS`, `SQL_CONNECTION_STRINGS`, `SORTERS`, `SQL_ETLS`, `HUB_PULL_REPLICATIONS`, `SINK_PULL_REPLICATIONS`, `TIME_SERIES`, `DOCUMENTS_COMPRESSION`, `ANALYZERS`, `LOCK_MODE`, `OLAP_CONNECTION_STRINGS`, `OLAP_ETLS`, `ELASTIC_SEARCH_CONNECTION_STRINGS`, `ELASTIC_SEARCH_ETLS`, `POSTGRE_SQL_INTEGRATION`, `QUEUE_CONNECTION_STRINGS`, `QUEUE_ETLS`, `INDEXES_HISTORY`, `REFRESH`, `DATA_ARCHIVAL`, `QUEUE_SINKS`, `SNOWFLAKE_ETLS`, `SNOWFLAKE_CONNECTION_STRINGS`, `EMBEDDINGS_GENERATIONS`, `AI_CONNECTION_STRINGS`, `GEN_AI_ETLS`, `AI_AGENTS`, `REMOTE_ATTACHMENTS`, `SCHEMA_VALIDATION`, `CDC_SINKS` |
+| **include_expired** | `bool` | Should expired documents be imported. <br/> Default: `True` |
+| **include_artificial** | `bool` | Should artificial documents be imported. <br/> Default: `False` <br/> If the imported data also contains the map-reduce index that created the artificial documents, RavenDB will import the documents but [fail to create the index](../../../studio/database/tasks/import-data/import-data-file.mdx#artificial-documents-are-not-imported-by-default). |
+| **include_archived** | `bool` | Should archived documents be imported. <br/> Default: `True` |
+| **remove_analyzers** | `bool` | Should analyzers be removed from indexes. <br/> Default: `False` |
+| **transform_script** | `str` | JavaScript applied to every imported document. See [Modify or skip documents during export or import](../../../client-api/smuggler/what-is-smuggler.mdx#modify-or-skip-documents-during-export-or-import). |
+| **max_steps_for_transform_script** | `int` | Maximum number of steps the transform script can run before failing. <br/> Default: `10000` |
+| **encryption_key** | `str` | Encryption key used to read an encrypted `.ravendbdump` file. <br/> Default: `None` |
+| **max_read_ops_per_second** | `Optional[int]` | Limits the read-operation rate during the import, to throttle the load placed on the database. <br/> Default: `None` (no limit) |
+| **skip_corrupted_data** | `bool` | When `True`, the import continues if corrupted data is encountered, recording an error entry in the result report instead of stopping. <br/> Default: `False` |
+| **skip_revision_creation** | `bool` | When `True`, revisions are not created for the imported documents. <br/> Default: `False` |
+
+</TabItem>
+</Tabs>
+
+</ContentFrame>
+
+</Panel>
