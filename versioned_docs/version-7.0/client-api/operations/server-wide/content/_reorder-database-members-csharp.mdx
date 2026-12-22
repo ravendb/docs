@@ -1,53 +1,89 @@
 import Admonition from '@theme/Admonition';
-import Tabs from '@theme/Tabs';
-import TabItem from '@theme/TabItem';
-import CodeBlock from '@theme/CodeBlock';
+import Panel from "@site/src/components/Panel";
+import ContentFrame from "@site/src/components/ContentFrame";
 
-**ReorderDatabaseMembersOperation** allows you to change the order of nodes in the [Database Group Topology](../../../../studio/database/settings/manage-database-group.mdx).
+<Admonition type="note" title="">
 
-## Syntax
+* `ReorderDatabaseMembersOperation` allows you to change the order of nodes in the
+  [Database Group Topology](../../../../studio/database/settings/manage-database-group.mdx).
 
-<TabItem value="syntax" label="syntax">
-<CodeBlock language="csharp">
-{`public ReorderDatabaseMembersOperation(string database, List<string> order)
-`}
-</CodeBlock>
-</TabItem>
+* To make the [Cluster Observer](../../../../server/clustering/distribution/cluster-observer.mdx) keep the order you set,
+  set `fixedTopology` to `true`. Otherwise, the observer may later
+  [randomly reorder the nodes](../../../../server/clustering/distribution/distributed-database.mdx#nodes-order), for example when a node recovers.
 
-| Parameters | | |
-| ------------- | ------------- | ----- |
-| **database** | string | Name of a database to operate on |
-| **order** | List\&lt;string&gt; | List of node tags of all existing nodes in the database group, listed in the exact order that you wish to have. <br/> Throws `ArgumentException` is the reordered list doesn't correspond to the existing nodes of the database group |
+* In this article:
+   * [Examples](../../../../client-api/operations/server-wide/reorder-database-members.mdx#examples)
+   * [Syntax](../../../../client-api/operations/server-wide/reorder-database-members.mdx#syntax)
 
+</Admonition>
 
-## Example I
+<Panel heading="Examples">
 
-<TabItem value="example_1" label="example_1">
-<CodeBlock language="csharp">
-{`// Assume that the current order of database group nodes is : ["A", "B", "C"]
+<ContentFrame>
+
+#### Example: Set a new order
+
+```csharp
+// Assume that the current order of database group nodes is : ["A", "B", "C"]
 
 // Change the order of database group nodes to : ["C", "A", "B"]
 
 store.Maintenance.Server.Send(new ReorderDatabaseMembersOperation("Northwind", 
     new List<string>
-    \{
+    {
         "C", "A", "B"
-    \}));
-`}
-</CodeBlock>
-</TabItem>
+    }));
+```
 
-## Example II
+</ContentFrame>
 
-<TabItem value="example_2" label="example_2">
-<CodeBlock language="csharp">
-{`// Get the current DatabaseTopology from database record
+<ContentFrame>
+
+#### Example: Reverse the current order
+
+```csharp
+// Get the current DatabaseTopology from database record
 var topology = store.Maintenance.Server.Send(new GetDatabaseRecordOperation("Northwind")).Topology;
 
 // Reverse the order of database group nodes
 topology.Members.Reverse();
 store.Maintenance.Server.Send(new ReorderDatabaseMembersOperation("Northwind", topology.Members));
-`}
-</CodeBlock>
-</TabItem>
+```
 
+</ContentFrame>
+
+<ContentFrame>
+
+#### Example: Set a fixed order
+
+```csharp
+// Set the order of database group nodes to ["C", "A", "B"],
+// and keep this order when the Cluster Observer reorders the nodes
+store.Maintenance.Server.Send(new ReorderDatabaseMembersOperation("Northwind", 
+    new List<string>
+    {
+        "C", "A", "B"
+    },
+    fixedTopology: true));
+```
+
+</ContentFrame>
+
+</Panel>
+
+<Panel heading="Syntax">
+
+```csharp
+public ReorderDatabaseMembersOperation(string database, List<string> order)
+
+public ReorderDatabaseMembersOperation(string database, List<string> order, bool fixedTopology)
+```
+<br />
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| **database** | `string` | Name of a database to operate on |
+| **order** | `List<string>` | List of node tags of all existing nodes in the database group, listed in the exact order that you wish to have. <br/> Throws `ArgumentException` if the reordered list doesn't correspond to the existing nodes of the database group |
+| **fixedTopology** | `bool` | `true`: the Cluster Observer keeps the order in `order`. Whenever the observer reorders the nodes (for example, when it promotes a recovered node back to `Member`), the observer restores the order in `order`. <br/> `false` (the first constructor's value): the order may change later, and the server clears any fixed order set earlier. |
+
+</Panel>
