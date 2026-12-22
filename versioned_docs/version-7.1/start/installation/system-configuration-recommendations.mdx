@@ -10,76 +10,191 @@ import TabItem from '@theme/TabItem';
 import CodeBlock from '@theme/CodeBlock';
 import LanguageSwitcher from "@site/src/components/LanguageSwitcher";
 import LanguageContent from "@site/src/components/LanguageContent";
+import Panel from "@site/src/components/Panel";
+import ContentFrame from "@site/src/components/ContentFrame";
 
 # Installation: System Configuration Recommendations
+<Admonition type="note" title="">
 
-## Linux - Ubuntu 16.04
+* These recommendations target RavenDB deployments on Linux.  
+* RavenDB uses the resources of the machine it runs on, within its configured limits.  
+  To benefit from higher resource usage, consider the following settings.  
+* Note that this might affect different systems with different behaviors.  
+* Some of the settings require super-user permissions.  
+* The commands that apply the settings change the running system only.  
+  To learn how to keep the settings after a reboot, see [Keeping the settings after a reboot](../../start/installation/system-configuration-recommendations.mdx#keeping-the-settings-after-a-reboot).  
 
-RavenDB uses the resources of the machine it is running on, limited to the configuration limitation. In order to benefit from higher resources usage, consider the following setup:
+* On this page:  
+   * [Set a higher limit on open file descriptors](../../start/installation/system-configuration-recommendations.mdx#set-a-higher-limit-on-open-file-descriptors)
+   * [Enlarge local available port range](../../start/installation/system-configuration-recommendations.mdx#enlarge-local-available-port-range)
+   * [Reuse TIME-WAIT sockets](../../start/installation/system-configuration-recommendations.mdx#reuse-time-wait-sockets)
+   * [Recycle TIME-WAIT sockets](../../start/installation/system-configuration-recommendations.mdx#recycle-time-wait-sockets)
+   * [Enlarge memory-mapped max usage](../../start/installation/system-configuration-recommendations.mdx#enlarge-memory-mapped-max-usage)
+   * [Select swap device](../../start/installation/system-configuration-recommendations.mdx#select-swap-device)
+   * [Keeping the settings after a reboot](../../start/installation/system-configuration-recommendations.mdx#keeping-the-settings-after-a-reboot)
+      * [Open file descriptors limit](../../start/installation/system-configuration-recommendations.mdx#open-file-descriptors-limit)
+      * [Kernel parameters](../../start/installation/system-configuration-recommendations.mdx#kernel-parameters)
 
-* Note that this might affect different systems with different behaviors
-* Some of the settings require super user permissions
-### Set higher limit to max open file descriptors
+</Admonition>
 
-In order to handle more connections to more databases and indexes at once, higher limit to open file descriptors (which affects also max number of network connections) is required.
+<Panel heading="Linux">
 
-<TabItem value="bash" label="bash">
-<CodeBlock language="bash">
-{`ulimit -n 65535
-`}
-</CodeBlock>
-</TabItem>
+<ContentFrame>
+
+### Set a higher limit on open file descriptors
+
+To handle more connections to more databases and indexes at once, a higher limit on open file descriptors (which also affects the max number of network connections) is required.
+
+```bash
+ulimit -n 65535
+```
+<br />
+
+The `ulimit -n` command applies to the current shell only, and does not change the limit of RavenDB running as a service.  
+To learn how to set the limit permanently, see [Open file descriptors limit](../../start/installation/system-configuration-recommendations.mdx#open-file-descriptors-limit).
+
+</ContentFrame>
+
+<ContentFrame>
+
 ### Enlarge local available port range
 
-In order to serve more connections at once (heavy traffic usage) from clients, a higher port range is required.
+To serve more connections at once (heavy traffic usage) from clients, a higher port range is required.
 
-<TabItem value="bash" label="bash">
-<CodeBlock language="bash">
-{`sysctl -w net.ipv4.ip_local_port_range="1024 65535"
-`}
-</CodeBlock>
-</TabItem>
+```bash
+sysctl -w net.ipv4.ip_local_port_range="1024 65535"
+```
+
+</ContentFrame>
+
+<ContentFrame>
+
 ### Reuse TIME-WAIT sockets
 
-Time to make reuse of closing tcp sockets. This allows RavenDB to handle more requests faster.
+Reuse TCP sockets that are still in the TIME-WAIT state for new connections.  
+This allows RavenDB to handle more requests faster.
 
-<TabItem value="bash" label="bash">
-<CodeBlock language="bash">
-{`sysctl -w net.ipv4.tcp_tw_reuse=1
-`}
-</CodeBlock>
-</TabItem>
+```bash
+sysctl -w net.ipv4.tcp_tw_reuse=1
+```
+
+</ContentFrame>
+
+<ContentFrame>
+
 ### Recycle TIME-WAIT sockets
 
-Similar usage to the above reuse. Not for use when working with NAT, or in Kernel 4.12+
+Similar usage to the above reuse.  
+Do not use when working with **NAT** or in **Kernel 4.12+**.
 
-<TabItem value="bash" label="bash">
-<CodeBlock language="bash">
-{`sysctl -w net.ipv4.tcp_tw_recycle=1
-`}
-</CodeBlock>
-</TabItem>
-### Enlarge memory mapped max usage
+```bash
+sysctl -w net.ipv4.tcp_tw_recycle=1
+```
 
-RavenDB uses memory mapped files (few per database, indexes, etc). Upper limit is required in order to server larger amounts of databases and indexes
+</ContentFrame>
 
-<TabItem value="bash" label="bash">
-<CodeBlock language="bash">
-{`sysctl -w vm.max_map_count=2000000
-`}
-</CodeBlock>
-</TabItem>
+<ContentFrame>
+
+### Enlarge memory-mapped max usage
+
+RavenDB uses memory-mapped files: a few per database, plus more for indexes and other components.  
+Upper limit is required to serve larger amounts of databases and indexes.
+
+```bash
+sysctl -w vm.max_map_count=2000000
+```
+
+</ContentFrame>
+
+<ContentFrame>
+
 ### Select swap device
 
-Consider different swap physical drive.
+Consider placing swap on a separate physical drive.  
+
 For details on current swapping partitions and priorities use:
 
-<TabItem value="bash" label="bash">
-<CodeBlock language="bash">
-{`swapon
-`}
-</CodeBlock>
-</TabItem>
+```bash
+swapon
+```
 
+</ContentFrame>
 
+</Panel>
 
+<Panel heading="Keeping the settings after a reboot">
+
+The `ulimit -n` and `sysctl -w` commands above change the running system only, so their changes last until the machine restarts.  
+To keep the settings after a reboot, set them as described below.
+
+<ContentFrame>
+
+### Open file descriptors limit
+
+Keep the **open file descriptors** limit according to the way you run RavenDB:
+
+* **RavenDB runs as a service**  
+  The **deb** package and the `install-daemon.sh` script install RavenDB as a service.  
+  The service takes its open file descriptors limit from the RavenDB service file, which already sets `LimitNOFILE=65535` (the value recommended above).  
+  The `ulimit -n` command does not change the service's limit.  
+  To set a different limit, open an **override file** for the service:
+
+  ```bash
+  sudo systemctl edit ravendb
+  ```
+  <br />
+
+  Add the following lines to the override file, save the file, and restart the service:
+
+  ```ini
+  [Service]
+  LimitNOFILE=<new-limit>
+  ```
+  <br />
+
+  ```bash
+  sudo systemctl restart ravendb
+  ```
+  <br />
+
+* **RavenDB runs from a shell** (e.g., using `run.sh`)  
+  The RavenDB process takes its open file descriptors limit from the login session that starts it.  
+  To keep the limit, set it in `/etc/security/limits.conf` for the user that runs RavenDB:
+
+  ```plain
+  <user-name> soft nofile 65535
+  <user-name> hard nofile 65535
+  ```
+  <br />
+
+  The limit applies to the user's new login sessions.
+
+</ContentFrame>
+
+<ContentFrame>
+
+### Kernel parameters
+
+To keep the `sysctl` settings, add them to a file under `/etc/sysctl.d/` (the file name must end with `.conf`).  
+At every boot, Linux applies the settings of all `.conf` files in `/etc/sysctl.d/`.  
+For example, create `/etc/sysctl.d/99-ravendb.conf` with the following content:
+
+```ini
+net.ipv4.ip_local_port_range = 1024 65535
+net.ipv4.tcp_tw_reuse = 1
+vm.max_map_count = 2000000
+```
+<br />
+
+Add `net.ipv4.tcp_tw_recycle = 1` only on Linux kernels older than 4.12, and not when working with **NAT**.  
+On newer kernels the setting no longer exists, and `sysctl` will report an error for it.
+
+To apply the file's settings without restarting the machine, run:
+
+```bash
+sudo sysctl --system
+```
+
+</ContentFrame>
+
+</Panel>
