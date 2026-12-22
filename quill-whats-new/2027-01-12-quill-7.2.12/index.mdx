@@ -10,6 +10,8 @@ slug: quill-7.2.12
   Quill now works with Azure SQL Database, and with SQL Server users whose only role is `db_owner`.
 - **Set up Quill from your AI assistant**  
   Add the Quill MCP (Model Context Protocol) server to Claude, Copilot, or Cursor, and the assistant will set up CDC (Change Data Capture) for your source database and create your agent with you, step by step.
+- **AI Agent planner**  
+  When you add an AI agent, the new AI Agent planner proposes agent scenarios based on your data and, once you define an agent's users and the data the agent may reach, builds the agent with you in a chat.
 
 {/* truncate */}
 
@@ -52,7 +54,29 @@ agent with you, step by step.
 - **Continue in the dashboard:** everything the assistant creates appears in the Quill dashboard right away, and you
   can keep editing it there.
 
+## AI Agent planner
+
+When you add an AI agent, the new **AI Agent planner** helps you define the agent's purpose and then builds the agent
+with you. The planner replaces the **Create your Agent with AI** stage, where Quill drafted an agent in a single step.
+
+- **Scenarios from your data:** the planner proposes scenarios for agents. Each scenario names the people who would use
+  an agent (e.g., the customers of your website) and the questions these users would ask the agent.  
+  To propose the scenarios, Quill sends to the RavenDB AI service the structure of your app's collections, but none of the
+  values stored in your documents.  
+  Instead of picking a scenario, you can also describe the agent you need in your own words.
+- **Questions before the build:** the planner asks you who would use the agent, as whom the agent acts, which data the
+  agent is allowed to reach, and what the agent must never show or do.  
+  For a scenario you picked, the planner fills in the answers and you can then correct them.
+- **Checked query tools:** the planner adds a query tool to an agent only after verifying that the tool's query is
+  limited to one of two kinds of data: the data of the person the agent acts for, or data that no single person owns
+  (e.g., a product catalog).
+- **A planner chat per agent:** each agent is built from your answers in a separate planner chat. Once the agent is
+  built, you can use the chat to ask for changes before you create the agent. You can also edit the agent's
+  configuration by hand.
+- **Several agents in one go:** you can build several agents in the planner (e.g., one for your website's customers and
+  one for your support team), and then create them all in one step.
+
 ## Fixes
 
 - Expanding the error details in the **Import configuration** dialog no longer stacks nested scrollbars.
-- The planner chat header is fixed.
+- The CDC planner's chat header no longer shows an icon that resembles a close button.

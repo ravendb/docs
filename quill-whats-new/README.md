@@ -13,8 +13,8 @@ The docs list page shows every entry, newest first, and for each one:
 - a bulleted list of the features, each as its name and one sentence about it,
 - a **Read more** link to the full entry here.
 
-The Quill dashboard will show the excerpt of the newest entry: the text above the `{/* truncate */}` marker. The
-dashboard will read the excerpt from the feed, which carries the excerpt in a field of its own (`_ravendb.excerpt`).
+The Quill dashboard will read the entries' excerpts from the feed. An entry's excerpt is the text above the
+`{/* truncate */}` marker, and the feed carries the excerpt in a field of its own (`_ravendb.excerpt`).
 The details below the marker are for the entry's own page here.
 
 ## When to add an entry
@@ -134,10 +134,5 @@ and a text) for each bullet, and an `image` block for the cover, if the entry ha
 
 ## Rules that are easy to miss
 
-The dashboard picks the newest entry and decides whether the entry is new by its date:
-
-- **One entry per day.** A second entry with the same date is not shown as new to a customer who already saw the first.
-- **Never date an entry in the future.** A merged entry is published right away and stays the newest entry, so the
-  dashboard keeps showing it instead of any entry merged after it with an earlier date.
-- **Don't change the date of a published entry.** Moving the date later shows the entry again to everyone who already
-  saw it. Fixing the text or an image is safe.
+- **A future date does not hide an entry.** The docs site publishes a merged entry right away, whatever its date is, so
+  merge an entry only when its release is available to customers.
