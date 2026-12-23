@@ -30,6 +30,7 @@ docs/                        # Current (7.2) doc content — EDIT HERE
 cloud/                       # RavenDB Cloud portal docs
 cloud-whats-new/             # Cloud What's New: a folder per deployment (index.mdx + images), blog instance + JSON feed for the Cloud Portal
 quill/                       # Quill docs
+quill-whats-new/             # Quill What's New: a folder per Quill release (index.mdx + images), blog instance + JSON feed for the Quill dashboard
 guides/                      # Community guides (frontmatter-driven, tag-indexed)
 templates/                   # Doc authoring templates
 versioned_docs/version-X.Y/  # Per-version snapshots (Docusaurus-managed) — editable for bugfixes
@@ -74,7 +75,7 @@ versions.json                # Active version list
   - Both checks fail the build under `DOCUSAURUS_STRICT_SEO=true`. Registered **after** all `content-docs` instances so HTML is already emitted when it runs.
 - `agent-hint-plugin`: puts a hidden pointer to the hosted agent skill at the top of every page's `<body>`. See "Hosted Agent Skill" below.
 - `markdown-export`: writes the Markdown copies of pages that coding agents get. See "Markdown for Agents" below.
-- `whats-new-feed`: the `createFeedItems` of the `cloud-whats-new` blog instance. It adds to every item of `/cloud/whats-new/feed.json` the entry's excerpt (above the truncate marker) as `_ravendb.excerpt`, a list of `feature` (name + text), `paragraph` and `image` blocks with plain text and built image URLs, so the Cloud Portal can show what the list page shows. See "Cloud What's New" below.
+- `whats-new-feed`: the `createFeedItems` of the `cloud-whats-new` and `quill-whats-new` blog instances. It adds to every item of `/cloud/whats-new/feed.json` and `/quill/whats-new/feed.json` the entry's excerpt (above the truncate marker) as `_ravendb.excerpt`, a list of `feature` (name + text), `paragraph` and `image` blocks with plain text and built image URLs, so the Cloud Portal and the Quill dashboard can show what the list page shows. See "Cloud What's New" and "Quill What's New" below.
 
 Noindex for legacy versions is set declaratively in `docusaurus.config.ts` (`versions[v].noIndex: true`), and the versionless `templates` instance does the same with `versions.current.noIndex: true`. Don't mark template pages `unlisted: true`: on production builds that hides them from the templates sidebar unless they are the active page. No custom plugin writes the meta tag; the versioned-seo-plugin only verifies it landed (on legacy versions).
 
@@ -280,6 +281,13 @@ image: ./cover-oct2026.jpg
 
 ## External SSO & User Management
 ```
+
+## Quill What's New
+- The author's guide is `quill-whats-new/README.md`; keep it in step with the rules below. It is excluded from the entries by the blog instance's `include: ["**/*.mdx"]`.
+- The `quill-whats-new` blog instance serves the entries at `/quill/whats-new` (under `/quill`, so `scripts/handle_redirects.js` adds no version prefix) and publishes `/quill/whats-new/feed.json`, for the Quill dashboard to read. Entries have the Cloud What's New structure (excerpt, truncate marker, a `##` section per feature), except that each excerpt bullet puts the feature's bold name on a line of its own, with no colon, and the sentence on the next line. A merged entry is published right away, whatever its date is, so merge an entry only when its release is available to customers. How the Quill dashboard picks the entry it shows is not specified yet (Quill-291).
+- One folder per Quill release, `YYYY-MM-DD-quill-<version>/index.mdx`, dated the day the release is out. `title` is `Quill <version>` alone (the bullets name the release's features), `slug` is `quill-<version>`, and the cover is `cover-<version>.webp` with a `cover-<version>.jpg` copy for `image`.
+- Link to Quill pages by URL (`/quill/...`), not by file path.
+- The blog theme overrides serve every What's New instance. `BlogListPage` and `BlogSidebar/Desktop` take each section's path and tagline from `src/typescript/whatsNew.ts`, so a new instance needs an entry there. They find the section by path because blog list routes carry no blog metadata in their route context: `useBlogMetadata()` throws there.
 
 ---
 
@@ -614,6 +622,9 @@ One entry per Cloud deployment, served at `/cloud/whats-new` by the `cloud-whats
 
 ### `quill/` — Quill documentation (~1 file)
 Docs for Quill, served at `/quill` by its own `content-docs` instance (versionless, same wiring as `cloud/`). Sidebar in `sidebarsQuill.js`.
+
+### `quill-whats-new/` - Quill What's New entries
+One entry per Quill release, served at `/quill/whats-new` by the `quill-whats-new` blog instance, with a JSON feed for the Quill dashboard. Linked as "What's new" at the bottom of the Quill sidebar, above Community (`footer` of `getSidebarNav` in `src/typescript/pathUtils.ts`). See "Quill What's New" above.
 
 ### `guides/` — Practical how-to guides (~64 files, flat structure)
 Community guides covering: connecting specific frameworks (ASP.NET Core, Next.js, SvelteKit, FastAPI), AI/ML integration, DevOps (Docker, Kubernetes/EKS, Helm, Ansible), observability (Datadog, Grafana/OpenTelemetry), data pipelines (Elasticsearch, Azure Queue, OLAP ETL), testing (unit test drivers for .NET/Java/Python), and troubleshooting specific problems.

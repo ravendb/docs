@@ -1,14 +1,14 @@
 import React, { memo, type ReactNode } from "react";
 import clsx from "clsx";
 import Link from "@docusaurus/Link";
+import { useLocation } from "@docusaurus/router";
 import { translate } from "@docusaurus/Translate";
 import { useVisibleBlogSidebarItems, BlogSidebarItemList } from "@docusaurus/plugin-content-blog/client";
 import BlogSidebarContent from "@theme/BlogSidebar/Content";
 import type { Props } from "@theme/BlogSidebar/Desktop";
+import { getWhatsNewSection } from "@site/src/typescript/whatsNew";
 
 import styles from "./styles.module.css";
-
-const WHATS_NEW_PATH = "/cloud/whats-new";
 
 function ListComponent({ items }: { items: Props["sidebar"]["items"] }): ReactNode {
     return (
@@ -24,6 +24,9 @@ function ListComponent({ items }: { items: Props["sidebar"]["items"] }): ReactNo
 
 function BlogSidebarDesktop({ sidebar }: Props): ReactNode {
     const items = useVisibleBlogSidebarItems(sidebar.items);
+    // Each What's New section (Cloud, Quill) links its sidebar title to its own list page.
+    const { pathname } = useLocation();
+    const whatsNewPath = getWhatsNewSection(pathname).path;
     return (
         <aside className="col col--3">
             <nav
@@ -34,7 +37,7 @@ function BlogSidebarDesktop({ sidebar }: Props): ReactNode {
                     description: "The ARIA label for recent posts in the blog sidebar",
                 })}
             >
-                <Link to={WHATS_NEW_PATH} className={clsx(styles.sidebarItemTitle, "margin-bottom--md")}>
+                <Link to={whatsNewPath} className={clsx(styles.sidebarItemTitle, "margin-bottom--md")}>
                     {sidebar.title}
                 </Link>
                 <BlogSidebarContent
