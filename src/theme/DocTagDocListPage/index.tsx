@@ -11,8 +11,7 @@ import GuideListItem from "@site/src/components/Common/GuideListItem";
 import LayoutSwitcher, { type LayoutMode } from "@site/src/components/Common/LayoutSwitcher";
 import { usePluginData } from "@docusaurus/useGlobalData";
 import type { PluginData, Guide } from "@site/src/plugins/recent-guides-plugin";
-import DocSidebar from "@theme/DocSidebar";
-import SidebarStyles from "@docusaurus/theme-classic/lib/theme/DocRoot/Layout/Sidebar/styles.module.css";
+import GuidesSidebar from "@site/src/components/Guides/GuidesSidebar";
 import DocRootStyles from "@docusaurus/theme-classic/lib/theme/DocRoot/Layout/styles.module.css";
 import CustomBreadcrumbs from "@site/src/components/Common/CustomBreadcrumbs";
 
@@ -46,9 +45,7 @@ function DocTagDocListPageContent({ tag }: Props): ReactNode {
     return (
         <HtmlClassNameProvider className={clsx(ThemeClassNames.wrapper.docsPages, ThemeClassNames.page.docsDocPage)}>
             <div className={DocRootStyles.docRoot}>
-                <aside className={clsx(ThemeClassNames.docs.docSidebarContainer, SidebarStyles.docSidebarContainer)}>
-                    <DocSidebar sidebar={[]} path="/guides" onCollapse={() => {}} isHidden={false} />
-                </aside>
+                <GuidesSidebar />
                 <main className="container padding-top--md">
                     <div className="row">
                         <main className="col">
