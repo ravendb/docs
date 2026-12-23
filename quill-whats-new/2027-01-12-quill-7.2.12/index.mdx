@@ -1,58 +1,17 @@
 ---
 title: "Quill 7.2.12"
-description: "Quill now connects to Oracle Database and Azure SQL Database, and you can set Quill up from Claude, Copilot, or Cursor."
+description: "The new AI Agent planner builds AI agents with you, and Quill now connects to Oracle Database."
 slug: quill-7.2.12
 ---
 
+- **AI Agent planner**  
+  When you add an AI agent, the new AI Agent planner proposes agent scenarios based on your data and, once you define an agent's users and the data the agent may reach, builds the agent with you in a chat.
 - **Oracle Database support**  
   Quill can now use Oracle Database 19c and later as a source database, so you can build agents on the data you keep in Oracle.
 - **Azure SQL Database support**  
   Quill now works with Azure SQL Database, and with SQL Server users whose only role is `db_owner`.
-- **Set up Quill from your AI assistant**  
-  Add the Quill MCP (Model Context Protocol) server to Claude, Copilot, or Cursor, and the assistant will set up CDC (Change Data Capture) for your source database and create your agent with you, step by step.
-- **AI Agent planner**  
-  When you add an AI agent, the new AI Agent planner proposes agent scenarios based on your data and, once you define an agent's users and the data the agent may reach, builds the agent with you in a chat.
 
 {/* truncate */}
-
-## Oracle Database support
-
-Quill can now use **Oracle Database 19c** and later as a source database, next to PostgreSQL, SQL Server, MySQL, and
-MariaDB. If you keep your customer data in Oracle, you can now build agents on the data without first moving it to
-another database.
-
-You can connect an Oracle database through the same **Add new app** wizard as the other databases. Quill keeps the
-selected tables current as your applications insert, update, and delete rows in your Oracle database, and after a
-restart, Quill will continue from where it stopped.
-
-Your Oracle source database must be a **CDB (Container Database)**, with **ARCHIVELOG** mode and **supplemental
-logging** turned on.
-
-## Azure SQL Database support
-
-Quill now works with **Azure SQL Database** as a source database. Quill verifies an Azure SQL Database source, copies
-the tables you select, and then follows every insert, update, and delete in these tables, as it does with SQL Server.
-
-Quill now also lists the tables of a SQL Server source when the database user's only role is `db_owner`.
-
-Your Azure SQL Database must be on a tier that supports CDC. The Basic tier does not.
-
-[SQL Server prerequisites](/quill/getting-started/connecting-your-database#sql-server)
-
-## Set up Quill from your AI assistant
-
-You can now set Quill up from **Claude**, **Copilot**, or **Cursor**. Add the Quill MCP server to your assistant and
-describe what you need in plain words. The assistant will then set up CDC for your source database and create your
-agent with you, step by step.
-
-- **Start from a prompt:** use `/quill-setup-cdc`, `/quill-create-agent`, or `/quill-whats-next`, or just ask the
-  assistant for help.
-- **Checks with fixes:** the assistant verifies your source database, shows the exact fix for each check that fails,
-  and previews every change before applying it.
-- **Your approval first:** the assistant applies nothing without your approval, and your database credentials never
-  pass through the chat.
-- **Continue in the dashboard:** everything the assistant creates appears in the Quill dashboard right away, and you
-  can keep editing it there.
 
 ## AI Agent planner
 
@@ -75,6 +34,31 @@ with you. The planner replaces the **Create your Agent with AI** stage, where Qu
   configuration by hand.
 - **Several agents in one go:** you can build several agents in the planner (e.g., one for your website's customers and
   one for your support team), and then create them all in one step.
+
+## Oracle Database support
+
+Quill can now use **Oracle Database 19c** and later as a source database, next to PostgreSQL, SQL Server, MySQL, and
+MariaDB. If you keep your customer data in Oracle, you can now build agents on the data without first moving it to
+another database.
+
+You can connect an Oracle database through the same **Add new app** wizard as the other databases. Quill keeps the
+selected tables current as your applications insert, update, and delete rows in your Oracle database, and after a
+restart, Quill will continue from where it stopped.
+
+Your Oracle source database must be a **CDB (Container Database)**, with **ARCHIVELOG** mode and **supplemental
+logging** turned on.
+
+## Azure SQL Database support
+
+Quill now works with **Azure SQL Database** as a source database. Quill verifies an Azure SQL Database source, copies
+the tables you select, and then follows every insert, update, and delete in these tables, as it does with SQL Server.
+
+Quill now also lists the tables of a SQL Server source when the database user's only role is `db_owner`.
+
+Your Azure SQL Database must be on a tier that supports CDC (Change Data Capture). The Basic, S0, S1, and S2 tiers do
+not support CDC.
+
+[SQL Server prerequisites](/quill/getting-started/connecting-your-database#sql-server)
 
 ## Fixes
 
