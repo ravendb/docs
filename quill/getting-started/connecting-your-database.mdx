@@ -2,7 +2,7 @@
 title: "Getting started: Connecting your database"
 sidebar_label: Connecting your database
 sidebar_position: 4
-description: "Connect Quill to your source PostgreSQL, SQL Server, MySQL, or MariaDB database and choose the tables it may read: the settings and permissions each database needs, the connection details Quill asks for, and the readiness checks it runs before your tables are mapped."
+description: "Connect Quill to your source PostgreSQL, SQL Server, Azure SQL Database, MySQL, or MariaDB database and choose the tables it may read: the settings and permissions each database needs, the connection details Quill asks for, and the readiness checks it runs before your tables are mapped."
 ---
 
 import Admonition from '@theme/Admonition';
@@ -21,8 +21,8 @@ import ContentFrame from "@site/src/components/ContentFrame";
 <Admonition type="note" title="">
 
 * This page covers the third Getting Started step, **Connecting your database**, walking you through the
-  **Add new app** wizard's first stages: pointing Quill at your source PostgreSQL, SQL Server, MySQL, or
-  MariaDB database, and settling the tables it may read.
+  **Add new app** wizard's first stages: pointing Quill at your source PostgreSQL, SQL Server, Azure SQL Database,
+  MySQL, or MariaDB database, and settling the tables it may read.
 
    <Admonition type="info" title="">
 
@@ -41,6 +41,7 @@ import ContentFrame from "@site/src/components/ContentFrame";
    * [Prerequisites](#prerequisites)
       * [PostgreSQL](#postgresql)
       * [SQL Server](#sql-server)
+      * [Azure SQL Database](#azure-sql-database)
       * [MySQL and MariaDB](#mysql-and-mariadb)
    * [Connecting to your source database](#connecting-to-your-source-database)
       * [Starting the Add new app wizard](#starting-the-add-new-app-wizard)
@@ -70,8 +71,8 @@ Two conditions have to hold before CDC can start:
      creates the objects the change stream needs, as long as the database user whose credentials you provide
      holds the `REPLICATION` attribute and the `CREATE` privilege on the database, and owns the tables you will select
      for the app.
-   * On SQL Server, Quill turns change recording on for you, as long as the database user is a member of the
-     `db_owner` role.
+   * On SQL Server and Azure SQL Database, Quill turns change recording on for you, as long as the database user is a
+     member of the `db_owner` role.
    * On MySQL and MariaDB, the change-recording settings are set by a database administrator, and Quill
      verifies them rather than setting them up.
    * The settings and permissions each database requires are given below.
@@ -178,7 +179,35 @@ Must be running.
   rather than an error.  
   The warning appears in the [Verify your schema](#verifying-your-schema) stage,
   alongside the list of tables.
-* Azure SQL Database has no Agent service, and needs none: the Azure platform schedules the job itself.
+
+</ContentFrame>
+
+<ContentFrame>
+
+### Azure SQL Database
+
+<Admonition type="note" title="">
+
+Azure SQL Database is supported from Quill version 7.2.12.
+
+</Admonition>
+
+Like SQL Server, Azure SQL Database copies every change into capture tables, and Quill reads the changes from these tables.  
+The conditions described in [Change Data Capture](#change-data-capture) apply to Azure SQL Database as well.  
+Azure SQL Database has no SQL Server Agent service. The Azure platform itself runs the job that fills the capture tables.
+
+#### The service tier must support CDC:
+
+* The Basic, S0, S1, and S2 tiers do not support CDC.
+* Learn more in Microsoft's
+  [Change data capture (CDC) with Azure SQL Database](https://learn.microsoft.com/en-us/azure/azure-sql/database/change-data-capture-overview).
+
+#### The firewall must allow connections from the machine that runs Quill:
+
+* Azure SQL Database accepts connections only from IP addresses that its firewall rules allow.
+* Add a firewall rule that allows this machine's public IP address.  
+  To learn how to add the rule, see Microsoft's
+  [Create a server-level firewall rule in Azure portal](https://learn.microsoft.com/en-us/azure/azure-sql/database/firewall-create-server-level-portal-quickstart).
 
 </ContentFrame>
 
@@ -304,25 +333,29 @@ The **Add new app** wizard opens on its first stage:
 ![Connect to your source database](./assets/connect-your-database_connect-step.png)
 
 1. **Import configuration**  
-   An app's configuration can be [exported](../getting-started/mapping-your-tables.mdx#testing-your-mapping) and reused.  
-   Import an exported configuration to fill in its connection and table mapping details.  
-   e.g., to create a second app against the same database without filling the wizard in again.
+   Click to fill in the connection details and the mapping from an app configuration that was exported to a file,
+   e.g., to create a second app that uses the same source database without filling in the wizard again.  
+   The file does not include an app name. After importing the file, enter a name for the new app.  
+   See [Exporting the app's configuration](../getting-started/mapping-your-tables.mdx#exporting-the-apps-configuration).
 
 2. **App name**  
    Enter a name for your new app.  
    e.g., **Northwind Traders**
 
 3. **Public URL slug**  
-   Enter a unique identifier for the app, or click **Regenerate** to create it automatically.  
-   e.g., **Northwind Traders** becomes `northwind-traders`  
-   The identifier appears in the [public URLs](../security-and-architecture/network-architecture.mdx#what-is-public) the app is
-   served on, and becomes the name of the app's internal
-   database.
+   A unique identifier for the app.  
+   Quill creates the identifier from the app's name as you enter the name, e.g., **Northwind Traders** becomes
+   `northwind-traders`.  
+   You can enter a different identifier.  
+   To return to the identifier created from the app's name, click **Generate from name**.  
+   The identifier will appear in the [public URLs](../security-and-architecture/network-architecture.mdx#what-is-public) the app
+   is served on, and will become the name of the app's internal database.
 
    Once the app is created, the identifier can no longer be changed.
 
 4. **Source database type**  
    Select PostgreSQL, SQL Server, or MySQL.  
+   SQL Server is used for both SQL Server and Azure SQL Database.  
    MySQL is used for both MySQL and MariaDB servers.
 
 5. **Connection details** and **Connection string**  
@@ -351,18 +384,20 @@ The **Add new app** wizard opens on its first stage:
         e.g., `192.168.1.24`
       * For a source database **on another machine**, enter the other machine's address.  
         e.g., `db.example.com`
+      * For an **Azure SQL Database**, enter the name of your Azure SQL server.  
+        e.g., `my-server.database.windows.net`
    * **Port**  
      Enter the port your source database listens on.  
      The field shows the default port for the database type you selected, `5432` for PostgreSQL, `1433` for SQL
      Server, or `3306` for MySQL.
-   * **Database**  
-     The **source database name**.  
-     e.g., `northwind`
    * **Username**  
      The **database user** that Quill will use to connect to the source database.  
      e.g., `postgres`
    * **Password**  
      The **database user's password**.
+   * **Database**  
+     The **source database name**.  
+     e.g., `northwind`
 
 7. **SSL/TLS**  
    Choose whether the connection to the source database is encrypted:
@@ -467,7 +502,7 @@ Discovered tables are listed for you to select from.
      </Admonition>
 
 8. **Next**  
-   Click to advance to the mapping stages, covered in [Mapping your tables](../getting-started/mapping-your-tables.mdx).  
+   Click to continue to the app's mapping, covered in [Mapping your tables](../getting-started/mapping-your-tables.mdx).  
    Clicking **Next** runs the same verification as **Verify schema**, described above, ensuring that
    [CDC](#prerequisites) can run on the selected tables before advancing to the next stage.
 

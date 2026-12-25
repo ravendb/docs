@@ -2,7 +2,7 @@
 title: "Getting started: Mapping your tables"
 sidebar_label: Mapping your tables
 sidebar_position: 5
-description: "Settle the mapping, the rules by which Quill loads the data from your source tables and builds its internal document database: let Quill work the mapping out from your schema or draft a plain one yourself, examine a document built from a single row, then create the app and start the first load."
+description: "Settle the app's mapping, using the mapping planner or manually, and then create the app and start the first load of your source data into Quill's internal document database."
 ---
 
 import Admonition from '@theme/Admonition';
@@ -29,77 +29,397 @@ your app will work with are selected.
   In **Mapping your tables**, the fourth Getting Started step, you continue through the **Add new app** wizard and settle
   the mapping.
 
-* As one document can hold data from several joined tables, a mapped table does not always become a set of documents.  
-  Quill can work the whole mapping out from your source schema, or draft a plain mapping, one set of documents
-  per table, and leave every further choice to you.
+* As one document can hold data from several joined tables, a mapped table does not always become a set of documents.
 
-* To check your mapping against real data, the wizard's last stage is a dry test: Quill builds documents from
-  source rows and lets you examine them. The trial documents are discarded.
+* You can settle the mapping in one of two ways:
+   * Using the **mapping planner**, an AI tool that reads the structure of your source tables (not their data) and
+     proposes a mapping plan.  
+     You can ask the planner to change the plan as needed, and then to build the mapping.  
+     Once the mapping is built, you can edit it yourself or ask the planner for further changes.
+   * **Manually**, by editing a plain mapping that Quill drafts from the structure of your source
+     tables.  
+     This draft defines a separate set of documents for each table.  
+     You can change the draft as needed, e.g., to gather the data of several joined tables in one document.
 
-* Creating the app at the end of the wizard starts the first load, where Quill reads the tables you selected and
-  builds the documents your mapping defines.  
+* Before creating the app, you can export the app's configuration to a file.  
+  You can later import this file to create another app that uses the same source database and the same mapping.
+
+* Creating the app at the end of the wizard starts the first load, where Quill reads the mapped tables and builds
+  the documents your mapping defines.  
   From then on Quill keeps these documents current as your source data changes.
 
 * In this article:
-   * [Choosing the mapping method: AI Suggest or Manual](#choosing-the-mapping-method-ai-suggest-or-manual)
-   * [Settling the mapping](#settling-the-mapping)
-   * [Testing your mapping](#testing-your-mapping)
+   * [Choosing a method: Mapping planner or Manual mapping](#choosing-a-method-mapping-planner-or-manual-mapping)
+   * [Using the mapping planner](#using-the-mapping-planner)
+      * [Review the plan](#review-the-plan)
+      * [Answer the planner's questions](#answer-the-planners-questions)
+      * [Build the mapping, area by area](#build-the-mapping-area-by-area)
+      * [Finish the plan](#finish-the-plan)
+   * [Mapping the tables manually](#mapping-the-tables-manually)
    * [Creating the app](#creating-the-app)
+      * [Exporting the app's configuration](#exporting-the-apps-configuration)
+      * [Starting the first load](#starting-the-first-load)
 
 </Admonition>
 
-<Panel heading="Choosing the mapping method: AI Suggest or Manual">
+<Panel heading="Choosing a method: Mapping planner or Manual mapping">
 
 <ContentFrame>
 
 This page starts where [Connecting your database](../getting-started/connecting-your-database.mdx#verifying-your-schema)
-left off: you are at the **How would you like to map your schema?** stage of the **Add new app** wizard.
+left off, at the **Plan your document model** stage of the **Add new app** wizard.
 
 </ContentFrame>
 
-After verifying your schema, the **Add new app** wizard lets you choose the
-mapping's starting point: a draft in which AI has already gathered your joined tables into documents, or a plain
-draft for you to shape.  
-Either way, the next stage will still allow you to change the mapping before the app is created.
+After selecting the source tables your app will use, and verifying that Quill can follow the changes in these tables,
+you can choose your mapping method.  
+The **mapping planner** suggests the documents that Quill can build from your tables' data, while **manual mapping** leaves the
+choice of documents to you.  
+With either method, you can change the mapping before creating the app.
 
-![Choosing the mapping method](./assets/mapping-your-tables_map-choice.png)
+![Plan your document model](./assets/mapping-your-tables_planner-start.png)
 
-1. **AI Suggest** (default)  
-   Click to have Quill work the whole mapping out for you from your source schema.
+1. **I accept the RavenDB AI Assistant Terms of Use**  
+   The mapping planner uses the RavenDB AI service.  
+   To use the planner, read the Terms of Use of this service and check the box to accept them.  
+   Your acceptance is recorded for the whole Quill deployment, so you will be asked only once.
 
-2. **Add an intent prompt**  
-   Click to hand **AI Suggest** a prompt with your directions, to steer its choices.
+2. **Start the planner**  
+   Click to have the planner read the structure of your source tables and propose a mapping plan.  
+   The button is enabled once you accept the Terms of Use.  
+   Continue with [Using the mapping planner](#using-the-mapping-planner).
 
-   ![Intent prompt](./assets/mapping-your-tables_map-choice_intent-prompt.png)
+3. **use manual mapping**  
+   Click to map the tables yourself by editing a plain mapping that Quill drafts from the structure of your source tables.  
+   Manual mapping is available whether you accept the Terms of Use or not.  
+   Continue with [Mapping the tables manually](#mapping-the-tables-manually).
 
-3. **Manual**  
-   Click to draft the mapping yourself, starting from a plain mapping Quill builds from your schema.
+4. **What the planner reads**  
+   This illustration uses one of your source tables as an example of the information the planner reads and the information
+   the planner never reads.
+   * The planner reads the structure of the tables you selected.  
+     The structure includes the tables' names, columns, column types, primary keys, and foreign keys.
+   * The planner never reads the data stored in the tables' rows.
 
-4. **Next**  
-   Continue to the **[Map schema](#settling-the-mapping)** stage.
+   To learn about the information Quill sends to the RavenDB AI service, see
+   [What do the AI options send to RavenDB's AI service?](../faq.mdx#what-do-the-ai-options-send-to-ravendbs-ai-service)
 
 </Panel>
 
-<Panel heading="Settling the mapping">
+<Panel heading="Using the mapping planner">
 
-The **Map schema** stage presents the mapping so you can read and modify it.  
-If **AI Suggest** is selected, give it the time it needs to finish the mapping.
+<Admonition type="note" title="">
+
+You can use the mapping planner, as described here, or map the tables yourself (see
+[Mapping the tables manually](#mapping-the-tables-manually)).
+
+</Admonition>
+
+When you click **Start the planner**, the planner reads the structure of your source tables and proposes a **plan**.  
+The plan lists the **collections** that the planner suggests for your app. A collection is a set of documents of the same
+kind (e.g., all the documents that represent your customers).  
+The planner groups related collections in an **area** of the plan (e.g., a **Sales** area for the `Orders` and `Customers`
+collections).
+
+To create your mapping from the plan, follow these steps:
+
+1. [Review the plan](#review-the-plan)  
+   Check the suggested collections, and ask the planner to change the plan as needed.
+2. [Answer the planner's questions](#answer-the-planners-questions)  
+   The planner may ask you questions to settle the plan. Answer any such questions before building the mapping.
+3. [Build the mapping, area by area](#build-the-mapping-area-by-area)  
+   Have the planner build the mapping of each area's collections.  
+   After the planner builds a collection's mapping, you can edit the mapping yourself or ask the planner to change it.
+4. [Finish the plan](#finish-the-plan)  
+   Make sure that the collections you need are built, and create the app.
+
+<Admonition type="note" title="">
+
+Quill keeps your plan as you work.  
+If you reload the page, the plan will be restored, though your earlier conversations with the planner will not be shown.
+The planner will still remember these conversations.
+
+</Admonition>
+
+<ContentFrame>
+
+### Review the plan
+
+The plan is just a suggestion; the planner has not built any mapping yet.  
+Verify that the suggested collections suit your app, and change the plan as needed before building the mapping.
+
+![The mapping plan](./assets/mapping-your-tables_plan.png)
+
+1. **Start over**  
+   Click to return to the choice between the mapping planner and manual mapping.  
+   Starting over will delete the plan, your conversations with the planner, and any mapping already built. The source
+   tables you selected will remain selected.  
+   This action cannot be undone.
+
+2. **Property names**  
+   Select a naming style for the document properties that Quill will create from your tables' columns.  
+   The default style is **PascalCase**. If you select another style, the planner will update the plan.
+
+   ![Property names](./assets/mapping-your-tables_plan_property-names.png)
+
+   Select the style before you build the first area. When the planner starts building the first area, the style will be
+   locked for all areas.
+
+3. **Filter by collection or table**  
+   Enter the name of a collection or a source table, or a part of the name, to show only the parts of the plan related to this name.
+
+4. **Status bar**  
+   The current status of the plan, and a button for the next step you can take.  
+   When the plan is ready, click the button to build the first area (**Build Sales** in the depicted plan).  
+   See [Build the mapping, area by area](#build-the-mapping-area-by-area).
+
+5. **Areas**  
+   The areas of the plan.  
+   Click an area to show its collections. To show the collections of all areas, click the arrows button beside the filter.
+
+   <ContentFrame>
+
+   ![An area of the plan](./assets/mapping-your-tables_plan_area.png)
+
+   * **A. Area name**  
+     Click to show or hide the area's collections.
+   * **B. Built collections**  
+     Each square represents a collection of this area.  
+     The numbers beside the squares are the number of collections already built, and the total number of collections in
+     the area.
+   * **C. Build**  
+     Click to build the area.  
+     See [Build the mapping, area by area](#build-the-mapping-area-by-area).
+   * **D. A suggested collection**  
+     The collection's name, and the planner's reasons for suggesting this collection.
+   * **E. Source table**  
+     The source table that the collection's documents will be built from.  
+     In the depicted plan, Quill will build an `Orders` document from each row of the `orders` table.
+   * **F. Embedded table**  
+     A source table whose rows will be stored inside the collection's documents.  
+     In the depicted plan, each `Orders` document will include the `order_details` rows of the same order.
+
+   </ContentFrame>
+
+   <Admonition type="info" title="">
+
+   If the planner leaves source tables out of the plan, the plan will list these tables under **Not in the plan**, after
+   the last area, with the planner's reason for leaving out each table.
+
+   ![Tables that are not in the plan](./assets/mapping-your-tables_plan_not-in-plan.png)
+
+   To have the planner add a table to the plan, click the table's **Add to plan** button.
+
+   </Admonition>
+
+6. **Plan chat**  
+   Use this chat to ask the planner about the plan, or to request a change in the plan (e.g., "Create a separate collection
+   for order details").  
+   To mention a collection in your message, click the **@** button in the message box, or type `@` in your message, and
+   then select the collection from the list.  
+   When you request a change, the planner will update the plan and explain the change in the chat.
+
+</ContentFrame>
+
+<ContentFrame>
+
+### Answer the planner's questions
+
+The planner cannot always settle the plan by the structure of your source tables alone, and may need to ask you questions.  
+For example, the planner may ask you whether order details are normally read together with their order. By your answer, the
+planner will decide whether to embed the order details in the `Orders` documents, or to create a separate collection for the
+order details.
+
+The questions appear in the plan chat. As long as questions are waiting for your answers, you cannot build any area.
+
+![The planner's questions](./assets/mapping-your-tables_plan_questions.png)
+
+1. **Status bar**  
+   The number of questions waiting for your answers.  
+   If the plan chat is hidden, click **Answer in the chat** to open the chat.
+
+2. **Question number**  
+   The number of the current question, and the total number of questions.
+   * Click the arrows to move between the questions.
+   * Click **X** to close the questions, if you prefer to write a message to the planner.  
+     To return to the questions, click **Answer them** in the chat. If you send a message instead, the planner will no longer
+     wait for your answers.
+
+3. **Question and answers**  
+   Select one of the suggested answers, or select **Something else...** and enter an answer of your own.  
+   When the planner recommends an answer, the answer is marked **(Recommended)** and is already selected.
+
+4. **Next**  
+   Click to continue to the next question.  
+   On the last question, click **Send answers** to send all your answers to the planner. The planner will then update the
+   plan accordingly.
+
+</ContentFrame>
+
+<ContentFrame>
+
+### Build the mapping, area by area
+
+When you build an area, the planner creates the mapping of each collection in this area.  
+The planner builds one area at a time, and each area has a chat of its own.  
+You do not have to build all areas, but your app will include only built collections.
+
+To build an area, click the area's **Build** button in the plan.  
+Once the area is built, you can check the mapping of the area's collections. To change a mapping, you can edit the mapping
+yourself or ask the planner to change it.
+
+![A built area](./assets/mapping-your-tables_area-built.png)
+
+1. **Plan / Sales**  
+   Click **Plan** to return to the plan, where you can build the next area.  
+   Click the area's name to select another area.
+
+2. **Collection name and status**  
+   **Built** indicates that the planner created the collection's mapping.  
+   If the planner fails to build a collection, the collection will be marked **Failed** and the problem will be
+   described under the collection's name. To have the planner try to solve the problem, click the collection's **Ask the planner to fix it** button.
+
+3. **Edit by hand**  
+   Click to open the collection's mapping, and check or edit the mapping.
+
+   <ContentFrame>
+
+   ![The mapping of a collection](./assets/mapping-your-tables_collection.png)
+
+   * **A. Ask about it**  
+     Click to ask the planner about this collection, or to request a change in its mapping, using the area's chat.
+   * **B. Remove**  
+     Click to remove the collection from the plan.  
+     The collection will be removed when you save the plan.
+   * **C. Collection summary**
+     * **From** - The source table that the documents are built from, and the tables embedded in the documents.
+     * **Links to** - The collections whose documents are referenced from this collection's documents.
+     * **Why this shape** - The planner's reasons for mapping the collection this way.
+   * **D. Fields / JSON**  
+     Select **Fields** to edit the mapping using the depicted form, or **JSON** to edit the mapping as JSON text.
+   * **E. Tables**  
+     The collection's source table, and the tables embedded in the collection's documents or linked to these documents.  
+     Click a table to show its mapping.
+   * **F. Table mapping**  
+     The mapping of the selected table.  
+     Learn about these fields in [Mapping the tables manually](#mapping-the-tables-manually).
+
+   </ContentFrame>
+
+   <Admonition type="info" title="">
+
+   The changes you make in the mapping are applied to the plan only when you save the plan.
+
+   ![Unsaved changes](./assets/mapping-your-tables_unsaved-changes.png)
+
+   Click **Save plan** to apply your changes to the plan, or **Discard** to cancel the changes.  
+   You need to save or discard your changes before you can send a message to the planner, build another area, or create the
+   app.
+
+   </Admonition>
+
+4. **Remove**  
+   Click to remove the collection from the plan.  
+   The collection will be removed when you save the plan, as explained under **Edit by hand** above.
+
+5. **Tables and links**  
+   In order:
+   * The source table that the collection's documents are built from.
+   * The embedded table, and the document property that will hold the table's rows (`Lines` in the depicted collection).
+   * The collections that the documents link to.  
+     Hover over **+1** to see additional links.
+
+6. **Area chat**  
+   Use this chat to ask the planner about the area's collections, or to request a change in their mapping.
+
+   <ContentFrame>
+
+   ![Changing a collection using the chat](./assets/mapping-your-tables_chat-change.png)
+
+   * **A. Your request**  
+     In this example, you ask the planner to rename a property of the `Orders` documents.  
+     The **Orders** label shows the collection that your request mentions.
+   * **B. The planner's answer**  
+     The collections that the planner updated, and an explanation of the change.
+   * **C. Updated**  
+     Indicates that the collection's mapping was changed after it was built.
+   * **D. The change**  
+     The property that will hold the `order_details` rows is now named `OrderDetails` instead of `Lines`.
+
+   </ContentFrame>
+
+</ContentFrame>
+
+<ContentFrame>
+
+### Finish the plan
+
+After building at least one area, you can create the app.  
+In the plan depicted here, all areas are built.
+
+![A plan that is ready](./assets/mapping-your-tables_plan-ready.png)
+
+1. **Property names**  
+   The naming style is now locked. To rename a specific property, edit the collection's mapping.
+
+2. **Status bar**  
+   The number of collections that your app will include.  
+   If some areas are not built yet, the status bar will include a button that you can click to build the next area.
+
+3. **Areas**  
+   Click an area's **Open** button to check or change the mapping of the area's collections.
+
+4. **Export configuration**  
+   Click to save the app's configuration to a file.  
+   See [Exporting the app's configuration](#exporting-the-apps-configuration).
+
+5. **Create app & continue**  
+   Click to create the app and start loading your data.  
+   If the plan includes collections that are not built, Quill will ask you to confirm that you want to create the app
+   without these collections.  
+   See [Starting the first load](#starting-the-first-load).
+
+</ContentFrame>
+
+</Panel>
+
+<Panel heading="Mapping the tables manually">
+
+<Admonition type="note" title="">
+
+You can map the tables yourself, as described here, or use the mapping planner (see
+[Using the mapping planner](#using-the-mapping-planner)).
+
+</Admonition>
+
+In the **Map schema** stage, you can view and edit the mapping that Quill drafted from the structure of your source tables.
+
+In this draft:
+
+* Each source table you selected is mapped to a collection of its own, and the table's columns are mapped to document
+  properties.
+* If a table refers to another table by a foreign key, each document built from the first table will hold a reference to
+  a document built from the other table.
+* No table is embedded in the documents built from another table.  
+  You can embed tables yourself, to gather the data of several joined tables in one document.
+
+The wizard also opens this stage when you import an app's configuration from a file, or edit an app that you mapped
+manually.
 
 ![Map schema](./assets/mapping-your-tables_map-schema.png)
 
-1. **Verify tables**  
-   Click to check that CDC can run on the tables this mapping captures.  
-   This is the check the **[Verify your schema](../getting-started/connecting-your-database.mdx#verifying-your-schema)** stage ran,
-   repeated here because attaching or removing tables changes the set it covers.  
-   The button is replaced by a confirmation when the check passes:
-
-   ![Tables verified](./assets/mapping-your-tables_tables-verified.png)
+1. **Tables verified**  
+   Indicates that Quill can follow the changes in the tables included in the mapping.  
+   Quill already ran this check in the **Verify your schema** stage. See
+   [Verifying your schema](../getting-started/connecting-your-database.mdx#verifying-your-schema).  
+   If you change the tables included in the mapping (e.g., by removing a table), a **Verify tables** button will replace
+   this indication. Click the button to run the check again.  
+   If you do not click the button, Quill will run the check when you create the app.
 
 2. **Raw JSON**  
    Toggle on to view and edit the mapping in a JSON editor, one entry per mapped table.
 
-   The entry of the `orders` table in the mapping above, with the column lists and the delete-handling keys
-   left out:
+   The entry of the `orders` table in the mapping above, with the column lists and some of the keys left out:
 
    ```json
    {
@@ -135,17 +455,17 @@ If **AI Suggest** is selected, give it the time it needs to finish the mapping.
 
    | Key | Description |
    |-----|-------------|
-   | `collectionName` | The collection the documents built from this table belong to. |
+   | `collectionName` | The collection the documents built from this table will belong to. |
    | `sourceTableSchema`, `sourceTableName` | The source table the mapping reads. |
    | `primaryKeyColumns` | The columns whose values follow the collection name to form the document ID. |
    | `columns` | One entry per field mapping, holding the source column, the document property, and the type. |
-   | `embeddedTables` | The tables embedded in these documents. `propertyName` is the property they are stored in, `type` is the shape they take there, and `joinColumns` match their rows to the row the document was built from. |
-   | `linkedTables` | The tables referenced from these documents. `propertyName` is the property holding the reference, `linkedCollectionName` is the collection referenced, and `joinColumns` form the referenced document's ID. |
+   | `embeddedTables` | The tables embedded in the documents built from this table.<br />`propertyName` - The document property that will hold the rows of the embedded table.<br />`type` - The form in which the rows of the embedded table will be stored in this property.<br />`joinColumns` - The columns used to match the rows of the embedded table with the row that the document is built from. |
+   | `linkedTables` | The tables linked to the documents built from this table.<br />`propertyName` - The document property that will hold the reference to the linked document.<br />`linkedCollectionName` - The collection of the linked document.<br />`joinColumns` - The columns whose values form the ID of the linked document. |
 
 3. **Tables**  
    Use this pane to see the mapping, table by table.  
-   Each row reads `source table` -> `target collection`, and a row can hold child tables, which is how one
-   document comes to carry data from more than one source table.
+   Each row reads `source table` -> `target collection`.  
+   A row can also hold child tables, so that one document can include data from more than one source table.
 
    <ContentFrame>
 
@@ -156,9 +476,9 @@ If **AI Suggest** is selected, give it the time it needs to finish the mapping.
    * **B. Filter tables**  
      Filters the tables shown in the pane by the text you enter.
    * **C. Schema name**  
-     Names the source schema that the rows below the name were discovered in.
+     The source schema of the tables listed under this name.
    * **D. A mapped table**  
-     Names the source table on the left and the collection Quill builds from it on the right.
+     Names the source table on the left and the collection Quill builds from this table on the right.
 
      * Click a row to show its mapping in the configuration pane.  
        A row that carries attached tables has an arrow at its left, to fold or reveal these tables.
@@ -175,20 +495,39 @@ If **AI Suggest** is selected, give it the time it needs to finish the mapping.
      * **Add linked table**  
        Attaches a related table: a single property will be added to each document built from the root table;
        the property will hold a reference to a document built from the related table, rather than a copy of
-       its data.
+       the related table's data.
      * **Disable**  
-       Keeps the table in the mapping and stops its rows from being loaded.
+       Keeps the table in the mapping and stops the table's rows from being loaded.
      * **Remove**  
-       Takes the table out of the mapping.
+       Takes the table out of the mapping.  
+       If a table you selected for the app is no longer included in the mapping, Quill will show an alert. To return the
+       table to the mapping, click **Map tables** in the alert.
 
    * **F. A linked table (marked by a link icon)**  
      See **Add linked table** under **E. Table actions**.  
-     In the mapping above, every `Orders` document will reference a `Customers` document.
+     In the mapping above, every `Orders` document will reference a `Customers` document.  
+     If Quill linked a table that you did not select for the app, remove the linked table. Otherwise, your documents will
+     reference documents that do not exist.
    * **G. An embedded table (marked by a layers icon)**  
      See **Add embedded table** under **E. Table actions**.  
      In the mapping above, every `Orders` document will carry its own `order_details` rows.
 
    </ContentFrame>
+
+   <Admonition type="info" title="">
+
+   To gather the data of joined tables in one document, embed one table in the documents built from the other table.  
+   For example, to include the details of each order in the order's document:
+
+   1. Click the three dots of the `orders` row, and select **Add embedded table**.
+   2. In the configuration pane, select `order_details` in the **Source table** field.  
+      Quill will fill in the other fields by the structure of the table.
+   3. Quill's draft also maps `order_details` to a collection of its own.  
+      If you do not need this collection, click the three dots of the separate `order_details` row, and select **Remove**.
+
+   In the mapping depicted above, `order_details` is already embedded this way.
+
+   </Admonition>
 
 4. **The configuration pane**  
    Use this pane to read and edit the mapping of the currently selected table.
@@ -207,97 +546,141 @@ If **AI Suggest** is selected, give it the time it needs to finish the mapping.
    * **D. Primary key columns**  
      The columns that identify a source row.  
      The values of these columns follow the collection name to form the ID of the document built from the row.  
-     e.g., the row whose `order_id` is `10248` becomes the document `Orders/10248`
+     e.g., the row whose `order_id` is `10248` will become the document `Orders/10248`
    * **E. Add embedded table and Add linked table**  
      Attach a related table to the selected table, as described under **Table actions** above.
    * **F. Field mapping**  
-     Lists the source columns Quill reads, and the document property built from each of them.  
+     Lists the source columns Quill reads, and the document property built from each column.  
      Click **Add field mapping** to add a column the list does not carry yet.
    * **G. A single field mapping**  
-     Names the source column on the left and the document property built from it on the right.  
-     In the mapping above, `employee_id` is mapped to `EmployeeId`.
+     Names the source column on the left and the document property built from this column on the right.  
+     In the mapping above, `order_date` is mapped to `OrderDate`.
    * **H. Type**  
-     Sets how Quill stores the column's value.  
-     **Default** stores it as a document property, **JSON** stores a column holding JSON text as a nested object
-     rather than as a string, and **Attachment** stores a binary column as an attachment of the document.  
-     Quill sets the type from the source column's own data type, so a PostgreSQL `jsonb` column arrives as
-     **JSON**, and a `bytea` column as **Attachment**.
+     Sets the way Quill stores the column's value:
+     * **Default** - The value is stored as a document property.
+     * **JSON** - JSON text is stored as a nested object rather than as a string.
+     * **Attachment** - A binary value is stored as an attachment of the document.
+
+     Quill sets the type by the source column's data type, e.g., **JSON** for a PostgreSQL `jsonb` column, and
+     **Attachment** for a `bytea` column.
    * **I. Show more**  
      Click to show hidden field mappings.
    * **J. Advanced settings**  
-     Opens fields for an optional script Quill will apply to each document before storing it, an **Ignore
-     deletes** toggle, and an optional script Quill will apply when a source row is deleted.
+     Click to show these optional settings:
+     * A script that Quill will apply to each document before storing the document.
+     * **Ignore deletes** - Toggle on to keep the data loaded from a source row when the row is deleted.
+     * A script that Quill will apply when a source row is deleted.
 
    </ContentFrame>
 
-5. **Next**  
-   Continue to the **[Preview before full ingest](#testing-your-mapping)** stage.
+   <Admonition type="info" title="">
 
-</Panel>
+   When you select an embedded table or a linked table, the pane includes fields that are not shown in the image above:
 
-<Panel heading="Testing your mapping">
+   | Field | Description |
+   |-------|-------------|
+   | **Target property** | The document property that will hold the rows of the embedded table, or the reference to the linked document. |
+   | **Relation type** | Embedded tables only.<br />The form in which the rows of the embedded table will be stored in the target property.<br />**Array** - multiple rows, stored as an array of objects.<br />**Map** - multiple rows, stored as an object with a key for each row.<br />**Value** - a single row, stored as an object. |
+   | **Linked collection** | Linked tables only.<br />The collection of the documents that the reference leads to. |
+   | **Join columns** | For an embedded table, the columns used to match the rows of the embedded table with the row that the document is built from.<br />For a linked table, the columns whose values form the ID of the linked document. |
 
-The **Preview before full ingest** stage builds a document from each source row it reads (by default: one row),
-so you can judge the mapping against real data before the app is created. Documents built during the test are not kept.
+   </Admonition>
 
-Only the selected table's own mapping runs here, any tables attached to it are left out; so no embedded
-objects or linked references appear in the documents you see.
+5. **Export configuration**  
+   Click to save the app's configuration to a file.  
+   See [Exporting the app's configuration](#exporting-the-apps-configuration).
 
-![Preview before full ingest](./assets/mapping-your-tables_preview.png)
-
-1. **Table**  
-   Select the root table to build the documents from.
-
-2. **Max Rows**  
-   Set the number of rows to read from the selected table.
-
-3. **The document pane**  
-   Review the documents Quill built from the rows it read.
-
-4. **Export configuration**  
-   Click to download the app's configuration as a file, after confirming this warning:
-
-   ![Export configuration](./assets/mapping-your-tables_preview_export-warning.png)
-
-   The credentials are the ones you entered for your source database in the wizard's first stage.
-
-   A saved configuration can be loaded through
-   **[Import configuration](../getting-started/connecting-your-database.mdx#naming-your-app-and-entering-the-connection-details)**
-   in the wizard's first stage, to fill the new app's connection and mapping details.  
-   e.g., to create a second app against the same database without filling the wizard in again.
-
-5. **Create app & continue**  
-   Click to create the app and start the first load, as described in
-   [Creating the app](#creating-the-app).
+6. **Create app & continue**  
+   Click to create the app and start loading your data.  
+   See [Starting the first load](#starting-the-first-load).
 
 </Panel>
 
 <Panel heading="Creating the app">
 
-**Create app & continue** creates the app and starts the first load.  
-The load runs in the background, so you do not have to wait up; Quill reports its progress while it runs.  
-Each document Quill writes is reported as a **message**. Quill writes the messages in batches, and reports each
-batch as it completes.  
-The **Active** chip stays on while a batch is in progress, and for a minute after the completion of the last batch.
+Once your mapping is ready, you can create the app.  
+Before you create the app, you can also export the app's configuration to a file.
+
+The **Export configuration** and **Create app & continue** buttons are at the bottom of the wizard, available both when
+using the mapping planner and when mapping the tables manually.
+
+![App creation buttons](./assets/mapping-your-tables_create-app-buttons.png)
+
+1. **Export configuration**  
+   Click to save the app's configuration to a file.  
+   See [Exporting the app's configuration](#exporting-the-apps-configuration).
+
+2. **Create app & continue**  
+   Click to create the app and start loading your data.  
+   See [Starting the first load](#starting-the-first-load).
+
+<ContentFrame>
+
+### Exporting the app's configuration
+
+You may want to create another app with the same source database and the same mapping, e.g., to try changes in the new
+app's mapping without affecting your first app.  
+To create the other app without filling in the wizard again, export the configuration of your first app to a file, and
+import this file when you create the other app.
+
+The file holds the connection details of your source database, and the mapping.  
+The app's name is not included in the file, since each app needs a name of its own.
+
+To export the configuration, click **Export configuration**.  
+Quill will ask you to confirm the export:
+
+![Export configuration](./assets/mapping-your-tables_preview_export-warning.png)
+
+Click **Export** to download the file.
+
+<Admonition type="warning" title="">
+
+The exported file holds, in plain text, the **source database credentials** that you entered in the wizard's first stage (see
+[Naming your app and entering the connection details](../getting-started/connecting-your-database.mdx#naming-your-app-and-entering-the-connection-details)).  
+Keep the file in a safe place, and avoid sharing the file.
+
+</Admonition>
+
+To create an app using the exported file, click **Import configuration** in the wizard's first stage (see
+[Naming your app and entering the connection details](../getting-started/connecting-your-database.mdx#naming-your-app-and-entering-the-connection-details)).  
+An imported mapping cannot be changed using the mapping planner. To change the imported mapping, use the wizard's
+**Map schema** stage (see [Mapping the tables manually](#mapping-the-tables-manually)).
+
+</ContentFrame>
+
+<ContentFrame>
+
+### Starting the first load
+
+Click **Create app & continue** to create the app and start the first load.  
+During the first load, Quill reads the rows of the mapped tables, and builds documents from these rows by the mapping.
+After the first load, Quill will read only the changes made in these tables, and update the documents accordingly.
+
+The first load runs in the background, so you can continue to the next Getting Started step while your data is still loading.  
+Quill writes the documents in batches, and reports the progress of each batch. Each document that Quill writes is reported
+as a **message**.  
+The **Active** indication is shown while a batch is in progress, and for a minute after the last batch is completed.  
+If errors occur, the **Error** indication will be shown instead.
 
 ![App created](./assets/mapping-your-tables_app-created.png)
 
 1. **Recent writes**  
-   The number of messages processed in the batches listed below.
+   The number of messages processed in the listed batches.
 
 2. **Errors**  
-   The number of errors in the batches listed below, whether raised while reading from your source database or
-   while building the documents.
+   The number of errors that occurred while Quill read data from your source database or built the documents.
 
 3. **Follow latest**  
-   Toggle on to keep the newest batch in view as new batches are processed.
+   Toggle on to keep the latest batch in view as Quill processes new batches.
 
 4. **A message batch**  
-   Reports whether the batch succeeded, when it started, the number of messages it processed, and how long it
-   took.
+   The batch status, start time, number of processed messages, and duration.  
+   Click the batch to show additional details.
 
 5. **Continue**  
    Click to advance to the next Getting Started step, [Adding an AI agent](../getting-started/adding-an-ai-agent.mdx).  
-   Loading will continue in the background.
+   The first load will continue in the background.
+
+</ContentFrame>
 
 </Panel>
