@@ -304,20 +304,23 @@ The **Add new app** wizard opens on its first stage:
 ![Connect to your source database](./assets/connect-your-database_connect-step.png)
 
 1. **Import configuration**  
-   An app's configuration can be [exported](../getting-started/mapping-your-tables.mdx#testing-your-mapping) and reused.  
-   Import an exported configuration to fill in its connection and table mapping details.  
-   e.g., to create a second app against the same database without filling the wizard in again.
+   Click to fill in the connection details and the mapping from an app configuration that was exported to a file,
+   e.g., to create a second app that uses the same source database without filling in the wizard again.  
+   The file does not include an app name. After importing the file, enter a name for the new app.  
+   See [Exporting the app's configuration](../getting-started/mapping-your-tables.mdx#exporting-the-apps-configuration).
 
 2. **App name**  
    Enter a name for your new app.  
    e.g., **Northwind Traders**
 
 3. **Public URL slug**  
-   Enter a unique identifier for the app, or click **Regenerate** to create it automatically.  
-   e.g., **Northwind Traders** becomes `northwind-traders`  
-   The identifier appears in the [public URLs](../security-and-architecture/network-architecture.mdx#what-is-public) the app is
-   served on, and becomes the name of the app's internal
-   database.
+   A unique identifier for the app.  
+   Quill creates the identifier from the app's name as you enter the name, e.g., **Northwind Traders** becomes
+   `northwind-traders`.  
+   You can enter a different identifier.  
+   To return to the identifier created from the app's name, click **Generate from name**.  
+   The identifier will appear in the [public URLs](../security-and-architecture/network-architecture.mdx#what-is-public) the app
+   is served on, and will become the name of the app's internal database.
 
    Once the app is created, the identifier can no longer be changed.
 
@@ -355,14 +358,14 @@ The **Add new app** wizard opens on its first stage:
      Enter the port your source database listens on.  
      The field shows the default port for the database type you selected, `5432` for PostgreSQL, `1433` for SQL
      Server, or `3306` for MySQL.
-   * **Database**  
-     The **source database name**.  
-     e.g., `northwind`
    * **Username**  
      The **database user** that Quill will use to connect to the source database.  
      e.g., `postgres`
    * **Password**  
      The **database user's password**.
+   * **Database**  
+     The **source database name**.  
+     e.g., `northwind`
 
 7. **SSL/TLS**  
    Choose whether the connection to the source database is encrypted:
@@ -467,7 +470,7 @@ Discovered tables are listed for you to select from.
      </Admonition>
 
 8. **Next**  
-   Click to advance to the mapping stages, covered in [Mapping your tables](../getting-started/mapping-your-tables.mdx).  
+   Click to continue to the app's mapping, covered in [Mapping your tables](../getting-started/mapping-your-tables.mdx).  
    Clicking **Next** runs the same verification as **Verify schema**, described above, ensuring that
    [CDC](#prerequisites) can run on the selected tables before advancing to the next stage.
 

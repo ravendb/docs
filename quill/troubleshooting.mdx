@@ -597,28 +597,96 @@ The service is described in
 
 <Panel heading="Mapping the source tables">
 
-In the **Map schema** stage of the **Add new app** wizard, you settle a mapping that Quill has drafted, with or without
-**AI Suggest**, as described in [Mapping your tables: Settling the mapping](getting-started/mapping-your-tables.mdx#settling-the-mapping).  
-The symptoms below may appear in this stage, and in the **Preview before full ingest** stage that follows it.
+In the **Add new app** wizard, you can settle the app's mapping using the mapping planner or manually, as described in
+[Mapping your tables](getting-started/mapping-your-tables.mdx).  
+The symptoms below may appear while you settle the mapping, or after you create the app, in the documents that Quill
+builds by the mapping.
 
 <ContentFrame>
 
-##### AI Suggest fails to draft the mapping
+##### The mapping planner cannot be started
 
-After the `AI Suggest` option is selected, the `Map schema` stage shows an error message and a `Try again` button instead of the mapping.
+The `Plan your document model` stage of the **Add new app** wizard shows the message
+`Could not check whether the AI service is available.` and a **Try again** button, instead of the
+**Start the planner** button.  
+The stage may stay empty for a minute or longer before the message appears.
 
 <Admonition type="note" title="">
 
-**Likely cause:** Quill could not get the mapping from the RavenDB AI service (e.g., because the service could not be reached
-from Quill's machine, or did not answer within the time Quill allows the request, five minutes by default).  
-The error message is the reason the RavenDB AI service gave, or `AI suggestion failed` followed by a status in parentheses.
+**Likely cause:** Quill could not check whether the Terms of Use of the RavenDB AI service were accepted.  
+To run this check, the RavenDB server inside Quill's container contacts the RavenDB service at `api.ravendb.net`.  
+The check fails when the server cannot reach the service, or when the service answers with an unexpected response.
 
 </Admonition>
 
-**What to do:** click the `Try again` button to request the mapping again.  
-Or, click the wizard's `Back` button, select the **Manual** option in the **How would you like to map your schema?** stage, and draft
-the mapping yourself, as described in
-[Mapping your tables: Choosing the mapping method: AI Suggest or Manual](getting-started/mapping-your-tables.mdx#choosing-the-mapping-method-ai-suggest-or-manual).
+**What to do:**
+
+1. Make sure Quill's machine allows outgoing HTTPS connections to `api.ravendb.net`.  
+   To check whether Quill's container can reach `api.ravendb.net`, use the command shown in
+   [Quill is not ready after 180 seconds](#quill-is-not-ready-after-180-seconds).
+2. Click the **Try again** button.
+
+Until the check succeeds, you can click **use manual mapping** in this stage and map the tables yourself, as described in
+[Mapping your tables: Mapping the tables manually](getting-started/mapping-your-tables.mdx#mapping-the-tables-manually).
+
+</ContentFrame>
+
+<ContentFrame>
+
+##### The mapping planner cannot reach the AI service
+
+While the mapping planner prepares the plan or builds an area, the planner's chat shows the message
+`The AI service could not be reached.` and a **Retry** button.
+
+<Admonition type="note" title="">
+
+**Likely cause:** Quill could not get an answer from the RavenDB AI service (e.g., because the service could not be
+reached from Quill's machine, or did not answer within the time Quill allows the request, five minutes by default).
+
+</Admonition>
+
+**What to do:**
+
+1. Make sure Quill's machine allows outgoing HTTPS connections to `api.ravendb.net`.  
+   To check whether Quill's container can reach `api.ravendb.net`, use the command shown in
+   [Quill is not ready after 180 seconds](#quill-is-not-ready-after-180-seconds).
+2. Click the **Retry** button to send the request again.  
+   Collections that the planner has already built will remain in the plan.
+
+If the message appears again, you can map the tables yourself. Click the stage's **Start over** button, confirm your
+choice, and then click **use manual mapping**, as described in
+[Mapping your tables: Mapping the tables manually](getting-started/mapping-your-tables.mdx#mapping-the-tables-manually).
+
+<Admonition type="warning" title="">
+
+Clicking **Start over** will delete the plan, your conversations with the planner, and any mapping already built.
+
+</Admonition>
+
+</ContentFrame>
+
+<ContentFrame>
+
+##### A collection is marked `Failed`
+
+In the mapping planner's plan, a collection is marked **Failed**, and the problem is described under the collection's name.
+
+<Admonition type="note" title="">
+
+**Cause:** the planner could not create a valid mapping for the collection.
+
+</Admonition>
+
+**What to do:** open the collection's area in the plan, and do one of the following:
+
+* To have the planner try to solve the problem, click the collection's **Ask the planner to fix it** button.
+* To correct the mapping yourself, click the collection's **Edit by hand** button, edit the mapping, and click
+  **Save plan**.  
+  The **Edit by hand** button is available only if the planner has drafted a mapping for the collection.
+* If you do not need the collection, you can create the app without the collection.
+
+The mapping of collections is described in
+[Mapping your tables: Build the mapping, area by area](getting-started/mapping-your-tables.mdx#build-the-mapping-area-by-area).
 
 </ContentFrame>
 
@@ -639,7 +707,8 @@ Until the JSON text is corrected, Quill keeps the last valid mapping, and the st
 
 **What to do:** correct the mapping's JSON text in the editor, and switch the toggle off again.  
 The shape of a mapping entry is shown where
-the **Raw JSON** toggle is described, in [Mapping your tables: Settling the mapping](getting-started/mapping-your-tables.mdx#settling-the-mapping).
+the **Raw JSON** toggle is described, in
+[Mapping your tables: Mapping the tables manually](getting-started/mapping-your-tables.mdx#mapping-the-tables-manually).
 
 </ContentFrame>
 
@@ -647,7 +716,7 @@ the **Raw JSON** toggle is described, in [Mapping your tables: Settling the mapp
 
 ##### A JSON column appears as a string
 
-A column that holds JSON text appears as a string in the documents of the `Preview before full ingest` stage.
+A column that holds JSON text appears as a string in the documents of the app's internal database.
 
 <Admonition type="note" title="">
 
@@ -657,32 +726,28 @@ A column that holds JSON text appears as a string in the documents of the `Previ
 
 **What to do:** set the column's field mapping to the **JSON** type, which stores the column's JSON text as a nested object:
 
-1. Click the wizard's `Back` button to return to the **Map schema** stage.
-2. In the **Tables** pane, click the table's row to show the table's mapping in the configuration pane.
-3. In the configuration pane's **Field mapping** list, find the column's field mapping.  
-   If the list does not show it, click **Show more**.
-4. Set the field mapping's **Type** to **JSON**.
-
-The configuration pane is described in [Mapping your tables: Settling the mapping](getting-started/mapping-your-tables.mdx#settling-the-mapping).
-
-</ContentFrame>
-
-<ContentFrame>
-
-##### The preview lacks embedded objects and linked references
-
-The documents of the `Preview before full ingest` stage carry no embedded objects and no linked references.
+1. Open the **Edit app** wizard, as described in [Data Source View: Edit](dashboard/manage-an-app/data-source-view.mdx#edit).
+2. Click **Next** until you reach the stage that shows the app's mapping.
+3. Show the mapping of the table that holds the column:
+   * In the **Map schema** stage, click the table's row in the **Tables** pane.
+   * In the **Plan your document model** stage, open the area of the collection that is built from the table, and click the
+     collection's **Edit by hand** button.  
+     If the table is embedded in the collection's documents, click the table under **Tables**.
+4. In the **Field mapping** list, find the column's field mapping.  
+   If the column is not listed, click **Show more**.
+5. Set the field mapping's **Type** to **JSON**.  
+   In the **Plan your document model** stage, click **Save plan** as well.
+6. Click **Save changes** to update the app.
 
 <Admonition type="note" title="">
 
-**Cause:** the preview builds documents from the selected table's own mapping only, and leaves the tables attached to
-it out, as described in [Mapping your tables: Testing your mapping](getting-started/mapping-your-tables.mdx#testing-your-mapping).
+Quill will apply the new type only to rows that are added or changed in the source database after the app is updated.  
+Documents that Quill built earlier will keep the string until their source rows are changed.
 
 </Admonition>
 
-**What to do:** no action is needed.  
-Quill adds the embedded objects and linked references to the documents once the app is
-created and the first load runs.
+Field mappings are described in
+[Mapping your tables: Mapping the tables manually](getting-started/mapping-your-tables.mdx#mapping-the-tables-manually).
 
 </ContentFrame>
 

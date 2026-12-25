@@ -61,7 +61,7 @@ Turning change recording on affects your database's settings, not its data.
 
   <Admonition type="note" title="">
 
-  Quill may also set the **replica identity** of an [embedded table](getting-started/mapping-your-tables.mdx#settling-the-mapping)
+  Quill may also set the **replica identity** of an [embedded table](getting-started/mapping-your-tables.mdx#mapping-the-tables-manually)
   to `FULL`, so Quill can tell which document a deleted row belongs to.  
   Quill changes this setting only for an embedded table that is joined to its parent table by columns that are not part
   of its primary key.
@@ -223,34 +223,32 @@ conversations.
 
 ##### What do the AI options send to RavenDB's AI service?
 
-Descriptions of your data, never the data itself.
+Descriptions of your data and the text you enter (never the data stored in your tables).
 
-* **AI Suggest**, which drafts the mapping when you
-  [map the app's tables](getting-started/mapping-your-tables.mdx#choosing-the-mapping-method-ai-suggest-or-manual),
-  sends the structure of the tables you selected:
-  * The tables' names.
-  * Their columns.
-  * Their keys.
-
-  AI Suggest also sends the source database's name, and the intent prompt you add, if you add one.
+* The **[mapping planner](getting-started/mapping-your-tables.mdx#using-the-mapping-planner)** of the **Add new app**
+  wizard, which suggests a mapping for the tables you selected, sends:
+  * The structure of the selected tables: the tables' names, columns, column types, primary keys, and foreign keys.
+  * The source database's name, and the app's identifier.
+  * Your messages to the planner, and your answers to the planner's questions.
+  * The changes you make in the mapping yourself, when you save the plan.
 * **The two AI options** of the [agent wizard](getting-started/adding-an-ai-agent.mdx#drafting-your-agent), which draft
   an agent for you, send:
   * The app's mapping, which defines how the tables' rows become documents.
   * The description you enter, if you describe the agent you want.
-  * The names of the app's existing agents, so the drafted agents differ from them.
+  * The names of the app's existing agents, so the drafted agents will differ from the existing agents.
 
 These options work only after you accept the
 [Terms of Use](getting-started/adding-an-ai-agent.mdx#accepting-the-ai-terms-of-use) of RavenDB's AI service.  
 Until you accept the terms, mapping the tables manually and setting up an agent manually send nothing to the service.
 
-Once you have accepted the terms, each wizard sends its request ahead of time, so the draft is ready by the stage in
-which you choose between the AI option and the manual option. It sends the request even if you then choose the manual
-option:
+After you accept the terms:
 
-* The **Add new app** wizard sends the structure of the tables you selected when you click **Next** in its
-  **Verify your schema** stage, before its **How would you like to map your schema?** stage.
-* The agent wizard sends the app's mapping and the names of the app's existing agents when you reach its
-  **Connect your agent to AI Provider** stage, before its **Create your Agent with AI** stage.
+* The mapping planner sends the structure of the selected tables only when you click **Start the planner**.  
+  If you map the tables manually without starting the planner, Quill will send nothing to the service.
+* The agent wizard sends the app's mapping and the names of the app's existing agents ahead of time, when you reach
+  the wizard's **Connect your agent to AI Provider** stage. This way, the drafted agents can be ready by the time you
+  reach the **Create your Agent with AI** stage.  
+  The agent wizard sends this information even if you later choose to set up the agent manually.
 
 </ContentFrame>
 
