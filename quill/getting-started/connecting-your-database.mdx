@@ -2,7 +2,7 @@
 title: "Getting started: Connecting your database"
 sidebar_label: Connecting your database
 sidebar_position: 4
-description: "Connect Quill to your source PostgreSQL, SQL Server, MySQL, or MariaDB database and choose the tables it may read: the settings and permissions each database needs, the connection details Quill asks for, and the readiness checks it runs before your tables are mapped."
+description: "Connect Quill to your source PostgreSQL, SQL Server, Azure SQL Database, MySQL, or MariaDB database and choose the tables it may read: the settings and permissions each database needs, the connection details Quill asks for, and the readiness checks it runs before your tables are mapped."
 ---
 
 import Admonition from '@theme/Admonition';
@@ -21,8 +21,8 @@ import ContentFrame from "@site/src/components/ContentFrame";
 <Admonition type="note" title="">
 
 * This page covers the third Getting Started step, **Connecting your database**, walking you through the
-  **Add new app** wizard's first stages: pointing Quill at your source PostgreSQL, SQL Server, MySQL, or
-  MariaDB database, and settling the tables it may read.
+  **Add new app** wizard's first stages: pointing Quill at your source PostgreSQL, SQL Server, Azure SQL Database,
+  MySQL, or MariaDB database, and settling the tables it may read.
 
    <Admonition type="info" title="">
 
@@ -41,6 +41,7 @@ import ContentFrame from "@site/src/components/ContentFrame";
    * [Prerequisites](#prerequisites)
       * [PostgreSQL](#postgresql)
       * [SQL Server](#sql-server)
+      * [Azure SQL Database](#azure-sql-database)
       * [MySQL and MariaDB](#mysql-and-mariadb)
    * [Connecting to your source database](#connecting-to-your-source-database)
       * [Starting the Add new app wizard](#starting-the-add-new-app-wizard)
@@ -70,8 +71,8 @@ Two conditions have to hold before CDC can start:
      creates the objects the change stream needs, as long as the database user whose credentials you provide
      holds the `REPLICATION` attribute and the `CREATE` privilege on the database, and owns the tables you will select
      for the app.
-   * On SQL Server, Quill turns change recording on for you, as long as the database user is a member of the
-     `db_owner` role.
+   * On SQL Server and Azure SQL Database, Quill turns change recording on for you, as long as the database user is a
+     member of the `db_owner` role.
    * On MySQL and MariaDB, the change-recording settings are set by a database administrator, and Quill
      verifies them rather than setting them up.
    * The settings and permissions each database requires are given below.
@@ -178,7 +179,35 @@ Must be running.
   rather than an error.  
   The warning appears in the [Verify your schema](#verifying-your-schema) stage,
   alongside the list of tables.
-* Azure SQL Database has no Agent service, and needs none: the Azure platform schedules the job itself.
+
+</ContentFrame>
+
+<ContentFrame>
+
+### Azure SQL Database
+
+<Admonition type="note" title="">
+
+Azure SQL Database is supported from Quill version 7.2.12.
+
+</Admonition>
+
+Like SQL Server, Azure SQL Database copies every change into capture tables, and Quill reads the changes from these tables.  
+The conditions described in [Change Data Capture](#change-data-capture) apply to Azure SQL Database as well.  
+Azure SQL Database has no SQL Server Agent service. The Azure platform itself runs the job that fills the capture tables.
+
+#### The service tier must support CDC:
+
+* The Basic, S0, S1, and S2 tiers do not support CDC.
+* Learn more in Microsoft's
+  [Change data capture (CDC) with Azure SQL Database](https://learn.microsoft.com/en-us/azure/azure-sql/database/change-data-capture-overview).
+
+#### The firewall must allow connections from the machine that runs Quill:
+
+* Azure SQL Database accepts connections only from IP addresses that its firewall rules allow.
+* Add a firewall rule that allows this machine's public IP address.  
+  To learn how to add the rule, see Microsoft's
+  [Create a server-level firewall rule in Azure portal](https://learn.microsoft.com/en-us/azure/azure-sql/database/firewall-create-server-level-portal-quickstart).
 
 </ContentFrame>
 
@@ -326,6 +355,7 @@ The **Add new app** wizard opens on its first stage:
 
 4. **Source database type**  
    Select PostgreSQL, SQL Server, or MySQL.  
+   SQL Server is used for both SQL Server and Azure SQL Database.  
    MySQL is used for both MySQL and MariaDB servers.
 
 5. **Connection details** and **Connection string**  
@@ -354,6 +384,8 @@ The **Add new app** wizard opens on its first stage:
         e.g., `192.168.1.24`
       * For a source database **on another machine**, enter the other machine's address.  
         e.g., `db.example.com`
+      * For an **Azure SQL Database**, enter the name of your Azure SQL server.  
+        e.g., `my-server.database.windows.net`
    * **Port**  
      Enter the port your source database listens on.  
      The field shows the default port for the database type you selected, `5432` for PostgreSQL, `1433` for SQL

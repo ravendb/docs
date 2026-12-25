@@ -35,7 +35,7 @@ import ContentFrame from "@site/src/components/ContentFrame";
 
 ##### What is Quill?
 
-Quill is an AI service for your PostgreSQL, SQL Server, MySQL, or MariaDB database, packaged as a single Docker container.  
+Quill is an AI service for your PostgreSQL, SQL Server, Azure SQL Database, MySQL, or MariaDB database, packaged as a single Docker container.  
 Quill mirrors the tables you select into its internal database: it copies them, and keeps the copy current as your data changes.  
 Its AI agents can then answer your users' questions from this data.  
 You can give your users access to Quill's agents through **channels**, such as a Telegram bot, or a chat widget on your
@@ -85,7 +85,7 @@ Quill reads them once it runs again, and PostgreSQL then frees the space.
 
 ##### Which source databases does Quill support?
 
-PostgreSQL, SQL Server, MySQL, and MariaDB.  
+PostgreSQL, SQL Server, [Azure SQL Database](getting-started/connecting-your-database.mdx#azure-sql-database), MySQL, and MariaDB.  
 Each needs its change recording turned on, and a database user with the
 [permissions Quill requires](getting-started/connecting-your-database.mdx#prerequisites).
 
