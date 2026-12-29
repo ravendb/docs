@@ -48,3 +48,5 @@ test-driver:
     label: "Test Driver"
 document-compression:
     label: "Document Compression"
+spatial-search:
+    label: "Spatial Search"
