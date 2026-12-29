@@ -1,0 +1,1129 @@
+---
+title: "Live Taxi Dispatch with RavenDB"
+tags: [time-series, spatial, indexes, csharp, python, nodejs, architecture, use-case]
+icon: "timeseries"
+description: "A GPS position every second shouldn't mean a document write every second. Real-time fleet tracking and dispatch in RavenDB with time series, geospatial queries, and optimistic concurrency so no trip is booked twice."
+published_at: 2026-12-10
+see_also:
+  - title: "Time Series Overview"
+    link: "document-extensions/timeseries/overview"
+    source: "docs"
+    path: "Document Extensions > Time Series"
+  - title: "Time Series Rollups and Retention"
+    link: "document-extensions/timeseries/rollup-and-retention"
+    source: "docs"
+    path: "Document Extensions > Time Series"
+  - title: "Query a Spatial Index"
+    link: "indexes/querying/spatial"
+    source: "docs"
+    path: "Indexes > Querying"
+  - title: "Configure Optimistic Concurrency"
+    link: "client-api/session/configuration/how-to-enable-optimistic-concurrency"
+    source: "docs"
+    path: "Client API > Session > Configuration"
+  - title: "Map-Reduce Indexes"
+    link: "indexes/map-reduce-indexes"
+    source: "docs"
+    path: "Indexes"
+  - title: "Spatial Search in RavenDB: Radius, Polygon, and Reverse Queries"
+    link: "/guides/spatial-search-in-ravendb"
+    source: "guides"
+    path: "Guides > Spatial"
+author: "Federico Lois"
+proficiency_level: "Expert"
+---
+
+import Admonition from '@theme/Admonition';
+import Image from "@theme/IdealImage";
+import Tabs from '@theme/Tabs';
+import TabItem from '@theme/TabItem';
+
+Say you run the backend for a fleet of taxis. Every taxi sends you its GPS position once a second, and the obvious thing to do with a position is to save it on the driver's document. Do that and no driver document is ever still again. The taxi that was about to take a trip finds that its own GPS changed its document first, and the index that counts idle drivers reads the whole fleet again every second to learn that nothing happened.
+
+Where the positions go is the first decision you make, and three more are waiting behind it. A free driver needs the open trips around it, and those trips come and go by the second. Sooner or later two drivers want the same trip at the same moment, and only one of them can have it, or you have a double booking. And someone will ask you how Palermo is doing right now, and won't want to wait for tonight's job.
+
+You could hand each of those to a different piece of infrastructure: a stream or a cache for the positions, a geospatial store for the search, row locks for the assignment and a scheduled job for the numbers. Then keeping those systems in step is your job too.
+
+In this guide you'll build all four in RavenDB 7.2 alone, following the [RavenDB Taxis sample](https://github.com/ravendb/samples-taxis): fifteen simulated taxis that pick ride requests from a shared pool and drive real streets on a map of Buenos Aires. The taxis are incidental. If you track delivery vans, dispatch field technicians or run a ride-hailing app, you have the same problem: things that move, work that appears on a map, and agents that compete for it. What matters is which RavenDB feature takes each part of the load, and why the parts fit together.
+
+<Admonition type="info" title="What you need to follow along">
+
+- The [samples-taxis repository](https://github.com/ravendb/samples-taxis), Docker and .NET 10. `aspire run`, or `dotnet run --project AppHost` without the Aspire CLI, starts RavenDB, a street router and the app, with the map at `http://127.0.0.1:8100` and RavenDB Studio at `http://127.0.0.1:8091`. The backend is Python, which needs uv, unless `--Backend` names another, as in `aspire run -- --Backend csharp`. The TypeScript backend needs Node.js 24.
+- The backend exists in C#, Python and TypeScript, one file each: `csharp/Server.cs`, `python/server.py` and `typescript/server.ts`. Every code block in this guide is copied from them, except the two documents, which come from a run, and the tabs switch between the three. Each backend writes its indexes the way its client does, and the queries are the same in all three.
+- Optional: a RavenDB license that includes time series rollups and retention, such as a free [developer license](https://ravendb.net/license/request/dev), saved as `license.json` at the root of the repository. Everything else in this guide runs without a license.
+- The counts, screenshots and documents in this guide come from one run of the sample with a license that includes rollups and retention. The simulation is random, so your numbers will differ.
+
+</Admonition>
+
+## The workload at a glance
+
+There are two collections. A document in Drivers is a taxi, and a document in Requests is a ride someone asked for. This is a driver in the middle of a trip, with its route shortened for display:
+
+```json
+{
+    "Name": "Driver 0",
+    "Persona": "rational",
+    "Home": "Belgrano",
+    "Route": "[190 points]",
+    "DepartedAt": 3821,
+    "PickupAtM": 1208.7264756288441,
+    "RouteM": 7079.740626785728,
+    "Request": "requests/1588",
+    "Zone": null,
+    "Status": "riding",
+    "@metadata": {
+        "@collection": "Drivers",
+        "@id": "drivers/0",
+        "@change-vector": "A:82709-83xZKvQZy0qP+tDlzmir3A",
+        "@timeseries": [
+            "Position",
+            "Position@PerMinute"
+        ]
+    }
+}
+```
+
+`Status` says what the taxi is doing, and `Request` is the id of the ride it's serving. Two things are missing on purpose. The taxi's position isn't in the document: the metadata only names the time series that hold it. And nothing in the document counts anything.
+
+The server runs the simulation in ticks of one second, and this is the whole of a tick:
+
+<Tabs groupId="sample-language">
+<TabItem value="csharp" label="C#">
+
+```csharp
+static async Task Tick()
+{
+    tick++;
+    if (Random.Shared.NextDouble() < Demand())
+        await Spawn(Around(BusyBarrio()));
+    await (await ExpireStaleRequests()).WaitForCompletionAsync();  // no driver claims a trip that is being marked lost
+    await Task.WhenAll((await AdvanceTrips()).Select(Decide));
+}
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python
+def tick():
+    sim["tick"] += 1
+    if random.random() < demand():
+        spawn(around(busy_barrio()))
+    expire_stale_requests().wait_for_completion()  # no driver claims a trip that is being marked lost
+    decisions = [pool.submit(decide, free) for free in advance_trips()]
+    wait(decisions)  # every decision ends before the next tick, even when one fails
+    for decision in decisions:
+        decision.result()  # raises if it failed
+```
+
+</TabItem>
+<TabItem value="typescript" label="TypeScript">
+
+```typescript
+async function tick() {
+  sim.tick++;
+  if (Math.random() < demand()) await spawn(around(busyBarrio()));
+  await (await expireStaleRequests()).waitForCompletion();  // no driver claims a trip that is being marked lost
+  const decisions = await Promise.allSettled((await advanceTrips()).map(decide));  // every decision ends before the next tick, even when one fails
+  const failed = decisions.find(decision => decision.status === "rejected");
+  if (failed) throw failed.reason;
+}
+```
+
+</TabItem>
+</Tabs>
+
+1. A new ride request may be stored, more often in a rush and less often in a quiet spell.
+2. Every request that has waited too long is marked lost, before any driver looks for a trip.
+3. Advancing the trips records where every taxi is now, and updates the taxis that reached a pickup or a drop-off.
+4. Every idle driver decides, all of them at the same time: find the open trips nearby and try to claim one. The tick ends when every driver has decided.
+
+Every one of those reads and writes goes through RavenDB, and so does the map: once a second it draws the drivers, the requests and the statistics it reads from the database.
+
+<Image img={require("./assets/live-dispatch-1.webp")} alt="Taxis and their routes on a map of Buenos Aires. A side panel counts lost claim races, idle and busy drivers and open requests, and lists dominated trips per driver type and requests per barrio"/>
+
+## Positions belong in a time series
+
+### What a document write costs
+
+The obvious model puts `Lat` and `Lng` in the driver document and saves it every second. In RavenDB a document write is never just a write of two numbers:
+
+- Every write gives the document a new change vector, its version. Optimistic concurrency works by comparing change vectors, so a position write looks like a competing change to anyone who loaded the driver a moment ago.
+- Every index over the collection has to look at the document again. `Drivers/ByZone`, which counts idle drivers per barrio, would re-index every taxi every second to learn that nothing it cares about has changed.
+- The document carries the route of the current trip, several hundred points, and that has nothing to do with the two numbers that moved.
+
+A time series avoids all three. It belongs to a document and is stored beside it: an entry is a timestamp and a few numbers, here a latitude and a longitude. Appending an entry rewrites no document, so no change vector moves and no index has work to do.
+
+### One transaction per tick
+
+Every taxi appends its position once a second, and all fifteen appends travel in one request:
+
+<Tabs groupId="sample-language">
+<TabItem value="csharp" label="C#">
+
+```csharp
+// One transaction per tick: every driver reports its position, and trips
+// that reached a pickup or their end are patched. Moving leaves the driver
+// document untouched. Returns the idle drivers.
+static async Task<List<Free>> AdvanceTrips()
+{
+    var fleet = await ReadFleet();
+    var now = DateTime.UtcNow;
+    var idle = new List<Free>();
+    using var session = store.OpenAsyncSession();
+    foreach (var (driverId, (driver, _, _)) in fleet)
+    {
+        var (here, status) = await Advance(session, driverId, driver);
+        session.TimeSeriesFor(driverId, "Position").Append(now, here);
+        if (status == "idle")
+            idle.Add(new Free(driverId, driver.Persona, driver.Home,
+                              here[0], here[1]));
+    }
+    await session.SaveChangesAsync();
+    return idle;
+}
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python
+def advance_trips():
+    """One transaction per tick: every driver reports its position, and trips
+    that reached a pickup or their end are patched. Moving leaves the driver
+    document untouched. Returns the idle drivers."""
+    drivers, _ = fleet()
+    now = datetime.datetime.now(datetime.timezone.utc)
+    idle = []
+    with store.open_session() as session:
+        for driver_id, driver in drivers.items():
+            here, status = advance(session, driver_id, driver)
+            session.time_series_for(driver_id, "Position").append(now, here)
+            if status == "idle":
+                idle.append({"id": driver_id, "Persona": driver["Persona"],
+                             "Home": driver["Home"],
+                             "Lat": here[0], "Lng": here[1]})
+        session.save_changes()
+    return idle
+```
+
+</TabItem>
+<TabItem value="typescript" label="TypeScript">
+
+```typescript
+// One transaction per tick: every driver reports its position, and trips
+// that reached a pickup or their end are patched. Moving leaves the driver
+// document untouched. Returns the idle drivers.
+async function advanceTrips() {
+  const { drivers } = await fleet();
+  const now = new Date();
+  const idle: Free[] = [];
+  const session = store.openSession();
+  for (const [driverId, driver] of drivers) {
+    const [here, status] = await advance(session, driverId, driver);
+    session.timeSeriesFor(driverId, "Position").append(now, here);
+    if (status === "idle")
+      idle.push({ id: driverId, Persona: driver.Persona, Home: driver.Home,
+                  Lat: here[0], Lng: here[1] });
+  }
+  await session.saveChanges();
+  return idle;
+}
+```
+
+</TabItem>
+</Tabs>
+
+The append queues an entry in the session, and saving the session sends everything it collected as one transaction.
+
+The driver document changes only when something happens to the taxi: it takes a trip, reaches its pickup, or drops its rider off. A route is stored once, together with the tick the taxi set off on it: the trip's route when the trip is taken, and a loop around the barrio when the rider gets off, which the free taxi drives until it takes its next trip. The sample doesn't leave that to trust. The headless check of each backend moves the fleet by one tick and compares the change vector of every taxi whose status stayed the same, free or busy, before and after:
+
+<Tabs groupId="sample-language">
+<TabItem value="csharp" label="C#">
+
+```csharp
+Assert(moving.All(id => Equals(after[id].Metadata["@change-vector"], before[id].Metadata["@change-vector"])), "moving a taxi rewrote its document");
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python
+assert all(after[driver_id]["@metadata"]["@change-vector"] == before[driver_id]["@metadata"]["@change-vector"] for driver_id in moving), "moving a taxi rewrote its document"
+```
+
+</TabItem>
+<TabItem value="typescript" label="TypeScript">
+
+```typescript
+assert.ok(moving.every(driverId => changeVector(after.get(driverId)!) === changeVector(before.get(driverId)!)), "moving a taxi rewrote its document");
+```
+
+</TabItem>
+</Tabs>
+
+### Reading the fleet in one request
+
+A position stored beside the document would be a poor trade if reading a taxi took two requests. It takes one. The simulation and the map read the whole fleet with this query, and `include` adds each driver's positions of the last twelve seconds to the same response:
+
+```sql
+from Drivers
+include timeseries('Position', last(12, 'seconds'))
+```
+
+Advancing the trips starts by running it:
+
+<Tabs groupId="sample-language">
+<TabItem value="csharp" label="C#">
+
+```csharp
+// Every driver document by id, beside its metadata and its positions of the last twelve seconds, oldest first.
+static async Task<Dictionary<string, Taxi>> ReadFleet()
+{
+    using var session = store.OpenAsyncSession();
+    var fleet = new Dictionary<string, Taxi>();
+    foreach (var driver in await session.Advanced.AsyncRawQuery<Driver>(Fleet).ToListAsync())
+    {
+        var driverId = session.Advanced.GetDocumentId(driver);
+        var metadata = session.Advanced.GetMetadataFor(driver);
+        var shown = new[] { "@collection", "@id", "@change-vector", "@timeseries" }
+            .Where(metadata.ContainsKey).ToDictionary(key => key, key => metadata[key]);
+        fleet[driverId] = new Taxi(driver, shown, await Trail(session, driverId));
+    }
+    return fleet;
+}
+
+// The query included these positions, so the session answers from them without another request. A series that
+// retention emptied was not included, and reads as empty.
+static async Task<TimeSeriesEntry[]> Trail(IAsyncDocumentSession session, string driverId) =>
+    await session.TimeSeriesFor(driverId, "Position").GetAsync(DateTime.UtcNow.AddSeconds(-12)) ?? [];
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python
+def fleet():
+    """Every driver document by id and, beside it, the driver's positions of the last twelve seconds, oldest first."""
+    with store.open_session() as session:
+        drivers = {driver["@metadata"]["@id"]: driver for driver in session.advanced.raw_query(FLEET, dict)}
+        return drivers, {driver_id: trail(session, driver_id) for driver_id in drivers}
+
+
+def trail(session, driver_id):
+    """The query included these positions, so the session answers from them without another request. A series that
+    retention emptied was not included, and reads as empty."""
+    # The Python client compares time series ranges as naive UTC datetimes.
+    since = datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None) - datetime.timedelta(seconds=12)
+    return session.time_series_for(driver_id, "Position").get(since) or []
+```
+
+</TabItem>
+<TabItem value="typescript" label="TypeScript">
+
+```typescript
+// Every driver document by id and, beside it, the driver's positions of the last twelve seconds, oldest first.
+async function fleet() {
+  const session = store.openSession();
+  const found = await session.advanced.rawQuery<Stored<Driver>>(FLEET).all();
+  const drivers = new Map(found.map(driver => [driver.id, driver]));
+  const trails = new Map<string, TimeSeriesEntry[]>();
+  for (const driver of found) trails.set(driver.id, await trail(session, driver.id));
+  return { drivers, trails };
+}
+
+// The query included these positions, so the session answers from them without another request. A series that
+// retention emptied was not included, and reads as empty.
+async function trail(session: IDocumentSession, driverId: string) {
+  const since = new Date(Date.now() - 12_000);
+  return await session.timeSeriesFor(driverId, "Position").get(since, new Date()) ?? [];
+}
+```
+
+</TabItem>
+</Tabs>
+
+Reading the positions back is the ordinary time series API on the same session. The session already holds the range the query included, so it answers without another request, and the sample's check asserts that the whole read costs one request. The tour marks those positions behind the taxi it follows.
+
+### Keeping the series small
+
+A position a second adds up: fifteen taxis write 1.3 million entries a day. Most of that detail stops being useful within minutes, and RavenDB can drop it and keep a summary without any application code:
+
+<Tabs groupId="sample-language">
+<TabItem value="csharp" label="C#">
+
+```csharp
+static async Task KeepPositionsSmall()
+{
+    var config = new TimeSeriesConfiguration();
+    config.Collections["Drivers"] = new TimeSeriesCollectionConfiguration
+    {
+        RawPolicy = new RawTimeSeriesPolicy(TimeValue.FromMinutes(2)),
+        Policies =
+        [
+            new TimeSeriesPolicy("PerMinute",
+                aggregationTime: TimeValue.FromMinutes(1),
+                retentionTime: TimeValue.FromDays(1))
+        ]
+    };
+    // RavenDB checks the policies every ten minutes unless told otherwise.
+    config.PolicyCheckFrequency = TimeSpan.FromSeconds(10);
+    await store.Maintenance.SendAsync(new ConfigureTimeSeriesOperation(config));
+}
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python
+def keep_positions_small():
+    """Raw positions live two minutes. Each minute is rolled up into
+    Position@PerMinute, which lives a day."""
+    config = TimeSeriesConfiguration()
+    config.collections["Drivers"] = TimeSeriesCollectionConfiguration(
+        raw_policy=RawTimeSeriesPolicy(TimeValue.of_minutes(2)),
+        policies=[TimeSeriesPolicy(
+            "PerMinute",
+            aggregation_time=TimeValue.of_minutes(1),
+            retention_time=TimeValue.of_days(1))])
+    # RavenDB checks the policies every ten minutes unless told otherwise.
+    config.policy_check_frequency = datetime.timedelta(seconds=10)
+    store.maintenance.send(ConfigureTimeSeriesOperation(config))
+```
+
+</TabItem>
+<TabItem value="typescript" label="TypeScript">
+
+```typescript
+async function keepPositionsSmall() {
+  const config = new TimeSeriesConfiguration();
+  config.collections.set("Drivers", Object.assign(
+    new TimeSeriesCollectionConfiguration(), {
+      rawPolicy: new RawTimeSeriesPolicy(TimeValue.ofMinutes(2)),
+      policies: [new TimeSeriesPolicy(
+        "PerMinute",
+        TimeValue.ofMinutes(1),
+        TimeValue.ofDays(1))],
+    }));
+  // RavenDB checks the policies every ten minutes unless told otherwise.
+  config.policyCheckFrequencyInMs = 10_000;
+  await store.maintenance.send(new ConfigureTimeSeriesOperation(config));
+}
+```
+
+</TabItem>
+</Tabs>
+
+- The policies belong to a collection, so every time series of every driver follows them.
+- The raw policy keeps each position for two minutes, and then RavenDB removes it. Two minutes is short so that the map shows it happening. A real fleet would keep days.
+- The rollup policy summarizes each minute into one entry of a new series, `Position@PerMinute`, and keeps those entries for a day. For each value of the raw entries, a rollup entry stores the first, last, minimum, maximum, sum and count.
+- RavenDB applies the policies in the background, by default every ten minutes. The sample checks every ten seconds so that the map shows retention at work. The whole configuration is one maintenance call that lives in the database, not in the application.
+
+For a position, that summary is an average point (sum over count) and a bounding box (minimum and maximum) per minute.
+
+<Image img={require("./assets/live-dispatch-2.webp")} alt="The tour card over the map shows the retention configuration. Below it, the Position series of drivers/0 holds 123 entries and Position@PerMinute holds 64, with a table of the latest minutes and their average latitude and longitude. Rectangles on the map outline the area the taxi covered in each minute"/>
+
+In the screenshot the raw `Position` series of `drivers/0` holds 123 entries, about two minutes at one a second, while `Position@PerMinute` holds 64 minutes, every minute since the run started. Its policy keeps a day. The rectangles on the map are the bounding boxes of the latest minutes.
+
+Rollups and retention need a license that includes them. Without one the sample logs that retention is off and keeps every position.
+
+## Nearest trips: a spatial index and one query
+
+A free driver asks one question: which open trips are near me, nearest first? The `Requests/ByLocation` index prepares the answer. Its map turns the two numbers of each request into one spatial field:
+
+<Tabs groupId="sample-language">
+<TabItem value="csharp" label="C#">
+
+```csharp
+public class Requests_ByLocation : AbstractIndexCreationTask<Request>
+{
+    public Requests_ByLocation()
+    {
+        Map = requests =>
+            from r in requests
+            select new
+            {
+                r.State,
+                Location = CreateSpatialField(r.Lat, r.Lng)
+            };
+    }
+}
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python
+class Requests_ByLocation(AbstractIndexCreationTask):
+    def __init__(self):
+        super().__init__()
+        self.map = inspect.cleandoc("""
+            from r in docs.Requests
+            select new {
+                r.State,
+                Location = CreateSpatialField(r.Lat, r.Lng)
+            }""")
+```
+
+</TabItem>
+<TabItem value="typescript" label="TypeScript">
+
+```typescript
+class Requests_ByLocation extends AbstractJavaScriptIndexCreationTask<Request> {
+  constructor() {
+    super();
+    const { createSpatialField } = this.mapUtils();
+    this.map(Request, r => ({
+      State: r.State,
+      Location: createSpatialField(r.Lat, r.Lng),
+    }));
+  }
+}
+```
+
+</TabItem>
+</Tabs>
+
+The query filters on both fields of the index and orders by distance:
+
+```sql
+from index 'Requests/ByLocation'
+where State = 'open'
+  and spatial.within(Location, spatial.circle($r, $lat, $lng))
+order by spatial.distance(Location, spatial.point($lat, $lng))
+limit 12
+```
+
+`spatial.within` keeps the requests inside a circle of `$r` kilometers around the driver, `spatial.distance` puts the nearest first, and the limit caps the answer at twelve trips. The driver's position and the radius, 3 km in the sample, arrive as parameters, and each row gets its pickup distance for what the driver does next:
+
+<Tabs groupId="sample-language">
+<TabItem value="csharp" label="C#">
+
+```csharp
+// Open trips around an idle driver, nearest first, each with its pickup distance in km. The query waits for
+// the index, up to 30 seconds, so trips claimed or lost in earlier ticks are out of the answer. Other drivers claim
+// in this tick too, so the claim still checks each trip's document.
+static async Task<List<Trip>> NearbyTrips(Free free)
+{
+    var started = Stopwatch.GetTimestamp();
+    using var session = store.OpenAsyncSession();
+    var trips = await session.Advanced.AsyncRawQuery<Trip>(Near)
+        .AddParameter("r", RadiusKm)
+        .AddParameter("lat", free.Lat)
+        .AddParameter("lng", free.Lng)
+        .WaitForNonStaleResults(TimeSpan.FromSeconds(30))
+        .ToListAsync();
+    query = new
+    {
+        Rql = Near, Ms = Math.Round(Stopwatch.GetElapsedTime(started).TotalMilliseconds, 1), Rows = trips.Count, Driver = free.Id,
+        Params = new { R = RadiusKm, Lat = Math.Round(free.Lat, 4), Lng = Math.Round(free.Lng, 4) },
+    };
+    foreach (var trip in trips)
+        trip.Km = Km([free.Lat, free.Lng], [trip.Lat, trip.Lng]);
+    return trips;
+}
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python
+def nearby_trips(free):
+    """Open trips around an idle driver, nearest first, each with its pickup distance in km. The query waits for
+    the index, so trips claimed or lost in earlier ticks are out of the answer. Other drivers claim in this tick too,
+    so the claim still checks each trip's document."""
+    started = time.perf_counter()
+    trips = raw(NEAR, {"r": RADIUS_KM, "lat": free["Lat"], "lng": free["Lng"]}, wait=True)
+    sim["query"] = {"rql": NEAR, "ms": round((time.perf_counter() - started) * 1000, 1), "rows": len(trips), "driver": free["id"],
+                    "params": {"r": RADIUS_KM, "lat": round(free["Lat"], 4), "lng": round(free["Lng"], 4)}}
+    for trip in trips:
+        trip["km"] = km((free["Lat"], free["Lng"]), (trip["Lat"], trip["Lng"]))
+    return trips
+```
+
+```python
+def raw(rql, params=None, wait=False):
+    """Runs an RQL query. With wait, the server answers only once the indexes it reads have caught up with every
+    earlier write, waiting up to 30 seconds."""
+    with store.open_session() as session:
+        query = session.advanced.raw_query(rql, dict)
+        for name, value in (params or {}).items():
+            query = query.add_parameter(name, value)
+        if wait:
+            query = query.wait_for_non_stale_results(datetime.timedelta(seconds=30))
+        return list(query)
+```
+
+</TabItem>
+<TabItem value="typescript" label="TypeScript">
+
+```typescript
+// Open trips around an idle driver, nearest first, each with its pickup distance in km. The query waits for
+// the index, so trips claimed or lost in earlier ticks are out of the answer. Other drivers claim in this tick too,
+// so the claim still checks each trip's document.
+async function nearbyTrips(free: Free) {
+  const started = performance.now();
+  const trips: Trip[] = await raw(NEAR, { r: RADIUS_KM, lat: free.Lat, lng: free.Lng }, true);
+  sim.query = { rql: NEAR, ms: round(performance.now() - started, 1), rows: trips.length, driver: free.id,
+                params: { r: RADIUS_KM, lat: round(free.Lat, 4), lng: round(free.Lng, 4) } };
+  for (const trip of trips) trip.km = km([free.Lat, free.Lng], [trip.Lat, trip.Lng]);
+  return trips;
+}
+```
+
+```typescript
+// Runs an RQL query. With wait, the server answers only once the indexes it reads have caught up with every
+// earlier write, waiting up to 30 seconds.
+async function raw(rql: string, params: Record<string, unknown> = {}, wait = false): Promise<any[]> {
+  let query = store.openSession().advanced.rawQuery(rql);
+  for (const [name, value] of Object.entries(params)) query = query.addParameter(name, value);
+  if (wait) query = query.waitForNonStaleResults(30_000);
+  return query.all();
+}
+```
+
+</TabItem>
+</Tabs>
+
+The driver passed in is an idle driver with its position. The function also records the query and how long it took, for the side panel of the map.
+
+The query answers "what is near". Which of those trips the driver wants is the application's business: in the sample a rational driver considers only the trips that no other trip beats on both pickup distance and fare, a homebody tries the trips in its home barrio first, and a scattered driver tries them in random order. Radius queries are one of several spatial shapes RavenDB supports. For polygons, WKT and reverse lookups, see [Spatial Search in RavenDB](/guides/spatial-search-in-ravendb).
+
+## One winner per trip: optimistic concurrency
+
+### The race
+
+Two idle drivers a few blocks apart get overlapping answers from that query, and both may want the same trip. Idle drivers decide concurrently, so the two claims really do run at the same time. Exactly one of them may win, and the loser must end up exactly as it was: idle, with no trip.
+
+### The claim
+
+<Tabs groupId="sample-language">
+<TabItem value="csharp" label="C#">
+
+```csharp
+// Exactly one agent wins a request: optimistic concurrency rejects every
+// other writer. free is an idle driver with its position, and trip one of
+// the open trips around it.
+static async Task<bool> Claim(Free free, Trip trip, List<Trip> trips)
+{
+    var better = Dominators(trip, trips).MinBy(o => o.Km);
+    var regret = better == null ? 0.0 : Math.Round(trip.Km - better.Km, 2);
+    var ride = await FindRoute([[free.Lat, free.Lng],
+                                [trip.Lat, trip.Lng],
+                                [trip.DestLat, trip.DestLng]]);
+    using var session = store.OpenAsyncSession();
+    session.Advanced.OptimisticConcurrencyMode =
+        OptimisticConcurrencyMode.Writes;
+    var request = await session.LoadAsync<Request>(trip.Id);
+    var driver = await session.LoadAsync<Driver>(free.Id);
+    // Optimistic concurrency rejects only writes made after these loads.
+    // A trip claimed before them already reads as taken here.
+    if (request.State != "open" || driver.Status != "idle")
+        return false;
+    request.State = "assigned";
+    request.Driver = free.Id;
+    request.Persona = driver.Persona;
+    request.WaitSecs = tick - request.CreatedAt;
+    request.PassedUp = better?.Id;
+    request.RegretKm = regret;
+    driver.Status = "pickup";
+    driver.Request = trip.Id;
+    driver.Zone = null;
+    driver.Route = ride.Path;
+    driver.DepartedAt = tick;
+    driver.PickupAtM = ride.PickupM;
+    driver.RouteM = ride.TotalM;
+    try
+    {
+        await session.SaveChangesAsync();
+        return true;
+    }
+    catch (ConcurrencyException)
+    {
+        return false;
+    }
+}
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python
+def claim(free, trip, trips):
+    """Exactly one agent wins a request: optimistic concurrency rejects every
+    other writer. free is an idle driver with its position, and trip one of
+    the open trips around it."""
+    better = min(dominators(trip, trips), key=lambda o: o["km"], default=None)
+    regret = round(trip["km"] - better["km"], 2) if better else 0.0
+    request_id, driver_id = trip["@metadata"]["@id"], free["id"]
+    ride = route([(free["Lat"], free["Lng"]),
+                  (trip["Lat"], trip["Lng"]),
+                  (trip["DestLat"], trip["DestLng"])])
+    with store.open_session() as session:
+        session.advanced.optimistic_concurrency_mode = (
+            OptimisticConcurrencyMode.WRITES)
+        request = session.load(request_id, dict)
+        driver = session.load(driver_id, dict)
+        # Optimistic concurrency rejects only writes made after these loads.
+        # A trip claimed before them already reads as taken here.
+        if request["State"] != "open" or driver["Status"] != "idle":
+            return False
+        request.update(State="assigned", Driver=driver_id,
+                       Persona=driver["Persona"],
+                       WaitSecs=sim["tick"] - request["CreatedAt"],
+                       PassedUp=better["@metadata"]["@id"] if better else None,
+                       RegretKm=regret)
+        driver.update(Status="pickup", Request=request_id, Zone=None,
+                      Route=ride.path, DepartedAt=sim["tick"],
+                      PickupAtM=ride.pickup_m, RouteM=ride.total_m)
+        try:
+            session.save_changes()
+            return True
+        except ConcurrencyException:
+            return False
+```
+
+</TabItem>
+<TabItem value="typescript" label="TypeScript">
+
+```typescript
+// Exactly one agent wins a request: optimistic concurrency rejects every
+// other writer. free is an idle driver with its position, and trip one of
+// the open trips around it.
+async function claim(free: Free, trip: Trip, trips: Trip[]) {
+  const better = dominators(trip, trips).sort((a, b) => a.km - b.km)[0];
+  const regret = better ? round(trip.km - better.km, 2) : 0;
+  const ride = await route([[free.Lat, free.Lng],
+                            [trip.Lat, trip.Lng],
+                            [trip.DestLat, trip.DestLng]]);
+  const session = store.openSession();
+  session.advanced.optimisticConcurrencyMode = "Writes";
+  const request = await session.load(trip.id, Request);
+  const driver = await session.load(free.id, Driver);
+  // Optimistic concurrency rejects only writes made after these loads.
+  // A trip claimed before them already reads as taken here.
+  if (request?.State !== "open" || driver?.Status !== "idle")
+    return false;
+  Object.assign(request, { State: "assigned", Driver: free.id,
+                           Persona: driver.Persona,
+                           WaitSecs: sim.tick - request.CreatedAt,
+                           PassedUp: better ? better.id : null,
+                           RegretKm: regret });
+  Object.assign(driver, { Status: "pickup", Request: trip.id, Zone: null,
+                          Route: ride.path, DepartedAt: sim.tick,
+                          PickupAtM: ride.pickupM, RouteM: ride.totalM });
+  try {
+    await session.saveChanges();
+    return true;
+  } catch (e) {
+    if ((e as Error).name === "ConcurrencyException") return false;
+    throw e;
+  }
+}
+```
+
+</TabItem>
+</Tabs>
+
+A few names come from outside the function. The route comes from the street router: the way from the taxi to the pickup and on to the destination. The dominators are the open trips that beat this one on both pickup distance and fare, and `better` and `regret` record the nearest of them and what passing it up cost. The tick is the simulation's clock, one per second.
+
+The session does four things here, and each one carries part of the guarantee:
+
+1. It loads the request and the driver, and remembers the change vector each one had.
+2. Both documents change in memory. Nothing has reached the database yet.
+3. Saving the session sends both documents as one transaction: both are stored or neither is. A trip can't be assigned to a driver whose own document doesn't know about it.
+4. Because the optimistic concurrency mode is `Writes`, the save also carries the remembered change vectors. If another driver saved the request first, its change vector no longer matches, and RavenDB rejects the whole transaction with a `ConcurrencyException`.
+
+Nothing is locked at any point. There's no lock to wait for, to time out, or to be left behind by a process that died between the load and the save. The cost of a collision is paid only when one happens, and only by the loser.
+
+<Image img={require("./assets/live-dispatch-3.webp")} alt="The tour card over the map shows the claim function with the optimistic concurrency setting highlighted. In the side panel, the counter of lost claim races reads 353"/>
+
+### What the loser does
+
+A driver that loses a claim tries its next choice, up to three trips in its order of preference:
+
+<Tabs groupId="sample-language">
+<TabItem value="csharp" label="C#">
+
+```csharp
+static async Task Decide(Free free)
+{
+    var trips = await NearbyTrips(free);
+    foreach (var trip in Preferences(free, trips).Take(3).ToList())
+    {
+        if (await Claim(free, trip, trips))
+            return;
+        trips.Remove(trip);  // another driver won it, so it is no longer a trip this driver passes up
+        lock (races)
+        {
+            conflicts++;
+            races.Enqueue(new Race(tick, free.Id, trip.Id, trip.Lat, trip.Lng));
+            if (races.Count > 30)
+                races.Dequeue();
+        }
+    }
+}
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python
+def decide(free):
+    """An idle driver tries up to three of the trips around it, in its order of preference."""
+    trips = nearby_trips(free)
+    for trip in preferences(free, trips)[:3]:
+        if claim(free, trip, trips):
+            return
+        trips.remove(trip)  # another driver won it, so it is no longer a trip this driver passes up
+        with lock:
+            sim["conflicts"] += 1
+            races.append({"tick": sim["tick"], "driver": free["id"], "request": trip["@metadata"]["@id"], "lat": trip["Lat"], "lng": trip["Lng"]})
+```
+
+</TabItem>
+<TabItem value="typescript" label="TypeScript">
+
+```typescript
+async function decide(free: Free) {
+  const trips = await nearbyTrips(free);
+  for (const trip of preferences(free, trips).slice(0, 3)) {
+    if (await claim(free, trip, trips)) return;
+    trips.splice(trips.indexOf(trip), 1);  // another driver won it, so it is no longer a trip this driver passes up
+    sim.conflicts++;
+    races.push({ tick: sim.tick, driver: free.id, request: trip.id, lat: trip.Lat, lng: trip.Lng });
+    if (races.length > 30) races.shift();
+  }
+}
+```
+
+</TabItem>
+</Tabs>
+
+The nearby trips come from the nearest-trips query, and the driver's preferences put them in its order. A lost claim is counted and remembered for a few ticks, which is how the map can mark the trip and name the driver that lost it. If all three are gone, the driver stays idle and asks again a second later, against a fresh answer. In the run in the first screenshot, 3,794 ticks in, drivers had claimed 1,349 trips and lost 345 claims: either the trip was already taken when the driver loaded it, or the save was rejected.
+
+### Why the claim needs positions out of the document
+
+The claim is where the first decision in this guide pays off. The save carries the driver's change vector as well as the request's. If positions lived in the driver document, a position write that landed between a claim's load and its save would move that change vector and fail the claim, though no other driver wanted the trip. With positions in a time series, the driver's change vector moves only when the taxi's work changes, which is exactly the kind of change a claim should collide with. The one exception comes once per taxi, when the first rollup adds `Position@PerMinute` to the document's list of series.
+
+## Pickups and drop-offs are patches
+
+When a taxi reaches its pickup or its destination, two documents change a little: the request moves to its next state and the driver gets a new status. Neither document is loaded into a session and saved back. Advancing the trips calls this function for every taxi, and it sends patches in the same transaction as the tick's positions:
+
+<Tabs groupId="sample-language">
+<TabItem value="csharp" label="C#">
+
+```csharp
+// Where a driver is now, and its status. An idle driver goes round its
+// loop. A trip that reached its pickup or its end is patched: only the
+// changed fields travel, when the caller saves the session.
+static async Task<(double[] Point, string Status)> Advance(
+    IAsyncDocumentSession session, string driverId, Driver driver)
+{
+    var gone = Traveled(driver);
+    if (driver.Status == "idle")
+        return (Walk(driver.Route, gone % Math.Max(driver.RouteM, 1)).Point,
+                "idle");
+    var here = Walk(driver.Route, gone).Point;
+    var status = gone >= driver.RouteM ? "idle"
+        : gone >= driver.PickupAtM ? "riding"
+        : "pickup";
+    if (status == driver.Status)
+        return (here, status);
+    var state = status == "idle" ? "done" : "riding";
+    session.Advanced.Patch(driver.Request, (Request r) => r.State, state);
+    session.Advanced.Patch(driverId, (Driver d) => d.Status, status);
+    if (status == "idle")
+    {
+        var loop = await Cruise(here);
+        session.Advanced.Patch(driverId, (Driver d) => d.Request, null);
+        session.Advanced.Patch(driverId, (Driver d) => d.Zone, ZoneOf(here));
+        session.Advanced.Patch(driverId, (Driver d) => d.Route, loop.Path);
+        session.Advanced.Patch(driverId, (Driver d) => d.RouteM, loop.TotalM);
+        session.Advanced.Patch(driverId, (Driver d) => d.DepartedAt, tick);
+    }
+    return (here, status);
+}
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python
+def advance(session, driver_id, driver):
+    """Where a driver is now, and its status. An idle driver goes round its
+    loop. A trip that reached its pickup or its end is patched: only the
+    changed fields travel, when the caller saves the session."""
+    gone = traveled(driver)
+    if driver["Status"] == "idle":
+        return walk(driver["Route"], gone % max(driver["RouteM"], 1))[0], "idle"
+    here = walk(driver["Route"], gone)[0]
+    if gone >= driver["RouteM"]:
+        status = "idle"
+    elif gone >= driver["PickupAtM"]:
+        status = "riding"
+    else:
+        status = "pickup"
+    if status == driver["Status"]:
+        return here, status
+    state = "done" if status == "idle" else "riding"
+    session.advanced.patch(driver["Request"], "State", state)
+    session.advanced.patch(driver_id, "Status", status)
+    if status == "idle":
+        loop = cruise(here)
+        session.advanced.patch(driver_id, "Request", None)
+        session.advanced.patch(driver_id, "Zone", zone_of(here))
+        session.advanced.patch(driver_id, "Route", loop.path)
+        session.advanced.patch(driver_id, "RouteM", loop.total_m)
+        session.advanced.patch(driver_id, "DepartedAt", sim["tick"])
+    return here, status
+```
+
+</TabItem>
+<TabItem value="typescript" label="TypeScript">
+
+```typescript
+// Where a driver is now, and its status. An idle driver goes round its
+// loop. A trip that reached its pickup or its end is patched: only the
+// changed fields travel, when the caller saves the session.
+async function advance(session: IDocumentSession, driverId: string,
+                       driver: Driver): Promise<[Point, string]> {
+  const gone = traveled(driver);
+  if (driver.Status === "idle")
+    return [walk(driver.Route!, gone % Math.max(driver.RouteM, 1))[0], "idle"];
+  const [here] = walk(driver.Route!, gone);
+  const status = gone >= driver.RouteM ? "idle"
+    : gone >= driver.PickupAtM ? "riding"
+    : "pickup";
+  if (status === driver.Status)
+    return [here, status];
+  const state = status === "idle" ? "done" : "riding";
+  session.advanced.patch(driver.Request!, "State", state);
+  session.advanced.patch(driverId, "Status", status);
+  if (status === "idle") {
+    const loop = await cruise(here);
+    session.advanced.patch(driverId, "Request", null);
+    session.advanced.patch(driverId, "Zone", zoneOf(here));
+    session.advanced.patch(driverId, "Route", loop.path);
+    session.advanced.patch(driverId, "RouteM", loop.totalM);
+    session.advanced.patch(driverId, "DepartedAt", sim.tick);
+  }
+  return [here, status];
+}
+```
+
+</TabItem>
+</Tabs>
+
+The first half writes nothing. The distance the taxi has covered comes from the ticks since it set off, and a walk along the stored route finds that point. A free taxi stops there: it goes round its loop, so its distance wraps at the loop's length. The second half runs only when a busy taxi's distance crosses the pickup or the end of the route. At a drop-off it also stores the loop the free taxi drives next. A patch names a document, a field and a value, and RavenDB applies it on the server. Only the changed fields travel, so marking a pickup doesn't send a route of several hundred points back to the database it came from.
+
+## Statistics without a batch job: map-reduce indexes
+
+### Record the fact when it is known
+
+The drivers in the sample aren't all rational, and that gives the data a question worth asking. A trip is dominated for a driver when another open trip has both a shorter pickup and a higher fare. A rational driver never takes a dominated trip. A homebody or a scattered driver sometimes does.
+
+Whether a choice was dominated is only knowable at the moment of the claim, when the driver's alternatives are in hand, so the claim writes it into the request: `PassedUp` is the id of the better trip the driver passed up, and `RegretKm` is the extra pickup distance that choice cost. These are the fields of a request that a scattered driver took:
+
+```json
+{
+    "Lat": -34.61916096876617,
+    "Lng": -58.36947225763769,
+    "DestLat": -34.59275337113425,
+    "DestLng": -58.36656588519116,
+    "Zone": "San Telmo",
+    "Fare": 6615,
+    "Driver": "drivers/9",
+    "Persona": "scattered",
+    "PassedUp": "requests/453",
+    "RegretKm": 2.08,
+    "CreatedAt": 990,
+    "WaitSecs": 36,
+    "State": "done"
+}
+```
+
+### Let an index add it up
+
+`Requests/ByPersona` turns those facts into totals per driver type. The map emits one small row for each request a driver has claimed, and the reduce groups the rows by driver type and adds them up. The reduce returns the same fields the map emits, because RavenDB reduces in steps and feeds reduced rows back into the reduce:
+
+<Tabs groupId="sample-language">
+<TabItem value="csharp" label="C#">
+
+```csharp
+public class Requests_ByPersona : AbstractIndexCreationTask<Request, Requests_ByPersona.Result>
+{
+    public class Result { public string Persona; public int Trips, Dominated; public double RegretKm; }
+
+    public Requests_ByPersona()
+    {
+        Map = requests =>
+            from r in requests
+            where r.Persona != null
+            select new
+            {
+                r.Persona,
+                Trips = 1,
+                Dominated = r.PassedUp != null ? 1 : 0,
+                r.RegretKm
+            };
+        Reduce = results =>
+            from x in results
+            group x by x.Persona into g
+            select new
+            {
+                Persona = g.Key,
+                Trips = g.Sum(x => x.Trips),
+                Dominated = g.Sum(x => x.Dominated),
+                RegretKm = g.Sum(x => x.RegretKm)
+            };
+    }
+}
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python
+class Requests_ByPersona(AbstractIndexCreationTask):
+    def __init__(self):
+        super().__init__()
+        self.map = inspect.cleandoc("""
+            from r in docs.Requests
+            where r.Persona != null
+            select new {
+                r.Persona,
+                Trips = 1,
+                Dominated = r.PassedUp != null ? 1 : 0,
+                r.RegretKm
+            }""")
+        self.reduce = inspect.cleandoc("""
+            from x in results
+            group x by x.Persona into g
+            select new {
+                Persona = g.Key,
+                Trips = g.Sum(x => x.Trips),
+                Dominated = g.Sum(x => x.Dominated),
+                RegretKm = g.Sum(x => x.RegretKm)
+            }""")
+```
+
+</TabItem>
+<TabItem value="typescript" label="TypeScript">
+
+```typescript
+class Requests_ByPersona extends AbstractJavaScriptIndexCreationTask<Request> {
+  constructor() {
+    super();
+    this.map(Request, r => r.Persona == null ? [] : {
+      Persona: r.Persona,
+      Trips: 1,
+      Dominated: r.PassedUp != null ? 1 : 0,
+      RegretKm: r.RegretKm,
+    });
+    this.reduce(results => results.groupBy(x => x.Persona).aggregate(g => ({
+      Persona: g.key,
+      Trips: g.values.reduce((sum, x) => sum + x.Trips, 0),
+      Dominated: g.values.reduce((sum, x) => sum + x.Dominated, 0),
+      RegretKm: g.values.reduce((sum, x) => sum + x.RegretKm, 0),
+    })));
+  }
+}
+```
+
+</TabItem>
+</Tabs>
+
+RavenDB stores one reduced row per group and, when a request changes, updates only that request's group. The map page reads the result with `from index 'Requests/ByPersona'`, a query that returns one row per driver type, at most three, however many requests there are.
+
+In the run in the first screenshot, rational drivers had taken 839 trips and none was dominated, homebodies 262 trips with 11% dominated, and scattered drivers 248 trips with 42% dominated and 97.8 km of extra pickups. No job computed that. `Requests/ByZone` and `Drivers/ByZone` count requests and idle drivers per barrio the same way.
+
+## The index proposes, the document decides
+
+RavenDB updates indexes in the background, after the write that changed a document has returned. A query can therefore be a moment behind the documents, and a design that treats a query result as the truth will, now and then, act on a trip that's already gone. The sample handles that in three places, and the rule is the same in all three: use the index to find candidates, and let the document have the last word.
+
+The nearest-trips query waits. It's the only query the simulation runs that waits for non-stale results, which asks RavenDB to answer only when the index has caught up, for up to 30 seconds.
+
+The claim checks again. Waiting narrows the gap and can't close it, because another driver can take the trip after the query returns. So the claim loads the request, and a load reads the document itself, never an index. It returns early if the trip is no longer open, and the change vector covers the time between that load and the save.
+
+The expiry checks inside the server. Once a second, one patch by query marks every request left open for 90 seconds as lost:
+
+```sql
+from Requests as r
+where r.State = 'open' and r.CreatedAt < $t
+update {
+    if (r.State === 'open') r.State = 'lost';
+}
+```
+
+<Tabs groupId="sample-language">
+<TabItem value="csharp" label="C#">
+
+```csharp
+// Marks lost every request left open for Patience ticks. The server runs the patch in the background, and this
+// returns the operation without waiting for it. The automatic index behind the where clause can trail the newest
+// writes. Allowing a stale index lets the patch run anyway, which is safe because the script checks each document
+// itself, and a request the index has not reached yet is caught on a later tick.
+static Task<Operation> ExpireStaleRequests() =>
+    store.Operations.SendAsync(new PatchByQueryOperation(new IndexQuery
+    {
+        Query = Expire, QueryParameters = new Parameters { ["t"] = tick - Patience },
+    }, new QueryOperationOptions { AllowStale = true }));
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python
+def expire_stale_requests():
+    """Marks lost every request left open for PATIENCE ticks. The server runs the patch in the background, and this
+    returns the operation without waiting for it. The automatic index behind the where clause can trail the newest
+    writes. Allowing a stale index lets the patch run anyway, which is safe because the script checks each document
+    itself, and a request the index has not reached yet is caught on a later tick."""
+    expire = IndexQuery(EXPIRE)
+    expire.query_parameters = {"t": sim["tick"] - PATIENCE}
+    return store.operations.send_async(PatchByQueryOperation(expire, QueryOperationOptions(allow_stale=True)))
+```
+
+</TabItem>
+<TabItem value="typescript" label="TypeScript">
+
+```typescript
+// Marks lost every request left open for PATIENCE ticks. The server runs the patch in the background, and this
+// returns the operation without waiting for it. The automatic index behind the where clause can trail the newest
+// writes. Allowing a stale index lets the patch run anyway, which is safe because the script checks each document
+// itself, and a request the index has not reached yet is caught on a later tick.
+async function expireStaleRequests() {
+  const expire = new IndexQuery(EXPIRE);
+  expire.queryParameters = { t: sim.tick - PATIENCE } as Record<string, any>;  // the client types parameter values as objects
+  const options = { allowStale: true } as QueryOperationOptions;  // the client types every option as required
+  return store.operations.send(new PatchByQueryOperation(expire, options));
+}
+```
+
+</TabItem>
+</Tabs>
+
+The first two lines of the statement are an ordinary query, and `update` runs a script on each matching document inside the server, so the documents never travel to the application and back. The script repeats the test on the document it's about to change, so a trip that a driver claimed a moment ago is left alone even if the index still lists it as open. That check is what lets the patch be sent with stale results allowed. Without that option the C# and Node.js clients ask the server to refuse an index that is behind the documents, as it often is right after a write, and the tick would fail instead of marking anything lost. The tick waits for the operation before any driver looks for a trip, so no driver claims a trip that is being marked lost.
+
+The map's own reads don't wait at all. A counter that's a moment behind is fine on a dashboard, and it would be a bad reason to slow one down.
+
+## What this design costs
+
+- One node. The sample runs a single RavenDB node, and the claim's check happens on the node that takes the save. If claims for the same trip could reach different nodes of a cluster, a [cluster-wide transaction](https://docs.ravendb.net/7.2/client-api/session/cluster-transaction/overview) is the feature that keeps "one winner" true across them.
+- Waiting has a price. A query that waits for its index returns later when the database is busy writing. In the run behind this guide, 99 nearest-trips queries in 100 came back within 25 milliseconds while the machine had nothing else to do, and the slowest took 79 milliseconds. While the same machine was also building and testing code, a few took over a second. The side panel of the map shows the time of the latest one.
+- The route lives in the driver document. It's written once per trip, and every read of the fleet returns it with the driver. That suits a map that draws every route every second, and a fleet that rarely needs the route would keep it elsewhere.
+- A rollup isn't a path. The per-minute summary keeps an average point and a bounding box. Anything that needs the trail itself has to read the raw series before retention removes it.
+- It's a simulation. Fifteen drivers run inside one process, taxis drive at about twenty times a city taxi's speed, and there's no traffic model. The sample shows how the features fit together and makes no claim about throughput at the size of a real fleet.
+
+## Summary
+
+A dispatch backend is four workloads on the same data, and in the RavenDB Taxis sample each of them is one RavenDB feature:
+
+- Positions go to a `Position` time series, so a moving taxi never rewrites its document, no change vector moves and no index has work to do.
+- One query with `include` reads every driver with its latest positions, and time series policies keep two minutes of raw positions and a per-minute rollup for a day.
+- A spatial index and one RQL query find the open trips within a radius of a free driver, nearest first.
+- A claim loads the request and the driver, changes both, and saves them as one transaction with optimistic concurrency, so exactly one driver wins each trip and nothing is locked.
+- Pickups and drop-offs are patches in the same transaction as the tick's positions, so only the changed fields travel.
+- The claim records what it knows, the trip passed up and what it cost, and map-reduce indexes keep the totals per driver type and per barrio up to date with no batch job.
+- Indexes can be a moment behind, so the index finds candidates and the document decides: the query waits, the claim loads and checks, and the patch by query tests each document again.
