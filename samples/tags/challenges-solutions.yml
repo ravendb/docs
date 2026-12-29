@@ -46,3 +46,5 @@ multi-tenant-data-access:
     label: "Multi-Tenant Data Access"
 testable-data-access:
     label: "Testable Data Access"
+proximity-matching:
+    label: "Proximity Matching"
