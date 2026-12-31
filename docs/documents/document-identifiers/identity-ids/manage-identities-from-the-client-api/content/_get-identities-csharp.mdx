@@ -1,0 +1,105 @@
+import Admonition from '@theme/Admonition';
+import Panel from '@site/src/components/Panel';
+import Tabs from '@theme/Tabs';
+import TabItem from '@theme/TabItem';
+
+<Admonition type="note" title="">
+
+* Use `GetIdentitiesOperation` to get the current counter value of every identity prefix in the database.  
+  Use it to check a counter's current value before you
+  [seed the counter](../../../../../documents/document-identifiers/identity-ids/manage-identities-from-the-client-api/seed-identity.mdx).
+
+* You can also view identity values in Studio. See [Manage identities from Studio](../../../../../documents/document-identifiers/identity-ids/manage-identities-from-studio.mdx).  
+  To learn how identity counters generate document IDs, see [Identity IDs](../../../../../documents/document-identifiers/identity-ids/overview.mdx).
+
+* In this article:
+   * [Get identities operation](#get-identities-operation)
+   * [Syntax](#syntax)
+
+</Admonition>
+
+<Panel heading="Get identities operation">
+
+The operation returns a `Dictionary<string, long>` keyed by the lowercased prefix followed by a pipe,  
+such as `companies|`.
+
+Run each example independently against a fresh database with the default ID separator (`/`).  
+The save creates `companies/1`, and the operation returns `1` for `companies|`.
+
+<Tabs groupId='languageSyntax'>
+<TabItem value="Sync" label="Sync">
+```csharp
+using Raven.Client.Documents.Operations.Identities;
+
+// Create a document with an identity ID:
+// ======================================
+
+using (var session = store.OpenSession())
+{
+    // Request the server to generate an identity ID for the new document. Pass:
+    //   * The entity to store
+    //   * The identity prefix followed by a pipe (|)
+    session.Store(new Company { Name = "RavenDB" }, "companies|");
+
+    session.SaveChanges();
+}
+
+// Get identities information:
+// ===========================
+
+// Define the get identities operation
+var getIdentitiesOp = new GetIdentitiesOperation();
+
+// Execute the operation by passing it to Maintenance.Send
+Dictionary<string, long> identities = store.Maintenance.Send(getIdentitiesOp);
+
+// Results
+var latestIdentityValue = identities["companies|"]; // 1 in a fresh database
+```
+</TabItem>
+<TabItem value="Async" label="Async">
+```csharp
+using Raven.Client.Documents.Operations.Identities;
+
+// Create a document with an identity ID:
+// ======================================
+
+using (var asyncSession = store.OpenAsyncSession())
+{
+    // Request the server to generate an identity ID for the new document. Pass:
+    //   * The entity to store
+    //   * The identity prefix followed by a pipe (|)
+    await asyncSession.StoreAsync(new Company { Name = "RavenDB" }, "companies|");
+
+    await asyncSession.SaveChangesAsync();
+}
+
+// Get identities information:
+// ===========================
+
+// Define the get identities operation
+var getIdentitiesOp = new GetIdentitiesOperation();
+
+// Execute the operation by passing it to Maintenance.SendAsync
+Dictionary<string, long> identities = await store.Maintenance.SendAsync(getIdentitiesOp);
+
+// Results
+var latestIdentityValue = identities["companies|"]; // 1 in a fresh database
+```
+</TabItem>
+</Tabs>
+
+</Panel>
+
+<Panel heading="Syntax">
+
+```csharp
+public GetIdentitiesOperation();
+```
+<br/>
+
+| Return value | Type                       | Description                                                                                                                                   |
+| ------------ | -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| Identities   | `Dictionary<string, long>` | Maps each identity prefix in the database to its current counter value.<br/>Each key is the lowercased prefix followed by a pipe, such as `companies\|`. |
+
+</Panel>

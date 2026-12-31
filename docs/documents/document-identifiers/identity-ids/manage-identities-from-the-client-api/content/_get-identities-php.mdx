@@ -1,0 +1,75 @@
+import Admonition from '@theme/Admonition';
+import Panel from '@site/src/components/Panel';
+
+<Admonition type="note" title="">
+
+* Use `GetIdentitiesOperation` to get the current counter value of every identity prefix in the database.  
+  Use it to check a counter's current value before you
+  [seed the counter](../../../../../documents/document-identifiers/identity-ids/manage-identities-from-the-client-api/seed-identity.mdx).
+
+* You can also view identity values in Studio. See [Manage identities from Studio](../../../../../documents/document-identifiers/identity-ids/manage-identities-from-studio.mdx).  
+  To learn how identity counters generate document IDs, see [Identity IDs](../../../../../documents/document-identifiers/identity-ids/overview.mdx).
+
+* In this article:
+   * [Get identities operation](#get-identities-operation)
+   * [Syntax](#syntax)
+
+</Admonition>
+
+<Panel heading="Get identities operation">
+
+The operation returns an associative array keyed by the lowercased prefix followed by a pipe,  
+such as `companies|`.
+
+Run the example against a fresh database with the default ID separator (`/`).  
+The save creates `companies/1`, and the operation returns `1` for `companies|`.
+
+```php
+use RavenDB\Documents\Operations\Identities\GetIdentitiesOperation;
+
+// Create a document with an identity ID:
+// ======================================
+
+$session = $store->openSession();
+try {
+    $company = new Company();
+    $company->setName("RavenDB");
+
+    // Request the server to generate an identity ID for the new document. Pass:
+    //   * The entity to store
+    //   * The identity prefix followed by a pipe (|)
+    $session->store($company, "companies|");
+
+    $session->saveChanges();
+} finally {
+    $session->close();
+}
+
+// Get identities information:
+// ===========================
+
+// Define the get identities operation
+$getIdentitiesOp = new GetIdentitiesOperation();
+
+// Execute the operation by passing it to maintenance()->send
+/** @var array<string, int> $identities */
+$identities = $store->maintenance()->send($getIdentitiesOp);
+
+// Results
+$latestIdentityValue = $identities["companies|"]; // 1 in a fresh database
+```
+
+</Panel>
+
+<Panel heading="Syntax">
+
+```php
+$getIdentitiesOp = new GetIdentitiesOperation();
+```
+<br/>
+
+| Return value | Type                 | Description                                                                                                                                              |
+| ------------ | -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Identities   | `array<string, int>` | Maps each identity prefix in the database to its current counter value.<br/>Each key is the lowercased prefix followed by a pipe, such as `companies\|`. |
+
+</Panel>

@@ -1,0 +1,436 @@
+import Admonition from '@theme/Admonition';
+import Panel from '@site/src/components/Panel';
+import ContentFrame from '@site/src/components/ContentFrame';
+import Tabs from '@theme/Tabs';
+import TabItem from '@theme/TabItem';
+
+<Admonition type="note" title="">
+
+* An **identity ID** is a document ID that RavenDB generates by combining a prefix you supply with the next number from that prefix's counter.
+  All nodes and shards of the database share that counter.
+
+* Example ID: `users/1`
+
+* For rules that apply to all document IDs, including length limits and case sensitivity,
+  see the [Document ID overview](../../../../documents/document-identifiers/overview.mdx).
+
+* In this article:
+   * [Identity ID overview](#identity-id-overview)
+   * [Identity ID generation](#identity-id-generation)
+   * [Allocate an identity value before saving](#allocate-an-identity-value-before-saving)
+   * [Manage identity values](#manage-identity-values)
+   * [Identity IDs with bulk insert and import](#identity-ids-with-bulk-insert-and-import)
+   * [Use low-level commands](#use-low-level-commands)
+   * [Create a document with an identity ID in Studio](#create-a-document-with-an-identity-id-in-studio)
+
+</Admonition>
+
+<Panel heading="Identity ID overview">
+
+* **Assigned by**  
+  You supply the prefix. RavenDB builds the full ID using the next number in that prefix's counter.
+
+* **Description**  
+  * To request an identity ID for a new document in a session, supply a prefix followed by a pipe (`|`).  
+    For example, `users|` requests an ID with the prefix `users`.  
+  * For each prefix in a database, RavenDB keeps one counter in the cluster state.  
+    All nodes and shards of that database share the counter.  
+  * When you call `SaveChanges`, RavenDB replaces the pipe with the database's effective [ID separator](../../../../documents/document-identifiers/customizing-the-document-id-separator.mdx)  
+    (`/` by default) and appends the next number from that counter.  
+  * If you need both a shared sequence and the full ID before saving, see [Allocate an identity value before saving](#allocate-an-identity-value-before-saving).
+
+* **When to use**  
+  Use identity IDs when your application needs a shared sequence and can tolerate gaps.  
+  For example, use `tickets|` to number support tickets created on different nodes.  
+  Advancing an identity counter requires Raft consensus.  
+  See [Identity ID generation](#identity-id-generation) to learn how RavenDB allocates numbers and why stored IDs can have gaps.
+
+* **Example**  
+  Set the entity's string `Id` property to `users|`, or pass `users|` to `Store`.  
+  With the default separator, this can produce `users/1`.  
+  After `SaveChanges`, call `session.Advanced.GetDocumentId(user)` to retrieve the full ID.
+
+    <Tabs groupId='languageSyntax'>
+    <TabItem value="Set the Id property" label="Set the Id property">
+    ```csharp
+    using (var session = store.OpenSession())
+    {
+        var user = new User { Name = "Jane", Id = "users|" };
+        session.Store(user);
+    
+        session.SaveChanges();
+        var id = session.Advanced.GetDocumentId(user); // e.g. "users/1"
+    }
+    ```
+    </TabItem>
+    <TabItem value="Pass the ID to Store" label="Pass the ID to Store">
+    ```csharp
+    using (var session = store.OpenSession())
+    {
+        var user = new User { Name = "Jane" };
+        session.Store(user, "users|");
+    
+        session.SaveChanges();
+        var id = session.Advanced.GetDocumentId(user); // e.g. "users/1"
+    }
+    ```
+    </TabItem>
+    </Tabs>
+
+* **Consider another ID type when**
+  * You want `Store` to generate the full ID automatically, for example to reference a new customer from an order in the same session.
+    Use a [HiLo ID](../../../../documents/document-identifiers/hilo-ids.mdx) if a shared sequence is optional.
+  * You want RavenDB to generate the ID when you save in a single-node transaction, and a shared sequence is optional.
+    Use a [Server-side ID](../../../../documents/document-identifiers/server-side-ids.mdx).
+    A server-side ID can still be generated when the cluster cannot reach consensus, if the node can accept the single-node write.
+  * You already have a stable value that uniquely identifies the document, such as an order number from another system.
+    Use a [Semantic ID](../../../../documents/document-identifiers/semantic-ids.mdx).
+  * You plan to combine documents from multiple databases that generate IDs independently.  
+    Each database keeps its own identity counters, so `users/1` can exist in more than one of them.
+    Use a [GUID](../../../../documents/document-identifiers/guids.mdx).
+
+</Panel>
+
+<Panel heading="Identity ID generation">
+
+**Prefixes and casing**:  
+Identity prefixes are case-insensitive, so `users|` and `Users|` share a counter.  
+The generated ID keeps the casing you supplied. For example, `Users|` can produce `Users/3`.  
+You can choose a prefix independently of the document's collection name.
+
+---
+
+**Counter values**:
+    
+* If a prefix has no counter yet, the first number RavenDB allocates is `1`.  
+  If a counter exists, RavenDB adds `1` to it and allocates the new value.
+    
+* You can seed a new or existing counter to one less than the number you want RavenDB to allocate next.  
+  When you seed a counter, you can set it to a positive integer, `0`, or a negative integer.  
+  For example, if the `users|` counter is `-3`, the next four identity IDs generated for that prefix are  
+  `users/-2`, `users/-1`, `users/0`, and `users/1` with the default `/` separator.  
+  See [Seed a counter from the Client API](../../../../documents/document-identifiers/identity-ids/manage-identities-from-the-client-api/seed-identity.mdx)
+  and [Set a counter in Studio](../../../../documents/document-identifiers/identity-ids/manage-identities-from-studio.mdx).
+    
+* Lowering a counter through the Client API or Studio can cause RavenDB to generate an ID that an existing document already uses.
+  See [ID collisions](#id-collisions) below for how each transaction mode handles a collision.
+    
+---
+    
+**ID allocation and write order**:
+
+* RavenDB batches all identity ID allocations for a `SaveChanges` request into a single Raft command.  
+  It applies the committed command to advance the counters atomically before writing the documents.  
+  Concurrent requests for the same prefix receive distinct numbers.
+    
+* The following diagram shows two nodes using the same `users|` counter to generate `users/1` and `users/2`.
+    ![identity request flow](../assets/identity-request-flow.png)
+    
+* RavenDB allocates the number and writes the document in separate steps, so the writes can finish in a different order from the allocations.
+  For example, RavenDB can save `users/5` before `users/4`, whether the requests go to the same node or to different nodes.
+
+---
+
+**Cluster-wide transactions**:  
+When you request identity IDs in a [cluster-wide transaction](../../../../client-api/session/cluster-transaction/overview.mdx),
+RavenDB allocates the identity numbers in one Raft command, then submits the transaction in another.
+The counter stays advanced even if the transaction fails.  
+See [ID collisions](#id-collisions) for how cluster-wide transactions handle an existing ID.
+
+---
+    
+**Cluster quorum**:  
+Allocating identity values requires Raft consensus from a majority of the cluster's [voting members](../../../../server/clustering/rachis/cluster-topology.mdx#nodes-states-and-types).  
+A single-node cluster can reach consensus on its own. If the cluster cannot reach consensus on the allocation,  
+the entire `SaveChanges` request fails before RavenDB writes any of its documents.
+
+---
+    
+**Gaps in stored IDs**:  
+If the save for `users/3` fails after allocation, the stored IDs can be `users/1`, `users/2`, and `users/4`.  
+Unused allocations and deleted documents can also leave gaps.
+
+---
+    
+**ID collisions**: <a id="id-collisions" />  
+
+* In a **single-node transaction**, if a document with the generated ID already exists on the node handling the write,
+  `SaveChanges` throws a `ConcurrencyException`.
+  In a non-sharded database, the collision rolls back the entire batch.
+  In a sharded database, RavenDB runs each shard's part of the batch in a separate transaction by default.
+  A collision rolls back the writes on that shard, and writes to other shards can still succeed.
+    
+* In a **cluster-wide transaction**, if [atomic guards](../../../../compare-exchange/atomic-guards.mdx) are enabled and a guard already exists for the generated ID,
+  `SaveChanges` throws a `ClusterTransactionConcurrencyException`.
+  If atomic guards are disabled, or if the existing document has no guard, for example because it was created in a single-node transaction,
+  a cluster-wide save can overwrite the document.
+
+* In both transaction modes, the counter stays advanced after a collision because RavenDB allocates the number before writing the document.
+
+---
+    
+**Shard routing**:  
+In a sharded database, RavenDB first generates the full identity ID, such as `users/1`.  
+It uses that ID to determine the document's [bucket](../../../../sharding/overview.mdx#buckets-population) and routes the write to the shard that owns that bucket.
+
+</Panel>
+
+<Panel heading="Allocate an identity value before saving">
+
+Use this approach when you need the full identity ID before calling `SaveChanges`.  
+In this example, allocate the user's ID first so you can set the profile's `UserId` and save both documents in one call.
+
+Call `NextIdentityForOperation` to get the next number for the prefix.
+Build the full ID from the prefix, the database's effective ID separator (`/` in this example), and the allocated number.
+Pass the full ID to `Store` or `StoreAsync`.
+
+This example uses a single-node session. Pass `string.Empty` as the change vector when storing the user.  
+If a document with that ID already exists on the node handling the write, the save fails with a `ConcurrencyException`.
+
+<Tabs groupId='languageSyntax'>
+<TabItem value="Sync" label="Sync">
+```csharp
+using Raven.Client.Documents.Operations.Identities;
+
+long nextIdentityValue = store.Maintenance.Send(new NextIdentityForOperation("users"));
+var userId = $"users/{nextIdentityValue}";
+
+using (var session = store.OpenSession())
+{
+    var user = new User { Name = "Jane" };
+    session.Store(user, string.Empty, userId);
+
+    var profile = new UserProfile { UserId = userId };
+    session.Store(profile);
+
+    session.SaveChanges();
+}
+```
+</TabItem>
+<TabItem value="Async" label="Async">
+```csharp
+using Raven.Client.Documents.Operations.Identities;
+
+long nextIdentityValue = await 
+    store.Maintenance.SendAsync(new NextIdentityForOperation("users"));
+var userId = $"users/{nextIdentityValue}";
+
+using (var asyncSession = store.OpenAsyncSession())
+{
+    var user = new User { Name = "Jane" };
+    await asyncSession.StoreAsync(user, string.Empty, userId);
+
+    var profile = new UserProfile { UserId = userId };
+    await asyncSession.StoreAsync(profile);
+
+    await asyncSession.SaveChangesAsync();
+}
+```
+</TabItem>
+<TabItem value="user-class" label="User class">
+```csharp
+public class User
+{
+    public string Id { get; set; }
+    public string Name { get; set; } = string.Empty;
+}
+```
+</TabItem>
+<TabItem value="user-profile-class" label="UserProfile class">
+```csharp
+public class UserProfile
+{
+    public string Id { get; set; }
+    public string UserId { get; set; } = string.Empty;
+}
+```
+</TabItem>
+</Tabs>
+
+`NextIdentityForOperation` advances the counter in its own request.  
+The counter stays advanced if you skip `SaveChanges` or if the save fails.
+
+If you store the document in a cluster-wide session, omit the change vector.
+If you pass one, `SaveChanges` or `SaveChangesAsync` throws `NotSupportedException`.
+Cluster-wide sessions use [atomic guards](../../../../compare-exchange/atomic-guards.mdx) by default for concurrency checks.
+See [ID collisions](#id-collisions) for what happens if the allocated ID already belongs to another document.
+
+For the same workflow using low-level commands, see [Allocate the identity value in a separate request](#allocate-the-identity-value-in-a-separate-request).
+
+</Panel>
+
+<Panel heading="Manage identity values">
+
+You can view and change identity values from the Client API or from Studio.
+
+<ContentFrame>
+
+### From the Client API
+
+The Client API provides the following [maintenance operations](../../../../client-api/operations/what-are-operations.mdx#maintenance-operations) for identity values:
+
+* **Get current values**  
+  Use `GetIdentitiesOperation` to get the current counter value for every identity prefix in the database.  
+  Use it to check where each sequence stands, for example before you seed a counter.  
+  Each key in the returned dictionary is the lowercased prefix followed by its pipe, such as `users|`.  
+  Learn more in [Get Identities Operation](../../../../documents/document-identifiers/identity-ids/manage-identities-from-the-client-api/get-identities.mdx).
+
+* **Allocate the next value**  
+  Use `NextIdentityForOperation` to increment the counter for a prefix by one and return the new value.  
+  Use it when you need a document's full ID before saving it.    
+  Build the full ID from the returned number and pass it to `Store` or `StoreAsync`, as shown in [Allocate an identity value before saving](#allocate-an-identity-value-before-saving).
+  Learn more in [Increment Next Identity Operation](../../../../documents/document-identifiers/identity-ids/manage-identities-from-the-client-api/increment-next-identity.mdx).  
+
+* **Seed a counter**  
+  Use `SeedIdentityForOperation` to set the counter to one less than the number you want RavenDB to allocate next.
+  For example, if you set the counter to `25`, the next allocation for that prefix returns `26`.  
+  If the value you pass is lower than the current counter value, RavenDB keeps the current value.  
+  Pass `forceUpdate: true` to apply the lower value.
+  Learn more in [Seed Identity Operation](../../../../documents/document-identifiers/identity-ids/manage-identities-from-the-client-api/seed-identity.mdx).
+
+</ContentFrame>
+<ContentFrame>
+
+### From Studio
+
+You can view, edit, or add identity values in the **Identities view**.  
+If you enter a value below the current counter value, Studio applies the lower value when you click **Save identity**.  
+Learn more in [Manage Identities - from Studio](../../../../documents/document-identifiers/identity-ids/manage-identities-from-studio.mdx).
+
+</ContentFrame>
+
+</Panel>
+
+<Panel heading="Identity IDs with bulk insert and import">
+
+**Bulk insert**
+
+* [Bulk insert](../../../../client-api/bulk-insert/how-to-work-with-bulk-insert-operation.mdx) cannot generate identity IDs.  
+  If the ID ends with a pipe, the `Store` method throws `NotSupportedException`.  
+  If you want to specify an ID during bulk insert, pass a [Semantic ID](../../../../documents/document-identifiers/semantic-ids.mdx) or another full ID to `Store`.  
+  Leave `Id` unset to let the client generate a [HiLo ID](../../../../documents/document-identifiers/hilo-ids.mdx) under the default conventions.
+    
+* Supplying a full ID such as `users/7` leaves the identity counter for that prefix unchanged.  
+  After a bulk insert, if you plan to generate identity IDs for that prefix,
+  [seed the identity counter](../../../../documents/document-identifiers/identity-ids/manage-identities-from-the-client-api/seed-identity.mdx) to at least the highest number you inserted for that prefix.
+
+**Import**
+
+* When a [Smuggler import](../../../../client-api/smuggler/what-is-smuggler.mdx#import) includes identity counters,
+  RavenDB uses the imported value for each prefix that has no counter in the destination database.
+  If the prefix already has a counter, RavenDB keeps the higher of the imported and current values.
+
+</Panel>
+
+<Panel heading="Use low-level commands">
+
+You can also create documents with identity IDs without a session, by sending [commands](../../../../client-api/commands/overview.mdx) directly to the server.
+Commands are the lowest layer of the Client API: you build the document as JSON and send each request yourself through the store's request executor.
+
+* If you need the ID only after saving, send one `PutDocumentCommand` request with a prefix such as `products|`.  
+  RavenDB allocates the number and writes the document.  
+* If you need the ID before saving, send `NextIdentityForCommand` to allocate the number.  
+  Then build the full ID and send it in a second request with `PutDocumentCommand`.
+
+Both examples pass `string.Empty` as the change vector.
+If a document with that ID already exists on the node handling the write, the write fails with a `ConcurrencyException`.
+Passing `null` as the change vector to `PutDocumentCommand` can overwrite the existing document.
+
+For single-node saves through a session or Studio, RavenDB adds the same check automatically when you supply an identity prefix ending in `|`.
+
+<ContentFrame>
+
+### Create a document with an identity ID in one request
+
+Pass `products|` to [PutDocumentCommand](../../../../client-api/commands/documents/put.mdx) to allocate an identity value and write the document in one client request.
+After `executor.Execute` returns, read the generated ID from `putCommand.Result.Id`.   
+With the default separator, the ID can be `products/1`.
+
+```csharp
+using Raven.Client.Documents.Commands;
+using Sparrow.Json.Parsing;
+
+var executor = store.GetRequestExecutor();
+using (executor.ContextPool.AllocateOperationContext(out var context))
+{
+    // Define the document as a blittable object
+    var document = context.ReadObject(new DynamicJsonValue
+    {
+        ["@metadata"] = new DynamicJsonValue { ["@collection"] = "Products" },
+        ["Name"] = "My RavenDB"
+    }, "products");
+
+    // A prefix that ends with a pipe requests an identity ID
+    var putCommand = new PutDocumentCommand(store.Conventions, "products|", string.Empty, document);
+    executor.Execute(putCommand, context);
+
+    var id = putCommand.Result.Id; // e.g. "products/1"
+}
+```
+
+</ContentFrame>
+
+<ContentFrame>
+
+### Allocate the identity value in a separate request
+
+Use this approach when you need the full ID before writing the document.
+Execute `NextIdentityForCommand` to allocate the next number for the prefix.
+`NextIdentityForOperation` uses the same command.
+    
+After `executor.Execute` returns, read the allocated number from `nextIdentityCommand.Result`.  
+Combine the prefix, the database's ID separator, and that number to build the full ID.
+For example, with the `products` prefix, `/` separator, and a result of `1`, pass `products/1` to `PutDocumentCommand` in the second request.
+
+```csharp
+using Raven.Client.Documents.Commands;
+using Sparrow.Json.Parsing;
+
+var executor = store.GetRequestExecutor();
+using (executor.ContextPool.AllocateOperationContext(out var context))
+{
+    // Request 1: allocate the next identity value for the prefix
+    var nextIdentityCommand = new NextIdentityForCommand("products");
+    executor.Execute(nextIdentityCommand, context);
+
+    // Build the full ID (this example assumes the default '/' separator)
+    var allocatedId = $"products/{nextIdentityCommand.Result}";
+
+    var document = context.ReadObject(new DynamicJsonValue
+    {
+        ["@metadata"] = new DynamicJsonValue { ["@collection"] = "Products" },
+        ["Name"] = "My RavenDB"
+    }, allocatedId);
+
+    // Request 2: write the document with the full ID
+    var putCommand = new PutDocumentCommand(store.Conventions, allocatedId, string.Empty, document);
+    executor.Execute(putCommand, context);
+}
+```
+<br/>
+
+The first request advances the counter.  
+It stays advanced if the write fails or you never send the second request.
+
+Request each number from RavenDB. Calculating the next number locally leaves the shared counter unchanged,  
+so RavenDB can still allocate that number to another writer.
+
+</ContentFrame>
+
+</Panel>
+
+<Panel heading="Create a document with an identity ID in Studio">
+
+When [creating a document in Studio](../../../../studio/database/documents/create-new-document.mdx#create-new-document),
+enter a prefix that ends with a pipe (`|`), such as `users|`, in the **ID** field.
+
+![Studio ID field contains users| before saving](../assets/studio-identity-id-1.png)
+
+After you click **Save**, Studio displays the generated ID, such as `users/1`.  
+In this example, the metadata leaves `@collection` unset, so Studio infers `Users` from the `users` prefix.
+
+![Studio displays the generated ID users/1 after saving](../assets/studio-identity-id-2.png)
+
+To view or change the identity value for the prefix, see [Manage Identities - from Studio](../../../../documents/document-identifiers/identity-ids/manage-identities-from-studio.mdx).
+
+</Panel>

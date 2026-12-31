@@ -1,0 +1,357 @@
+import Admonition from '@theme/Admonition';
+import Panel from '@site/src/components/Panel';
+import ContentFrame from '@site/src/components/ContentFrame';
+import Tabs from '@theme/Tabs';
+import TabItem from '@theme/TabItem';
+
+<Admonition type="note" title="">
+
+* Use client conventions to choose which entity property holds the document ID,
+  customize the prefix and separator in HiLo IDs, or provide your own ID generator.
+  You can set a generator for the whole store or register one for a specific entity type.
+
+* Configure these conventions on `DocumentStore.conventions` before calling `initialize()`.  
+  See [How to set conventions](../../../client-api/configuration/conventions.mdx#how-to-set-conventions).
+
+* For rules that apply to all document IDs, including length limits and case sensitivity,
+  see the [Document ID overview](../../../documents/document-identifiers/overview.mdx).
+
+* In this article:
+   * [Conventions for all entity types](#conventions-for-all-entity-types)
+      * [transformClassCollectionNameToDocumentIdPrefix](#transformclasscollectionnametodocumentidprefix)
+      * [identityProperty](#identityproperty)
+      * [identityPartsSeparator](#identitypartsseparator)
+      * [documentIdGenerator](#documentidgenerator)
+   * [Conventions for a specific entity type](#conventions-for-a-specific-entity-type)
+   * [Inheritance](#inheritance)
+
+</Admonition>
+
+<Panel heading="Conventions for all entity types">
+The following conventions control how the client handles document IDs through a `DocumentStore`.  
+Use them to choose the entity's ID property, customize HiLo IDs, or supply a store-wide ID generator.  
+For the full list of client conventions, see [Conventions](../../../client-api/configuration/conventions.mdx).
+
+<ContentFrame>
+
+### transformClassCollectionNameToDocumentIdPrefix
+
+[transformClassCollectionNameToDocumentIdPrefix](../../../client-api/configuration/conventions.mdx#transformclasscollectionnametodocumentidprefix)
+takes a collection name and returns the prefix used in [HiLo IDs](../../../documents/document-identifiers/hilo-ids.mdx).  
+For class instances, the client gets the collection name through [findCollectionName](../../../client-api/configuration/conventions.mdx#findcollectionname).
+
+By default, the client converts the collection name to lowercase if it contains at most one uppercase letter.  
+For example, `Users` becomes `users`. With two or more uppercase letters, the client preserves the original casing, so `LineItems` produces the prefix `LineItems`.
+
+To always use lowercase prefixes for HiLo IDs, set this convention before calling `initialize()`.
+
+<Tabs groupId='languageSyntax'>
+<TabItem value="Use lowercase prefixes" label="Use lowercase prefixes">
+```js
+store.conventions.transformClassCollectionNameToDocumentIdPrefix =
+    collectionName => collectionName.toLowerCase();
+```
+</TabItem>
+</Tabs>
+
+With this setting, a document in the `LineItems` collection can receive a HiLo ID such as `lineitems/1-A`.
+
+By default, a plain object (object literal) has no collection name, so it does not get a HiLo ID.  
+The server stores it in the `@empty` collection and assigns it a [GUID](../../../documents/document-identifiers/guids.mdx) when you call `saveChanges()`.  
+To use HiLo IDs for plain objects, set `findCollectionNameForObjectLiteral` to a function that returns the collection name.
+
+<Tabs groupId='languageSyntax'>
+<TabItem value="Use HiLo IDs for plain objects" label="Use HiLo IDs for plain objects">
+```js
+// A plain object with category "Products" gets a HiLo ID such as "products/1-A"
+store.conventions.findCollectionNameForObjectLiteral =
+    entity => entity["category"];
+```
+</TabItem>
+</Tabs>
+
+</ContentFrame>
+<ContentFrame>
+
+### identityProperty
+
+`identityProperty` sets the name of the property that holds the entity's document ID.  
+By default, the client uses a property named exactly `id`.
+
+* When you call `store` without an ID argument, the client reads the ID from this property if it holds a nonempty string.  
+  If the property is unset or `null`, an ID is assigned automatically.
+* The client writes the ID to this property when assigning an ID or loading a document.
+  If the property is missing, the client adds it to the entity.
+
+The client leaves this property out of the document's JSON body.  
+When RavenDB returns a document, its ID appears as `@id` in the metadata.
+
+Use [`session.advanced.getDocumentId(entity)`](../../../documents/document-identifiers/overview.mdx#get-the-assigned-id) to retrieve the assigned ID.
+
+To choose a different ID property for all entity types, set `store.conventions.identityProperty` to the property name before calling `initialize()`.  
+To choose it for a specific class only, call `store.conventions.registerEntityIdPropertyName(clazz, idProperty)`.  
+Other entity types, including derived classes, keep using `identityProperty`.
+
+The first tab uses `identifier` for `Customer` and `id` for other entity types.  
+The second tab uses `identifier` for all entity types.
+
+<Tabs groupId='languageSyntax'>
+<TabItem value="Choose the ID property" label="Choose the ID property">
+```js
+store.conventions.registerEntityIdPropertyName(Customer, "identifier");
+```
+</TabItem>
+<TabItem value="Choose for all entity types" label="Choose for all entity types">
+```js
+store.conventions.identityProperty = "identifier";
+```
+</TabItem>
+<TabItem value="Customer class" label="Customer class">
+```js
+class Customer {
+    constructor(name) {
+        this.identifier = null;
+        this.name = name;
+    }
+}
+```
+</TabItem>
+</Tabs>
+
+When loading a `Customer`, pass the class so that the client writes the ID to `identifier`: `session.load(id, Customer)`.
+
+</ContentFrame>
+<ContentFrame>
+
+### identityPartsSeparator
+
+[identityPartsSeparator](../../../client-api/configuration/conventions.mdx#identitypartsseparator)
+sets the character between the prefix and the number in [HiLo IDs](../../../documents/document-identifiers/hilo-ids.mdx) generated through a `DocumentStore`.
+It defaults to `/`, as in `users/1-A`. RavenDB reserves `|` for identity ID requests.
+
+To generate HiLo IDs such as `users_1-A`, set the convention before calling `initialize()`.
+
+<Tabs groupId='languageSyntax'>
+<TabItem value="Use a custom HiLo separator" label="Use a custom HiLo separator">
+```js
+store.conventions.identityPartsSeparator = "_";
+```
+</TabItem>
+</Tabs>
+
+If the effective client configuration defines a separator, it overrides this convention once the client receives it.
+To configure the separator for identity IDs and server-side IDs, use the
+[database](../../../studio/database/settings/client-configuration-per-database.mdx) or
+[server-wide](../../../studio/server/client-configuration.mdx) client configuration.
+
+Learn more in [Customizing the document ID separator](../../../documents/document-identifiers/customizing-the-document-id-separator.mdx#set-the-separator-in-client-conventions).
+
+</ContentFrame>
+<ContentFrame>
+
+### documentIdGenerator
+
+`documentIdGenerator` replaces the default HiLo generator for a `DocumentStore`.  
+Set it before calling `initialize()`.
+The function receives the database name and the entity and returns a `Promise<string>` containing the complete document ID, including any prefix and separator.
+
+When storing an entity, the client uses an explicitly supplied ID first, then the value of the entity's ID property.  
+If the client needs to generate an ID, it uses a [matching type-specific convention](#conventions-for-a-specific-entity-type)
+or falls back to `documentIdGenerator`. This applies to sessions and bulk insert.
+
+This example generates IDs such as `user/bc151542-8fa7-45ac-bc04-509b343a8720` from the lowercase JavaScript class name and a GUID.
+
+<Tabs groupId='languageSyntax'>
+<TabItem value="Generate GUID-based IDs" label="Generate GUID-based IDs">
+```js
+import { randomUUID } from "node:crypto";
+
+store.conventions.documentIdGenerator = async (databaseName, entity) =>
+    `${entity.constructor.name.toLowerCase()}/${randomUUID()}`;
+```
+</TabItem>
+</Tabs>
+
+After configuring a custom generator, `store.hiLoIdGenerator` is `undefined`.  
+See [Overriding HiLo ID generation](../../../documents/document-identifiers/hilo-ids.mdx#overriding-hilo-id-generation).
+
+</ContentFrame>
+
+</Panel>
+
+<Panel heading="Conventions for a specific entity type">
+
+Call `store.conventions.registerIdConvention(clazz, idConvention)` before `initialize()` to supply an ID generator for a specific entity type.
+When the client needs to generate an ID for a matching entity, the registered function takes precedence over the
+[store-wide generator](#documentidgenerator). See [Inheritance](#inheritance) for derived classes.
+
+---
+
+### Example
+
+This example generates semantic IDs in the format `employees/[lastName]/[firstName]`.
+
+```js
+import { DocumentStore } from "ravendb";
+
+class Employee {
+    constructor(firstName, lastName) {
+        this.id = null;
+        this.firstName = firstName;
+        this.lastName = lastName;
+    }
+}
+
+const store = new DocumentStore("http://localhost:8080", "SampleDB");
+
+store.conventions.registerIdConvention(Employee,
+    async (databaseName, employee) => `employees/${employee.lastName}/${employee.firstName}`);
+
+store.initialize();
+
+const session = store.openSession();
+
+const employee = new Employee("James", "Bond");
+
+await session.store(employee);
+// employee.id is now "employees/Bond/James".
+await session.saveChanges();
+```
+<br/>
+
+The inheritance examples also use this `Employee` class.
+
+<Admonition type="warning" title="">
+
+#### Name-based IDs can collide
+
+Two employees with the same first and last names can generate the same ID.  
+Storing both as separate objects in one session throws `NonUniqueObjectException`.  
+
+If you save them independently in single-node sessions with optimistic concurrency disabled (the default),  
+the later save replaces the earlier document's contents.
+See [What happens when the ID already exists](../../../documents/document-identifiers/semantic-ids.mdx#what-happens-when-the-id-already-exists).
+
+If an employee's name changes later, the document keeps its original ID.
+
+</Admonition>
+
+---
+
+### Syntax
+
+```js
+registerIdConvention(clazz, idConvention);
+```
+<br/>
+
+| Parameter      | Type                                        | Description                                                                                                 |
+| -------------- | ------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `clazz`        | class or object                             | The entity class, or a type descriptor object that identifies matching entities.                            |
+| `idConvention` | `(databaseName, entity) => Promise<string>` | Receives the database name and the entity and returns a `Promise<string>` containing the complete document ID. |
+
+| Return value          | Description                                                              |
+| --------------------- | ------------------------------------------------------------------------ |
+| `DocumentConventions` | The same `DocumentConventions` instance, so you can chain registrations. |
+
+To register a convention for plain objects, pass a type descriptor instead of a class.  
+Pass the same descriptor to `session.store` so that the document is also assigned to the `Employees` collection.
+
+```js
+const employeeType = {
+    name: "Employee",
+    // Return true for objects that this convention applies to
+    isType: entity => "firstName" in entity && "lastName" in entity
+};
+
+// Register the convention before calling initialize
+store.conventions.registerIdConvention(employeeType,
+    async (databaseName, employee) => `employees/${employee.lastName}/${employee.firstName}`);
+
+// After calling initialize and opening a session:
+const employee = { firstName: "James", lastName: "Bond" };
+await session.store(employee, undefined, employeeType); // employees/Bond/James
+```
+
+</Panel>
+
+<Panel heading="Inheritance">
+
+* A class registration matches only entities whose constructor name equals the registered class name.  
+  A derived class with a different constructor name uses the [store-wide generator](#documentidgenerator) unless another registration matches it.
+* A type descriptor matches if its `isType` function returns `true` or its `name` matches the entity's constructor name.
+  Use `instanceof` in `isType` to match a class and its derived classes.
+* If more than one registration matches an entity, the client uses the one registered first.  
+  Register a derived class before a type descriptor that also matches it.
+* Registering the same class again before `initialize()` replaces its earlier registration.
+
+---
+
+### Use the base class convention
+
+Create a new `DocumentStore` and register a type descriptor instead of the `Employee` class.  
+Because `EmployeeManager` derives from `Employee`, both types match the descriptor and use the same convention.
+
+<Tabs groupId='languageSyntax'>
+<TabItem value="Store both types" label="Store both types">
+```js
+const store = new DocumentStore("http://localhost:8080", "SampleDB");
+
+const employeeType = {
+    name: "Employee",
+    // Matches Employee and any class derived from it
+    isType: entity => entity instanceof Employee
+};
+
+store.conventions.registerIdConvention(employeeType,
+    async (databaseName, employee) => `employees/${employee.lastName}/${employee.firstName}`);
+
+store.initialize();
+
+const session = store.openSession();
+
+await session.store(new Employee("Adam", "Smith"));         // employees/Smith/Adam
+await session.store(new EmployeeManager("David", "Jones")); // employees/Jones/David
+
+await session.saveChanges();
+```
+</TabItem>
+<TabItem value="EmployeeManager class" label="EmployeeManager class">
+```js
+class EmployeeManager extends Employee {
+}
+```
+</TabItem>
+</Tabs>
+
+With the default collection naming convention, RavenDB stores `employees/Jones/David` in the `EmployeeManagers` collection.
+
+---
+
+### Register a convention for the derived type
+
+This example is an alternative to the preceding setup.  
+Create a new `DocumentStore` and register both conventions before calling `initialize()`.  
+The `EmployeeManager` convention generates the ID `managers/Jones/David`.
+
+```js
+const store = new DocumentStore("http://localhost:8080", "SampleDB");
+
+// Register both conventions before calling initialize
+store.conventions.registerIdConvention(Employee,
+    async (databaseName, employee) => `employees/${employee.lastName}/${employee.firstName}`);
+
+store.conventions.registerIdConvention(EmployeeManager,
+    async (databaseName, manager) => `managers/${manager.lastName}/${manager.firstName}`);
+
+store.initialize();
+
+const session = store.openSession();
+
+await session.store(new Employee("Adam", "Smith"));         // employees/Smith/Adam
+await session.store(new EmployeeManager("David", "Jones")); // managers/Jones/David
+
+await session.saveChanges();
+```
+
+</Panel>

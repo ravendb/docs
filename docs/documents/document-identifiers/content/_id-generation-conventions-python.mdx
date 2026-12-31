@@ -1,0 +1,318 @@
+import Admonition from '@theme/Admonition';
+import Panel from '@site/src/components/Panel';
+import ContentFrame from '@site/src/components/ContentFrame';
+import Tabs from '@theme/Tabs';
+import TabItem from '@theme/TabItem';
+
+<Admonition type="note" title="">
+
+* Use client conventions to choose which entity attribute holds the document ID,
+  customize the prefix and separator in HiLo IDs, or provide your own ID generator.
+  The generator applies to the whole store and can create different IDs for specific entity types.
+
+* Configure these conventions on `DocumentStore.conventions` before calling `initialize()`.  
+  See [How to set conventions](../../../client-api/configuration/conventions.mdx#how-to-set-conventions).
+
+* For rules that apply to all document IDs, including length limits and case sensitivity,
+  see the [Document ID overview](../../../documents/document-identifiers/overview.mdx).
+
+* In this article:
+   * [Conventions for all entity types](#conventions-for-all-entity-types)
+      * [transform_class_collection_name_to_document_id_prefix](#transform_class_collection_name_to_document_id_prefix)
+      * [find_identity_property_name](#find_identity_property_name)
+      * [identity_parts_separator](#identity_parts_separator)
+      * [document_id_generator](#document_id_generator)
+   * [Conventions for a specific entity type](#conventions-for-a-specific-entity-type)
+   * [Inheritance](#inheritance)
+
+</Admonition>
+
+<Panel heading="Conventions for all entity types">
+
+The following conventions control how the client handles document IDs through a `DocumentStore`.  
+Use them to choose the entity's ID attribute, customize HiLo IDs, or supply a store-wide ID generator.  
+For the full list of client conventions, see [Conventions](../../../client-api/configuration/conventions.mdx).
+
+<ContentFrame>
+
+### transform_class_collection_name_to_document_id_prefix
+
+`transform_class_collection_name_to_document_id_prefix` takes a collection name and returns the prefix used in [HiLo IDs](../../../documents/document-identifiers/hilo-ids.mdx).
+The client gets the collection name from the entity's type through `find_collection_name`.
+
+By default, the client converts the collection name to lowercase if it contains at most one uppercase letter.  
+For example, `Users` becomes `users`. With two or more uppercase letters, the client preserves the original casing, so `LineItems` produces the prefix `LineItems`.
+
+To always use lowercase prefixes for HiLo IDs, set this convention before calling `initialize()`.
+
+<Tabs groupId='languageSyntax'>
+<TabItem value="Use lowercase prefixes" label="Use lowercase prefixes">
+```python
+store.conventions.transform_class_collection_name_to_document_id_prefix = (
+    lambda collection_name: collection_name.lower()
+)
+```
+</TabItem>
+</Tabs>
+
+With this setting, a document in the `LineItems` collection can receive a HiLo ID such as `lineitems/1-A`.
+
+</ContentFrame>
+<ContentFrame>
+
+### find_identity_property_name
+
+`find_identity_property_name` selects the attribute that holds the entity's document ID.  
+By default, the client uses an attribute named exactly `Id`.
+
+* When you call `store` without an ID argument, the client reads the ID from this attribute if it holds a string.  
+  If the attribute is unset or `None`, an ID is assigned automatically.
+* The client writes the ID to this attribute when assigning an ID or loading a document.
+
+The client leaves this attribute out of the document's JSON body.  
+When RavenDB returns a document, its ID appears as `@id` in the metadata.
+
+The client can also generate an ID for an entity without an ID attribute.  
+In this case, it adds the attribute to the entity you store, but not to entities you load.  
+Use [`session.advanced.get_document_id(entity)`](../../../documents/document-identifiers/overview.mdx#get-the-assigned-id) to retrieve the assigned ID.
+
+To choose a different ID attribute, set `store.conventions.find_identity_property_name` to a function before calling `initialize()`.
+The function receives the entity's type and returns the attribute name.  
+To keep `Id` for other entity types, have the function return `"Id"` for those types.
+
+This example uses `identifier` for `Customer` and its derived classes, and `Id` for all other entity types.
+
+<Tabs groupId='languageSyntax'>
+<TabItem value="Choose the ID attribute" label="Choose the ID attribute">
+```python
+store.conventions.find_identity_property_name = (
+    lambda entity_type: "identifier" if issubclass(entity_type, Customer) else "Id"
+)
+```
+</TabItem>
+<TabItem value="Customer class" label="Customer class">
+```python
+class Customer:
+    def __init__(self, name: str = None, identifier: str = None):
+        self.identifier = identifier
+        self.name = name
+```
+</TabItem>
+</Tabs>
+
+</ContentFrame>
+<ContentFrame>
+
+### identity_parts_separator
+
+`identity_parts_separator`
+sets the character between the prefix and the number in [HiLo IDs](../../../documents/document-identifiers/hilo-ids.mdx) generated through a `DocumentStore`.
+It defaults to `/`, as in `users/1-A`. RavenDB reserves `|` for identity ID requests.
+
+To generate HiLo IDs such as `users_1-A`, set the convention before calling `initialize()`.
+
+<Tabs groupId='languageSyntax'>
+<TabItem value="Use a custom HiLo separator" label="Use a custom HiLo separator">
+```python
+store.conventions.identity_parts_separator = "_"
+```
+</TabItem>
+</Tabs>
+
+If the effective client configuration defines a separator, it overrides this convention once the client receives it.
+To configure the separator for identity IDs and server-side IDs, use the
+[database](../../../studio/database/settings/client-configuration-per-database.mdx) or
+[server-wide](../../../studio/server/client-configuration.mdx) client configuration.
+
+Learn more in [Customizing the document ID separator](../../../documents/document-identifiers/customizing-the-document-id-separator.mdx#set-the-separator-in-client-conventions).
+
+</ContentFrame>
+<ContentFrame>
+
+### document_id_generator
+
+`document_id_generator` replaces the default HiLo generator for a `DocumentStore`.  
+Set it before calling `initialize()`.
+The function receives the database name and the entity and returns a `str` containing the complete document ID, including any prefix and separator.
+
+When storing an entity, the client uses an explicitly supplied ID first, then the value of the entity's ID attribute.  
+If the client needs to generate an ID, it uses `document_id_generator`. This applies to sessions and bulk insert.  
+To generate different IDs for a specific type, see [Conventions for a specific entity type](#conventions-for-a-specific-entity-type).
+
+This example generates IDs such as `user/bc151542-8fa7-45ac-bc04-509b343a8720` from the lowercase Python type name and a GUID.
+
+<Tabs groupId='languageSyntax'>
+<TabItem value="Generate GUID-based IDs" label="Generate GUID-based IDs">
+```python
+import uuid
+
+store.conventions.document_id_generator = (
+    lambda database_name, entity: f"{type(entity).__name__.lower()}/{uuid.uuid4()}"
+)
+```
+</TabItem>
+</Tabs>
+
+After configuring a custom generator, `store.hilo_id_generator` is `None`.  
+See [Overriding HiLo ID generation](../../../documents/document-identifiers/hilo-ids.mdx#overriding-hilo-id-generation).
+
+</ContentFrame>
+
+</Panel>
+
+<Panel heading="Conventions for a specific entity type">
+
+The Python client has no method for registering an ID generator for a specific entity type.  
+Instead, check the entity's type in the [store-wide generator](#document_id_generator), and set the generator before calling `initialize()`.  
+To keep HiLo IDs for all other types, call a `MultiDatabaseHiLoGenerator` from your function.  
+See [Inheritance](#inheritance) for derived classes.
+
+---
+
+### Example
+
+This example generates semantic IDs in the format `employees/[last_name]/[first_name]`.
+
+```python
+from ravendb import DocumentStore, MultiDatabaseHiLoGenerator
+
+
+class Employee:
+    def __init__(self, first_name: str = None, last_name: str = None, Id: str = None):
+        self.Id = Id
+        self.first_name = first_name
+        self.last_name = last_name
+
+
+store = DocumentStore("http://localhost:8080", "SampleDB")
+hilo_generator = MultiDatabaseHiLoGenerator(store)
+
+
+def generate_document_id(database_name: str, entity: object) -> str:
+    if isinstance(entity, Employee):
+        return f"employees/{entity.last_name}/{entity.first_name}"
+
+    # Use HiLo IDs for all other entity types
+    return hilo_generator.generate_document_id(database_name, entity)
+
+
+store.conventions.document_id_generator = generate_document_id
+store.initialize()
+
+with store.open_session() as session:
+    employee = Employee("James", "Bond")
+
+    session.store(employee)
+    # employee.Id is now "employees/Bond/James".
+    session.save_changes()
+```
+<br/>
+
+The inheritance examples also use this `Employee` class.
+
+<Admonition type="warning" title="">
+
+#### Name-based IDs can collide
+
+Two employees with the same first and last names can generate the same ID.  
+Storing both as separate objects in one session raises `NonUniqueObjectException`.  
+
+If you save them independently in single-node sessions with optimistic concurrency disabled (the default),  
+the later save replaces the earlier document's contents.
+See [What happens when the ID already exists](../../../documents/document-identifiers/semantic-ids.mdx#what-happens-when-the-id-already-exists).
+
+If an employee's name changes later, the document keeps its original ID.
+
+</Admonition>
+
+---
+
+### Syntax
+
+```python
+document_id_generator: Callable[[str, object], str]
+```
+<br/>
+
+| Parameter       | Type     | Description                                       |
+| --------------- | -------- | ------------------------------------------------- |
+| `database_name` | `str`    | The name of the database the entity is stored in. |
+| `entity`        | `object` | The entity that needs an ID.                      |
+
+| Return value | Description                                                   |
+| ------------ | ------------------------------------------------------------- |
+| `str`        | The complete document ID, including any prefix and separator. |
+
+</Panel>
+
+<Panel heading="Inheritance">
+
+* The type checks in your generator function determine which convention applies to each entity.
+* `isinstance(entity, Employee)` matches `Employee` and its derived classes.  
+  To match only `Employee`, use `type(entity) is Employee`.
+* The order of the checks matters. Check a derived class before its base class.
+* A store has one generator.  
+  Setting `document_id_generator` again before `initialize()` replaces the earlier function.
+
+---
+
+### Use the base class convention
+
+Reuse the store from the previous example.  
+Because `EmployeeManager` derives from `Employee`, both types use the `Employee` convention.
+
+<Tabs groupId='languageSyntax'>
+<TabItem value="Store both types" label="Store both types">
+```python
+with store.open_session() as session:
+    session.store(Employee("Adam", "Smith"))          # employees/Smith/Adam
+    session.store(EmployeeManager("David", "Jones"))  # employees/Jones/David
+
+    session.save_changes()
+```
+</TabItem>
+<TabItem value="EmployeeManager class" label="EmployeeManager class">
+```python
+class EmployeeManager(Employee):
+    pass
+```
+</TabItem>
+</Tabs>
+
+With the default collection naming convention, RavenDB stores `employees/Jones/David` in the `EmployeeManagers` collection.
+
+---
+
+### Use a separate convention for the derived type
+
+This example is an alternative to the preceding setup.  
+Create a new `DocumentStore` and set a generator that handles both types before calling `initialize()`.  
+The `EmployeeManager` convention generates the ID `managers/Jones/David`.
+
+```python
+store = DocumentStore("http://localhost:8080", "SampleDB")
+hilo_generator = MultiDatabaseHiLoGenerator(store)
+
+
+def generate_document_id(database_name: str, entity: object) -> str:
+    # Check the derived class before its base class
+    if isinstance(entity, EmployeeManager):
+        return f"managers/{entity.last_name}/{entity.first_name}"
+
+    if isinstance(entity, Employee):
+        return f"employees/{entity.last_name}/{entity.first_name}"
+
+    return hilo_generator.generate_document_id(database_name, entity)
+
+
+store.conventions.document_id_generator = generate_document_id
+store.initialize()
+
+with store.open_session() as session:
+    session.store(Employee("Adam", "Smith"))          # employees/Smith/Adam
+    session.store(EmployeeManager("David", "Jones"))  # managers/Jones/David
+
+    session.save_changes()
+```
+
+</Panel>

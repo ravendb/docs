@@ -1,0 +1,130 @@
+import Admonition from '@theme/Admonition';
+import Panel from '@site/src/components/Panel';
+import Tabs from '@theme/Tabs';
+import TabItem from '@theme/TabItem';
+
+<Admonition type="note" title="">
+
+* A **GUID** (globally unique identifier) is a 36-character ID that the RavenDB server generates when it receives a document with an empty ID.  
+  
+* Example ID: `01a29431-da48-7c2d-9393-46085559de3c`
+
+* For rules that apply to all document IDs, including length limits and case sensitivity,
+  see the [Document ID overview](../../../documents/document-identifiers/overview.mdx).
+
+* In this article:
+   * [GUID overview](#guid-overview)
+   * [Create a document with a GUID in Studio](#create-a-document-with-a-guid-in-studio)
+
+</Admonition>
+
+<Panel heading="GUID overview">
+
+* **Assigned by**  
+  The RavenDB server.
+    
+* **Description**  
+    
+  * In a [single-node transaction](../../../client-api/session/cluster-transaction/overview.mdx#cluster-wide-transaction-vs-single-node-transaction) with the default conventions, you can request a server-generated GUID
+    by storing a plain object (object literal) without an ID. Leave its `id` unset and omit the ID argument to `store`.  
+    RavenDB assigns the GUID when you call `saveChanges`.  
+    Storing a class instance without an ID gives the document a [HiLo ID](../../../documents/document-identifiers/hilo-ids.mdx) instead,
+    even if you set its `id` to an empty string or pass an empty string to `store`.
+    
+  * In a [Cluster-wide transaction](../../../client-api/session/cluster-transaction/overview.mdx), the server doesn't generate a GUID for an empty ID.  
+    With the default conventions, `saveChanges` fails if you store a plain object without an ID.  
+    To supply your own GUID, set the entity's `id` to a GUID string or pass it to `store`,  
+    for example `session.store(user, randomUUID())`, using `randomUUID` from `node:crypto`.
+    
+  * [Bulk insert](../../../client-api/bulk-insert/how-to-work-with-bulk-insert-operation.mdx) doesn't generate a GUID for an empty ID.  
+    When no explicit ID is supplied, `store` throws `BulkInsertInvalidOperationException`
+    if the entity's `id` property is an empty string
+    or, with the default conventions, if you store a plain object without an ID.  
+    To supply your own GUID, set the entity's `id` to a GUID string or pass it to `store`, for example `bulkInsert.store(user, randomUUID())`.  
+    
+* **When to use**  
+  * A server-generated GUID is an option when the ID doesn't need to convey any details about the document and your application doesn't need the ID before `saveChanges`.    
+  * When combining documents from multiple databases, independently generated GUIDs are very unlikely to collide.
+
+* **Example**  
+  Store a plain object without an ID. By default, the document is added to the `@empty` collection.  
+  To add it to a specific collection, pass the class as the third argument to `store`.  
+  Read the generated ID with `getDocumentId` after `saveChanges`.
+
+    <Tabs groupId='languageSyntax'>
+    <TabItem value="Store a plain object" label="Store a plain object">
+    ```js
+    const session = store.openSession();
+
+    // Leave the plain object's id unset
+    const user = { name: "Jane" };
+    await session.store(user);
+
+    await session.saveChanges();
+    const id = session.advanced.getDocumentId(user); // e.g. "01a29431-da48-7c2d-9393-46085559de3c"
+    ```
+    </TabItem>
+    <TabItem value="Specify the collection" label="Specify the collection">
+    ```js
+    const session = store.openSession();
+
+    const user = { name: "Jane" };
+    // Pass the User class to add the document to the Users collection
+    await session.store(user, undefined, User);
+
+    await session.saveChanges();
+    const id = session.advanced.getDocumentId(user); // e.g. "01a29431-da48-7c2d-9393-46085559de3c"
+    ```
+    </TabItem>
+    <TabItem value="User class" label="User class">
+    ```js
+    class User {
+        constructor(name) {
+            this.name = name;
+        }
+    }
+    ```
+    </TabItem>
+    </Tabs>
+
+* **GUID version**
+  * Starting with RavenDB 7.2.12, the server generates [version 7](https://www.rfc-editor.org/rfc/rfc9562.html#section-5.7) GUIDs for document IDs.
+    Earlier releases used version 4. An upgrade preserves existing IDs, so a collection can contain both versions.
+
+  * RavenDB's version 7 GUIDs start with a timestamp that records when the server generated the ID, to the millisecond.
+    They also include random data.
+
+  * Sorting these IDs as strings orders them by that timestamp.
+    IDs generated in the same millisecond can sort out of creation order. Differences between node clocks can have the same effect.
+
+  * Anyone with the ID can read its timestamp. To keep that timestamp out of the ID,
+    generate a random (version 4) GUID with `randomUUID()` from `node:crypto` and pass it to `store`.
+
+* **Consider another ID type when**  
+  * You want IDs that show the document's collection, for example when reading logs or support reports,  
+    or you want to load documents with a shared ID prefix using [`loadStartingWith`](../../../client-api/session/loading-entities.mdx#loadstartingwith).  
+    Use an ID type with a prefix, such as a HiLo ID or a [Server-side ID](../../../documents/document-identifiers/server-side-ids.mdx).
+  * You need the ID before `saveChanges`, for example to reference a new customer from an order in the same session.
+    Use a [HiLo ID](../../../documents/document-identifiers/hilo-ids.mdx).
+  * You want the ID to include a stable identifier such as a ticket number.
+    Use a [Semantic ID](../../../documents/document-identifiers/semantic-ids.mdx).
+  * You need a numeric sequence shared across database nodes for a given prefix.
+    Use an [Identity ID](../../../documents/document-identifiers/identity-ids/overview.mdx).
+
+</Panel>
+
+<Panel heading="Create a document with a GUID in Studio">
+
+When [creating a document in Studio](../../../studio/database/documents/create-new-document.mdx#create-new-document),
+leave the **ID** field empty and click **Save**.  
+If Studio pre-filled a collection prefix, such as `Users/`, clear it first.
+
+![Studio - GUID 1](../assets/studio-guid-id-1.png)
+
+Once you click **Save**, Studio displays the generated GUID.  
+With no ID prefix, the document is added to the collection set in its `@collection` metadata.  
+If none is set, as in this example, the document is added to the `@empty` collection.
+
+![Studio - GUID 2](../assets/studio-guid-id-2.png)
+
+</Panel>

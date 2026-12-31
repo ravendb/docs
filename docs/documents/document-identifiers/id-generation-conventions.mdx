@@ -1,0 +1,43 @@
+---
+title: "ID generation conventions"
+sidebar_label: "ID generation conventions"
+description: "Customize how the RavenDB client generates document IDs - the ID prefix, the identity property, the separator, custom ID generators, and conventions for a specific entity type."
+sidebar_position: 8
+supported_languages: ["csharp", "java", "python", "php", "nodejs"]
+see_also:
+     - title: "Conventions"
+       link: "client-api/configuration/conventions"
+       source: "docs"
+       path: "Client API > Configuration"
+---
+
+import LanguageSwitcher from "@site/src/components/LanguageSwitcher";
+import LanguageContent from "@site/src/components/LanguageContent";
+
+import IdGenerationConventionsCsharp from "./content/_id-generation-conventions-csharp.mdx";
+import IdGenerationConventionsJava from "./content/_id-generation-conventions-java.mdx";
+import IdGenerationConventionsPython from "./content/_id-generation-conventions-python.mdx";
+import IdGenerationConventionsPhp from "./content/_id-generation-conventions-php.mdx";
+import IdGenerationConventionsNodejs from "./content/_id-generation-conventions-nodejs.mdx";
+
+<LanguageSwitcher supportedLanguages={frontMatter.supported_languages} />
+
+<LanguageContent language="csharp">
+    <IdGenerationConventionsCsharp />
+</LanguageContent>
+
+<LanguageContent language="java">
+    <IdGenerationConventionsJava />
+</LanguageContent>
+
+<LanguageContent language="python">
+    <IdGenerationConventionsPython />
+</LanguageContent>
+
+<LanguageContent language="php">
+    <IdGenerationConventionsPhp />
+</LanguageContent>
+
+<LanguageContent language="nodejs">
+    <IdGenerationConventionsNodejs />
+</LanguageContent>

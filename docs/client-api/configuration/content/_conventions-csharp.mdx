@@ -153,11 +153,11 @@ public AggressiveCacheMode Mode { get; set; }
 * Use the `AsyncDocumentIdGenerator` convention to define the document ID generator method 
   used when storing a document without explicitly specifying its `Id`.
 
-* You can override this global ID generator for specific object types using the [RegisterAsyncIdConvention](../../../client-api/configuration/identifier-generation/type-specific.mdx) convention.
+* You can override this global ID generator for specific object types using the [RegisterAsyncIdConvention](../../../documents/document-identifiers/id-generation-conventions.mdx#conventions-for-a-specific-entity-type) convention.
 
 * DEFAULT:  
   The default document ID generator is the `GenerateDocumentIdAsync` method, which is part of the `HiLoIdGenerator` object within the _DocumentStore_.
-  This method implements the [HiLo algorithm](../../../client-api/document-identifiers/hilo-algorithm.mdx) to ensure efficient ID generation when storing a document without explicitly specifying its `Id`.
+  This method implements the [HiLo algorithm](../../../documents/document-identifiers/hilo-ids.mdx) to ensure efficient ID generation when storing a document without explicitly specifying its `Id`.
 
 ```csharp
 // Customize ID generation for all collections
@@ -378,11 +378,36 @@ public Func<Type, string> FindCollectionName { get; set; }
 * Use the `FindCollectionNameForDynamic` convention to define a function that will customize the  
   collection name from a dynamic type.
 
-* DEFAULT: The collection name will be the entity's type.
+* DEFAULT: The collection name will be the plural form of the type name,  
+  e.g. `ExpandoObjects` for an object of type `ExpandoObject`.
+
+* This convention only applies to objects that implement the
+  [IDynamicMetaObjectProvider](https://docs.microsoft.com/en-us/dotnet/api/system.dynamic.idynamicmetaobjectprovider) interface.  
+  .NET provides two built-in types that implement it:
+  [ExpandoObject](https://docs.microsoft.com/en-us/dotnet/api/system.dynamic.expandoobject) and
+  [DynamicObject](https://docs.microsoft.com/en-us/dotnet/api/system.dynamic.dynamicobject).
 
 ```csharp
 // Here the collection name will be some property of the dynamic entity
 FindCollectionNameForDynamic = dynamicEntity => dynamicEntity.SomeProperty
+```
+<br/>  
+```csharp
+// For example, take the collection name from a 'Collection' property:
+FindCollectionNameForDynamic = o => o.Collection
+
+// Each dynamic object is then stored in the collection named by that property:
+dynamic car = new ExpandoObject();
+car.Name = "Ford";
+car.Collection = "Cars";
+
+session.Store(car);
+
+dynamic animal = new ExpandoObject();
+animal.Name = "Rhino";
+animal.Collection = "Animals";
+
+session.Store(animal);
 ```
 <br/>  
 ```csharp
@@ -754,13 +779,13 @@ public Version HttpVersion { get; set; }
 ### IdentityPartsSeparator
 
 * Use the `IdentityPartsSeparator` convention to customize the **default ID separator** for document IDs generated automatically by the 
-  [HiLo algorithm](../../../client-api/document-identifiers/hilo-algorithm.mdx).
+  [HiLo algorithm](../../../documents/document-identifiers/hilo-ids.mdx).
 
 * The value can be any char except `|` (pipe), which is reserved for identity IDs.
 
 * DEFAULT: `/` (forward slash)
     
-* Applies only to: [HiLo IDs](../../../server/kb/document-identifier-generation.mdx#hilo-algorithm-id).
+* Applies only to: [HiLo IDs](../../../documents/document-identifiers/hilo-ids.mdx).
 
 ```csharp
 // Syntax:
